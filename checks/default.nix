@@ -40,6 +40,7 @@
       }
       ''
         NACRE_FIXTURE_MANIFEST=${packageManifest} NACRE_FIXTURE_GENERATION=${homeGeneration} \
+          NACRE_FIXTURE_GUEST=${../modules/winboat/tests/guest-result.json} \
           python ${../lib/cli/nacre/tests/test_nacre.py} ${nacre}/bin/nacre ${../lib/cli/nacre/nacre}
         python ${../lib/cli/nacre/tests}/test_completions.py ${nacre}
         touch "$out"

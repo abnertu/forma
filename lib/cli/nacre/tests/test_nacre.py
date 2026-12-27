@@ -109,9 +109,13 @@ class NacreTests(unittest.TestCase):
         path.write_text(f"#!{shutil.which('bash')}\n" + body + "\n")
         path.chmod(0o755)
 
-    def run_nacre(self, *args, **env):
+    def run_nacre(self, *args, timeout=None, **env):
         return subprocess.run(
-            [NACRE, *args], env=self.env | env, capture_output=True, text=True
+            [NACRE, *args],
+            env=self.env | env,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
         )
 
     def recorded(self):
@@ -2615,6 +2619,208 @@ class NacreTests(unittest.TestCase):
             self.aur_health(), "ok    aur       AUR packages match aur.lock"
         )
 
+    def guest_report(self, content):
+        """Write the report of a WinBoat guest and return its checkhealth line."""
+        report = self.home / ".local/state/nix-config/winboat/result.json"
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(content if isinstance(content, str) else json.dumps(content))
+
+        return self.guest_health()
+
+    def guest_health(self):
+        # A report that holds the command, such as a FIFO, fails here.
+        result = self.run_nacre("checkhealth", timeout=10, NACRE_ROOT=str(self.root))
+        lines = [line for line in result.stdout.splitlines() if " guest " in line]
+        self.assertEqual(len(lines), 1, result.stderr)
+
+        return lines[0]
+
+    def declare_guest(self, apps, registry):
+        """Install a fake WinBoat that declares these names."""
+        package = self.root / "winboat"
+        manifest = (
+            package / "share/winboat/resources/guest_server/nix-config/manifest.json"
+        )
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "apps": [{"name": name} for name in apps],
+                    "registry": [{"key": key, "name": name} for key, name in registry],
+                }
+            )
+        )
+        (package / "bin").mkdir()
+        self.script(package / "bin/winboat", "exit 1")
+        (self.root / "bin/winboat").symlink_to(package / "bin/winboat")
+
+    @staticmethod
+    def guest_app(name, status):
+        return {
+            "kind": "app",
+            "name": name,
+            "status": status,
+            "reason": "hash-mismatch" if status == "failed" else None,
+            "exitCode": None,
+            "restartNeeded": False,
+            "processesRemain": False,
+            "cleanup": None,
+        }
+
+    @staticmethod
+    def guest_value(name, status):
+        return {
+            "kind": "registry",
+            "key": "HKCU\\Software\\Fixture",
+            "name": name,
+            "status": status,
+            "reason": None,
+        }
+
+    @staticmethod
+    def guest_result(*entries, **fields):
+        return {
+            "schemaVersion": 1,
+            "manifest": "valid",
+            "problems": [],
+            "warnings": [],
+            "entries": list(entries),
+        } | fields
+
+    def test_checkhealth_reports_what_failed_in_a_guest(self):
+        key = "HKCU\\Software\\Fixture"
+        failed = self.guest_result(self.guest_app("foo", "failed"))
+        line = self.guest_report(failed)
+        self.assertRegex(line, "^ok .* WinBoat is not installed")
+        shutil.rmtree(self.home / ".local/state/nix-config/winboat")
+        self.declare_guest(["foo", "bar"], [(key, "One"), (key, "")])
+        self.assertTrue(self.guest_health().startswith("ok "))
+
+        applied = self.guest_result(
+            self.guest_app("foo", "installed"),
+            self.guest_app("bar", "present"),
+            self.guest_value("One", "applied"),
+            self.guest_value("", "applied"),
+        )
+        self.guest_report(applied)
+        report = self.home / ".local/state/nix-config/winboat/result.json"
+        written = datetime.datetime(2026, 3, 4, 12).timestamp()
+        os.utime(report, (written, written))
+        self.assertRegex(self.guest_health(), "^ok .* 2026-03-04 names no problem")
+
+        def changed(entry):
+            """The complete result with this entry instead of the one of its name."""
+            kept = [
+                old
+                for old in applied["entries"]
+                if (old["kind"], old["name"]) != (entry["kind"], entry["name"])
+            ]
+
+            return applied | {"entries": [*kept, entry]}
+
+        cases = {
+            "app bar failed": changed(self.guest_app("bar", "failed")),
+            f"registry value {key}\\One failed": changed(
+                self.guest_value("One", "failed")
+            ),
+            f"registry value {key}\\(default) failed": changed(
+                self.guest_value("", "failed")
+            ),
+            "undeclared app entries that failed: 1": changed(
+                self.guest_app("evil\x1b[31m", "failed")
+            ),
+            "the guest refused its manifest": self.guest_result(
+                manifest="invalid", problems=["evil"]
+            ),
+            "the guest did not set its clock": applied
+            | {"warnings": ["time-sync-failed"]},
+        }
+        for problem, report in cases.items():
+            with self.subTest(problem):
+                line = self.guest_report(report)
+                self.assertRegex(line, rf"^warn +guest +{re.escape(problem)}; read")
+                self.assertNotIn("evil", line)
+                self.assertNotIn("\x1b", line)
+
+        # A declaration that is newer than the installation is no problem.
+        note = f"registry value {key}\\(default) is declared after the installation"
+        entries = applied["entries"][:-1]
+        line = self.guest_report(applied | {"entries": entries})
+        self.assertRegex(line, "^ok ")
+        self.assertIn(note, line)
+
+        entries = [*entries[:-1], self.guest_value("One", "failed")]
+        line = self.guest_report(applied | {"entries": entries})
+        self.assertRegex(line, "^warn ")
+        self.assertIn(note, line)
+
+    def test_checkhealth_refuses_an_unexpected_guest_report(self):
+        self.declare_guest([], [])
+        failed = self.guest_result(self.guest_app("evil", "failed"))
+        entry = failed["entries"][0]
+        reports = {
+            "unknown key": failed | {"extra": 1},
+            "unknown entry key": failed | {"entries": [entry | {"extra": 1}]},
+            "wrong type": failed | {"entries": [entry | {"exitCode": "evil"}]},
+            "unknown warning": failed | {"warnings": ["evil"]},
+            "unknown status": failed | {"entries": [entry | {"status": "evil"}]},
+            "too large": failed | {"problems": ["x" * 65536]},
+            "no JSON": "evil",
+            "deep JSON": "[" * 60000,
+        }
+        for name, content in reports.items():
+            with self.subTest(name):
+                self.assert_refused(self.guest_report(content))
+
+        directory = self.home / ".local/state/nix-config/winboat"
+        report = directory / "result.json"
+        with self.subTest("directory that each account can write"):
+            report.write_text(json.dumps(self.guest_result()))
+            directory.chmod(0o777)
+            line = self.guest_health()
+            self.assert_refused(line)
+            self.assertIn("run nacre switch", line)
+            directory.chmod(0o700)
+
+        with self.subTest("symlink"):
+            report.write_text(json.dumps(failed))
+            report.rename(self.home / "elsewhere.json")
+            report.symlink_to(self.home / "elsewhere.json")
+            self.assert_refused(self.guest_health())
+
+        with self.subTest("FIFO"):
+            report.unlink()
+            os.mkfifo(report)
+            self.assert_refused(self.guest_health())
+
+        with self.subTest("directory"):
+            report.unlink()
+            report.mkdir()
+            self.assert_refused(self.guest_health())
+
+        with self.subTest("symlink to the directory"):
+            report.rmdir()
+            (self.home / "elsewhere.json").rename(report)
+            directory.rename(self.home / "elsewhere")
+            directory.symlink_to(self.home / "elsewhere")
+            self.assert_refused(self.guest_health())
+
+    def test_checkhealth_reads_the_report_that_the_provisioner_writes(self):
+        """The Windows scenario `share` of the provisioner compares its report
+        with the same file."""
+        key = "HKCU\\Software\\NacreFixture\\Share"
+        self.declare_guest(["broken"], [(key, "Value")])
+        line = self.guest_report(Path(os.environ["NACRE_FIXTURE_GUEST"]).read_text())
+        self.assertRegex(
+            line, "^warn +guest +app broken failed; the guest did not set its clock; "
+        )
+
+    def assert_refused(self, line):
+        self.assertTrue(line.startswith("warn "), line)
+        self.assertIn("refused", line)
+        self.assertNotIn("evil", line)
+
     def test_upgrade_self_offers_upgrade_system_for_missing_packages(self):
         env, _ = self.upgrade_machine("github:abnertu/nacre", "a" * 40)
         status, output = self.run_nacre_answering(
@@ -3411,6 +3617,7 @@ class NacreTests(unittest.TestCase):
                 "noctalia",
                 "leftover",
                 "develop",
+                "guest",
             ],
         )
 

@@ -99,6 +99,9 @@
   };
   vicinae.module = ./vicinae/module.nix;
   virtualization.module = ./virtualization/module.nix;
-  winboat.module = ./winboat/module.nix;
+  winboat = {
+    module = ./winboat/module.nix;
+    home = [ { always = ./winboat/home.nix; } ];
+  };
   wine.module = ./wine/module.nix;
 }

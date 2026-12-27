@@ -1,0 +1,29 @@
+{
+    "schemaVersion":  1,
+    "manifest":  "valid",
+    "problems":  [
+
+                 ],
+    "warnings":  [
+                     "time-sync-failed"
+                 ],
+    "entries":  [
+                    {
+                        "kind":  "app",
+                        "name":  "broken",
+                        "status":  "failed",
+                        "reason":  "signature-invalid",
+                        "exitCode":  null,
+                        "restartNeeded":  false,
+                        "processesRemain":  false,
+                        "cleanup":  null
+                    },
+                    {
+                        "kind":  "registry",
+                        "key":  "HKCU\\Software\\NacreFixture\\Share",
+                        "name":  "Value",
+                        "status":  "applied",
+                        "reason":  null
+                    }
+                ]
+}

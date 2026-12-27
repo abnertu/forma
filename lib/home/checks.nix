@@ -170,6 +170,45 @@ in
       cmp "$generation/home-files/.config/nvim/init.lua" "${nvim}/init.lua"
       touch "$out"
     '';
+  # The directory that the WinBoat guest writes its report into is private, also
+  # when the guest made it first. The directory above it keeps its mode.
+  winboat-report-directory =
+    let
+      home = fixtures.home [
+        {
+          programs.winboat.enable = true;
+          users.users.fixture.modules.hyprland.enable = false;
+        }
+      ] "fixture";
+      activate = pkgs.writeShellScript "create-winboat-report-directory" ''
+        set -eu
+        run() { "$@"; }
+        ${home.config.home.activation.createWinboatReportDirectory.data}
+      '';
+    in
+    pkgs.runCommand "winboat-report-directory" { } ''
+      report=.local/state/nix-config/winboat
+      mkdir -p new "guest/$report"
+      chmod 777 "guest/$report" "guest/''${report%/*}"
+      for home in new guest; do
+        (umask 0000 && HOME=$PWD/$home ${activate})
+        mode=$(stat -c %a "$home/$report")
+        [ "$mode" = 700 ] || { echo "$home: mode $mode" >&2; exit 1; }
+      done
+      # A link there would give its target the private mode.
+      mkdir -p "link/''${report%/*}" target
+      ln -s "$PWD/target" "link/$report"
+      if HOME=$PWD/link ${activate}; then
+        echo "the activation followed a symlink" >&2
+        exit 1
+      fi
+      mode=$(stat -c %a target)
+      [ "$mode" = 755 ] || { echo "the target of the link has mode $mode" >&2; exit 1; }
+
+      mode=$(stat -c %a "guest/''${report%/*}")
+      [ "$mode" = 777 ] || { echo "the parent has mode $mode" >&2; exit 1; }
+      touch "$out"
+    '';
   arch-graphical-session =
     let
       policy = pkgs.writeText "native-graphical-ownership.json" (

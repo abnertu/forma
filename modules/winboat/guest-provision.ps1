@@ -6,8 +6,9 @@
 #
 # Each app installer downloads over HTTPS, passes its verification and runs
 # inside its own job object, with the command line of an interactive start.
-# The result directory receives result.json and provision.log. The exit
-# status is 0 only when no entry failed and result.json is saved.
+# The result directory receives result.json and provision.log. The host reads a
+# copy of result.json through the shared home directory. The exit status is 0
+# only when no entry failed and result.json is saved.
 param(
     [Parameter(Mandatory = $true)][string]$ManifestPath,
     [Parameter(Mandatory = $true)][string]$ResultDirectory,
@@ -22,7 +23,9 @@ param(
     # The program that sets the clock from the server.
     [string]$TimeTool = (Join-Path $env:SystemRoot 'System32\net.exe'),
     # Seconds until the clock is set and compared.
-    [ValidateRange(1, 86400)][int]$TimeSyncTimeout = 60
+    [ValidateRange(1, 86400)][int]$TimeSyncTimeout = 60,
+    # The home directory of the host account, as WinBoat shares it.
+    [string]$SharePath = '\\host.lan\Data'
 )
 
 Set-StrictMode -Version 2.0
@@ -251,6 +254,41 @@ function Save-Result {
 function Add-Warning([string]$Name) {
     $Result.warnings = @($Result.warnings) + @($Name)
     Save-Result
+}
+
+# The path of the host copy, or $null without the share. A machine without the
+# share has no host to tell, so that is no warning. Test-Path can throw for an
+# unknown server.
+function Get-HostReport {
+    try { $shared = Test-Path -LiteralPath $SharePath -PathType Container }
+    catch {
+        Write-Log "could not open ${SharePath}: $($_.Exception.GetBaseException().Message)"
+        return
+    }
+    if (-not $shared) { Write-Log "$SharePath is not available"; return }
+    Join-Path $SharePath '.local\state\nix-config\winboat\result.json'
+}
+
+# A copy of an earlier installation says nothing about this one.
+function Remove-HostReport {
+    $report = Get-HostReport
+    if (-not $report) { return }
+    try { if (Test-Path -LiteralPath $report) { [System.IO.File]::Delete($report) } }
+    catch { Write-Log "could not remove ${report}: $($_.Exception.GetBaseException().Message)" }
+}
+
+function Publish-Result {
+    if ($Unsaved) { return }
+    $report = Get-HostReport
+    if (-not $report) { return }
+    try {
+        New-Item -ItemType Directory -Path (Split-Path -Parent $report) -Force | Out-Null
+        [System.IO.File]::Copy($ResultPath, $report, $true)
+        Write-Log "copied result.json to $report"
+    } catch {
+        Write-Log "could not write ${report}: $($_.Exception.GetBaseException().Message)"
+        Add-Warning 'host-report-failed'
+    }
 }
 
 function Add-Entry([System.Collections.IDictionary]$Entry) {
@@ -655,6 +693,7 @@ Write-Log "provisioning from $ManifestPath"
 # First, because the downloads check certificates against the clock, and each
 # installed file gets its date from it.
 Sync-Time
+Remove-HostReport
 try {
     $manifest = [System.IO.File]::ReadAllText($ManifestPath, $Utf8) | ConvertFrom-Json
     $problems = @(Test-Manifest $manifest)
@@ -666,6 +705,7 @@ if ($problems.Count -gt 0) {
     $Result.problems = $problems
     Save-Result
     foreach ($problem in $problems) { Write-Log "invalid manifest: $problem" }
+    Publish-Result
     exit 2
 }
 Save-Result
@@ -704,5 +744,6 @@ foreach ($value in @($manifest.registry)) { Add-Entry (Set-RegistryEntry $value)
 
 $failed = @($Result.entries | Where-Object { $_.status -eq 'failed' })
 Write-Log "done: $($Result.entries.Count) entries, $($failed.Count) failed"
+Publish-Result
 if ($failed.Count -gt 0 -or $Unsaved) { exit 1 }
 exit 0

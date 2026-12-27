@@ -71,6 +71,7 @@ To try local Nacre changes, pass `--override-input nacre path:<checkout>` to `pl
 - A development link whose local source is missing.
 - Packages that two managers install.
 - A patched package that differs from its declared build, or whose repository release is newer or older than the release that the build follows.
+- A [WinBoat guest](desktop.md#winboat-guest-apps) report that names a problem or that Nacre refused.
 - A declared mirror that does not answer with its sync time, or that last synced more than one day ago.
 
 `changes` reads package changes from the pacman log since the start of the last update. `--since` takes an ISO date or time.

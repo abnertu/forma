@@ -186,6 +186,7 @@ The `warnings` list holds problems that fail no entry:
 | --- | --- |
 | `time-sync-failed` | Windows did not set its clock, or the clock still differs from the host by 5 seconds or more. |
 | `time-sync-timeout` | The clock was not set within the time limit. |
+| `host-report-failed` | Windows did not copy the result to the host. |
 
 After a clock warning, compare the Windows clock with the host clock.
 If the clocks differ, stop and start WinBoat once.
@@ -195,6 +196,25 @@ If the clocks differ, stop and start WinBoat once.
 The log names its path. Delete it after that process ends.
 `restartNeeded: true` marks exit status 3010.
 `C:\OEM\nix-config\provision.log` holds the log.
+
+When Windows can open the shared home directory, the provisioner copies the result to the host.
+The copy is `~/.local/state/nix-config/winboat/result.json`.
+Nacre gives the directory mode 0700, so other host accounts cannot open it.
+The provisioner removes the copy when it starts, and writes a new copy when it ends.
+The copy then stays, also after you remove the guest.
+`nacre checkhealth` shows the date of the copy and reports these problems from it:
+
+- An app or a registry value with the status `failed`.
+- A manifest that the provisioner refused.
+- A clock warning.
+- A copy that `nacre checkhealth` refused, because its form is unexpected. Each program in the guest can write the copy.
+- A copy in a directory that other accounts can write. Run `nacre switch` to correct the mode.
+
+It names only the apps and registry values that the installed WinBoat declares. It counts the others.
+It also names each app and registry value that you declared after the installation, which is no problem.
+Without WinBoat, it does not read the copy.
+To clear a report, repeat the failed entries, reinstall Windows or delete the copy.
+
 The exit status is not 0 when an entry failed or when `result.json` could not be saved.
 To repeat the entries that are not present, run this in an administrator PowerShell in Windows:
 

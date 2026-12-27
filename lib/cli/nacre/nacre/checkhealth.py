@@ -15,6 +15,7 @@ from typing import cast
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
+from . import guest
 from .aur import lock_path, read_lock, vercmp
 from .common import ROOT, Refusal, config_home, on_nixos, pending_work, query, revision
 from .generations import current_generation, link
@@ -53,6 +54,7 @@ def checkhealth(machine: Machine) -> int:
             check_noctalia,
             check_backups,
             check_development,
+            check_guest,
         ]
         if on_nixos()
         else [
@@ -68,6 +70,7 @@ def checkhealth(machine: Machine) -> int:
             check_patched,
             check_mirrors,
             check_aur,
+            check_guest,
         ]
     )
     problems = 0
@@ -359,6 +362,36 @@ def check_patched(machine: Machine) -> Finding:
         "patched packages match the declaration"
         if patched
         else "no patched package is declared",
+    )
+
+
+def check_guest(_machine: Machine) -> Finding:
+    """Whether the report of a WinBoat guest names a problem."""
+    if guest.installed() is None:
+        return Finding("guest", None, "WinBoat is not installed")
+
+    try:
+        report = guest.read_report()
+    except guest.Refused as error:
+        return Finding(
+            "guest", f"refused the report {guest.report_path()}: {error}", ""
+        )
+
+    if report is None:
+        return Finding("guest", None, "no WinBoat guest left a report")
+
+    return Finding(
+        "guest",
+        f"{'; '.join(report.problems + report.notes)}; "
+        "read C:\\OEM\\nix-config\\result.json in the WinBoat guest"
+        if report.problems
+        else None,
+        "; ".join(
+            [
+                f"the WinBoat guest report of {report.written} names no problem",
+                *report.notes,
+            ]
+        ),
     )
 
 

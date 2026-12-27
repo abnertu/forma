@@ -24,7 +24,7 @@ $RegistryRoot = 'Software\NacreFixture'
 $Scenarios = @('fixture', 'sha256', 'rerun', 'reject', 'isolate', 'restart-needed',
     'restart-started', 'timeout', 'late-child', 'stall', 'manifest', 'exception', 'redirect', 'held',
     'survive', 'cleanup-left', 'work-root', 'unsaved', 'empty', 'command-line',
-    'time-set', 'time-unset', 'time-server', 'time-timeout')
+    'time-set', 'time-unset', 'time-server', 'time-timeout', 'share')
 
 $Provisioner = Join-Path $PayloadDirectory 'provision.ps1'
 $FixtureManifest = Join-Path $PayloadDirectory 'manifest.json'
@@ -432,8 +432,8 @@ function New-Manifest($Apps, $Registry) {
 # the result and the elapsed time.
 # A -Temp path replaces the case's temporary directory. -BlockResult puts a
 # directory where result.json goes. -Environment sets variables for this run.
-# The run sets the clock from this machine, unless -Limits replaces the
-# server.
+# The run has no host share and sets the clock from this machine, unless
+# -Limits replaces those parameters.
 function Invoke-Provisioner([string]$Case, $Manifest, [hashtable]$Limits = @{}, [string]$Temp, [switch]$BlockResult,
     [hashtable]$Environment = @{}) {
     $manifestPath = Join-Path $Case 'manifest.json'
@@ -444,7 +444,7 @@ function Invoke-Provisioner([string]$Case, $Manifest, [hashtable]$Limits = @{}, 
     if ($BlockResult) { New-Item -ItemType Directory -Path (Join-Path $resultDirectory 'result.json') -Force | Out-Null }
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $Provisioner,
         '-ManifestPath', $manifestPath, '-ResultDirectory', $resultDirectory)
-    $parameters = @{ TimeServer = '\\localhost' }
+    $parameters = @{ TimeServer = '\\localhost'; SharePath = Join-Path $Case 'no-share' }
     foreach ($key in $Limits.Keys) { $parameters[$key] = $Limits[$key] }
     foreach ($key in $parameters.Keys) { $arguments += @("-$key", [string]$parameters[$key]) }
     $saved = @{ TEMP = $env:TEMP; TMP = $env:TMP; NACRE_PROVISION_TEST_ROOT = $env:NACRE_PROVISION_TEST_ROOT }
@@ -1090,6 +1090,33 @@ $Tests['time-server'] = {
 $Tests['time-timeout'] = {
     $run = Test-WrongClock 'time-timeout' @{ TimeTool = "@ping -n 120 127.0.0.1 >nul`r`n"; TimeSyncTimeout = 5 } 'time-sync-timeout'
     Assert-Within $run 60
+}
+
+# The host reads the result through the share of the guest. The nacre-cli check
+# gives guest-result.json to nacre checkhealth, so a change of the form fails
+# here first.
+$Tests['share'] = {
+    $case = New-Case 'share'
+    Add-Served $case 'broken.exe' 'unsigned' | Out-Null
+    $share = Join-Path $case 'shared'
+    New-Item -ItemType Directory -Path $share | Out-Null
+    $tool = Join-Path $case 'time tool.bat'
+    [System.IO.File]::WriteAllText($tool, "@exit /b 1`r`n")
+    $value = [ordered]@{ key = "HKCU\$RegistryRoot\Share"; name = 'Value'; type = 'dword'; value = 1 }
+    $manifest = New-Manifest @(New-App 'broken' $case @{ signer = $Signer }) @($value)
+    $run = Invoke-Provisioner $case $manifest @{ SharePath = $share; TimeTool = $tool }
+    Assert-Exit $run $false
+    $report = Join-Path $share '.local\state\nix-config\winboat\result.json'
+    if (-not (Test-Path -LiteralPath $report -PathType Leaf)) { Fail 'the share has no result.json' }
+    $text = [System.IO.File]::ReadAllText($report)
+    $expected = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'guest-result.json'))
+    if ($text.Replace("`r`n", "`n").TrimEnd() -cne $expected.Replace("`r`n", "`n").TrimEnd()) {
+        Fail "the report is not guest-result.json: $text"
+    }
+    # A run without a result leaves no report of the earlier run.
+    $run = Invoke-Provisioner $case (New-Manifest @() @()) @{ SharePath = $share } -BlockResult
+    Assert-Exit $run $false
+    if (Test-Path -LiteralPath $report) { Fail 'the report of the earlier run stayed' }
 }
 
 # Setup, run, cleanup.
