@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.31.0 (2026-12-27)
+
+### Features
+
+- **paccache**: Set the number of kept package versions
+- **desktop**: Prefer Noto Sans TC for Chinese text
+
+### Fixes
+
+- **aur**: End an AUR step that never answers
+- **gitlab-runner**: Withdraw the CA copies of an old GitLab host (breaking)
+
+### Documentation
+
+- **noctalia**: State the time of the first patched build
+
 ## 0.30.0 (2026-12-27)
 
 ### Features
