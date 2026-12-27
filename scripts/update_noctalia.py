@@ -6,19 +6,26 @@ Each other patch must apply without fuzz. The run stops and changes no file
 when a patch does not apply, or when Arch changed its packaging, because
 module.nix follows that packaging by hand.
 
-Prints the new package release, or nothing when the pin is current.
+Prints the new package release, or nothing when the pin is current. It also
+prints nothing while the archive date that arch_pin.py locks next lacks the
+release: the containers of the tests could then miss its libraries.
 """
 
 import argparse
 import hashlib
+import io
 import json
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import TypedDict, cast
+
+from arch_pin import ARCHIVES, next_snapshot
 
 SOURCE = "github:noctalia-dev/noctalia"
 ARCH = "https://archlinux.org/packages/extra/x86_64/noctalia/json/"
@@ -44,6 +51,24 @@ class Release(TypedDict):
 def fetch(url: str) -> str:
     with urllib.request.urlopen(url, timeout=60) as response:
         return response.read().decode()
+
+
+def archived(archive: str, package: str) -> bool:
+    """Whether the package database of the next archive date holds `package`.
+
+    The archive answers for a package file with any date, so only the database
+    tells. A date that the archive does not have yet holds nothing.
+    """
+    url = f"{archive}/{next_snapshot():%Y/%m/%d}/extra/os/x86_64/extra.db"
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            content = response.read()
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return False
+        raise
+    with tarfile.open(fileobj=io.BytesIO(content)) as database:
+        return any(name.split("/")[0] == package for name in database.getnames())
 
 
 def order(version: str, release: str) -> tuple[list[int], list[int]]:
@@ -94,6 +119,7 @@ def main() -> None:
     parser.add_argument("--repo", type=Path, default=Path(__file__).parent.parent)
     parser.add_argument("--arch-url", default=ARCH)
     parser.add_argument("--packaging-url", default=PACKAGING)
+    parser.add_argument("--archive-url", default=ARCHIVES[0])
     options = parser.parse_args()
 
     directory = cast(Path, options.repo) / "modules" / "noctalia"
@@ -119,6 +145,10 @@ def main() -> None:
     )
     source = cast(dict[str, str], json.loads(prefetch.stdout))
     patches = remaining(pin["patches"], directory, Path(source["storePath"]))
+
+    # Last, so a release that does not fit is reported on its first day too.
+    if not archived(options.archive_url, f"noctalia-{version}-{release}"):
+        return
 
     dropped = [name for name in pin["patches"] if name not in patches]
     pin.update(

@@ -75,8 +75,13 @@ def image_before(snapshot: datetime.date) -> str:
     raise SystemExit("no archlinux image before the archive date")
 
 
+def next_snapshot() -> datetime.date:
+    """The archive date that `update` locks: yesterday, the newest complete day."""
+    return datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=1)
+
+
 def update() -> None:
-    snapshot = datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=1)
+    snapshot = next_snapshot()
     lock = load()
     lock.update(snapshot=snapshot.isoformat(), image=image_before(snapshot))
     LOCK.write_text(json.dumps(lock, indent=2) + "\n")

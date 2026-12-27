@@ -1,11 +1,16 @@
 # pyright: standard
 """Run update_noctalia.py on a small source, with a fake nix and local release files."""
 
+import datetime
+import http.server
+import io
 import json
 import os
 import subprocess
 import sys
+import tarfile
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -34,8 +39,35 @@ def lines(*changed: str) -> str:
     )
 
 
+class Archive(http.server.BaseHTTPRequestHandler):
+    """The package database of each date, or `status` alone."""
+
+    status = 200
+    database = b""
+
+    def do_GET(self) -> None:
+        # arch_pin.py locks yesterday. The test can run over midnight UTC.
+        today = datetime.datetime.now(datetime.UTC).date()
+        days = [today - datetime.timedelta(days=ago) for ago in (1, 2)]
+        found = self.path in {
+            f"/{day:%Y/%m/%d}/extra/os/x86_64/extra.db" for day in days
+        }
+        self.send_response(self.status if found else 400)
+        self.end_headers()
+        if found and self.status == 200:
+            self.wfile.write(self.database)
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
 class UpdateNoctaliaTest(unittest.TestCase):
     def setUp(self) -> None:
+        self.server = http.server.HTTPServer(("127.0.0.1", 0), Archive)
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.archive("noctalia-5.10.0-2")
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
@@ -94,6 +126,14 @@ class UpdateNoctaliaTest(unittest.TestCase):
             PKGBUILD.format(version=version, release=release, depends=depends)
         )
 
+    def archive(self, *packages: str, status: int = 200) -> None:
+        """Serve a database that holds `packages`."""
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode="w:gz") as database:
+            for package in packages:
+                database.addfile(tarfile.TarInfo(f"{package}/desc"))
+        Archive.database, Archive.status = stream.getvalue(), status
+
     def source(self, text: str) -> None:
         (self.root / "source").mkdir(exist_ok=True)
         (self.root / "source/file").write_text(text)
@@ -106,6 +146,7 @@ class UpdateNoctaliaTest(unittest.TestCase):
                 f"--repo={self.root}/repo",
                 f"--arch-url=file://{self.root}/arch.json",
                 f"--packaging-url=file://{self.root}/packaging",
+                f"--archive-url=http://127.0.0.1:{self.server.server_port}",
             ],
             env={
                 **os.environ,
@@ -146,6 +187,22 @@ class UpdateNoctaliaTest(unittest.TestCase):
     def test_changed_arch_packaging_stops_the_update(self) -> None:
         self.arch("5.10.0", release="2", depends="bash cairo")
         self.assert_refused("Arch changed the PKGBUILD")
+
+    def test_release_waits_until_the_archive_date_holds_it(self) -> None:
+        before = self.state()
+        # The database of a day before the release, and a day without a database.
+        for packages, status in ((("noctalia-5.9.0-1",), 200), ((), 404)):
+            with self.subTest(status=status):
+                self.archive(*packages, status=status)
+                result = self.run_script()
+                self.assertEqual((result.returncode, result.stdout), (0, ""))
+                self.assertEqual(self.state(), before)
+        self.archive(status=503)
+        self.assert_refused("503")
+        # A patch that does not fit is reported before the wait.
+        self.archive()
+        self.source(lines().replace("alpha5\n", "changed\n"))
+        self.assert_refused("beta.patch does not apply")
 
 
 if __name__ == "__main__":

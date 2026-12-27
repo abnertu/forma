@@ -57,7 +57,7 @@ Each step prints its duration. The installation of a new machine prints three du
 
 Update Flake Lock pushes to `main` without a review. It does the first step daily and all steps weekly:
 
-1. It moves the Noctalia pin to the release in Arch `extra`. It drops each patch that the release contains. The other patches must apply without fuzz.
+1. It moves the Noctalia pin to the release in Arch `extra`. It drops each patch that the release contains. The other patches must apply without fuzz. A new release waits until the Arch Linux Archive holds it for the date of the next test base.
 2. It updates the flake inputs. A failed Noctalia update does not stop this step.
 3. It opens an issue when nixpkgs has a new WinBoat. Nacre pins the WinBoat recipe, so the release waits for a person.
 
