@@ -25,6 +25,7 @@ import threading
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import NamedTuple, NoReturn, TypedDict, cast
+from urllib.parse import urlsplit
 
 from nix_adapter import Progress
 from nix_adapter.cli import OPTIONAL_NOT_READY
@@ -33,7 +34,7 @@ from nix_adapter.plan import STYLES
 # nacre owns the module; the package keeps the layout of the repository.
 sys.path.append(str(Path(__file__).resolve().parents[2] / "lib/cli/nacre/nacre"))
 
-from limited import decoded, limited_run
+from limited import EXPIRED, decoded, limited_run
 
 USAGE = (
     "usage: arch-switch [--plan | --update | --uninstall | --forget RECORD] [--verbose]"
@@ -314,6 +315,8 @@ class Switch:
         self.bin = Path(config["nativeBin"])
         self.kernel = os.uname().release
         self.work = Path(tempfile.mkdtemp(prefix="arch-switch-"))
+        # The AUR servers that let a fetch of this run reach its limit.
+        self.unanswered: set[str] = set()
         self.refresh = SudoRefresh(str(self.bin / "sudo"), config["sudoRefresh"])
         # Plan markers keep the adapters' colors on an interactive terminal.
         self.color = (
@@ -1027,7 +1030,7 @@ class Switch:
         """Fetch the locked commit of `base` by id; return its `.SRCINFO` text.
 
         Stop when no server has the commit, or when its version is not the
-        locked one.
+        locked one. A server that does not answer gets one fetch in each run.
         """
         clone = aur_clones() / base
         clone.mkdir(parents=True, exist_ok=True)
@@ -1037,6 +1040,11 @@ class Switch:
 
             errors: list[str] = []
             for url in AUR_SOURCES:
+                server = "{0.scheme}://{0.netloc}".format(urlsplit(url))
+                if server in self.unanswered:
+                    errors.append(f"{server} did not answer an earlier fetch")
+                    continue
+
                 fetched = self.git(
                     clone,
                     "fetch",
@@ -1049,6 +1057,12 @@ class Switch:
                     break
 
                 errors.append(fetched.stderr.strip())
+                if fetched.returncode == EXPIRED:
+                    self.unanswered.add(server)
+                    self.say(
+                        f"{server} does not answer; this run does not ask it again",
+                        error=True,
+                    )
             else:
                 self.report(f"AUR fetch error for {base}", "\n".join(errors))
                 raise Failure(f"no AUR server has commit {commit} of {base}")

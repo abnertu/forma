@@ -1651,6 +1651,29 @@ class ArchSwitchTests(unittest.TestCase):
 
         self.assertIn("partial diagnosis", output)
 
+    def test_update_asks_an_aur_that_never_answers_one_time(self):
+        self.config["aur"] = ["extra", "other"]
+        self.config["aurLock"]["other"] = lock_entry("other", "d" * 40)
+        self.write_config()
+        self.state["aur"]["d" * 40] = aur_commit("other", "1.0-1")
+        self.state["aur_blocks"] = True
+        self.queue("extra", "other")
+        self.addCleanup(self.kill_blocked)
+        process = self.start_limited(4)
+        output = process.communicate(timeout=60)[1]
+        self.assertEqual(process.returncode, 0, output)
+        self.assertEqual(
+            [call[-2] for call in self.commands() if "fetch" in call],
+            [
+                "https://aur.archlinux.org/extra.git",
+                "https://github.com/archlinux/aur.git",
+                "https://github.com/archlinux/aur.git",
+            ],
+        )
+        self.assertEqual(
+            output.count("https://aur.archlinux.org does not answer; "), 1, output
+        )
+
     def test_interrupt_ends_a_blocked_aur_fetch_and_its_children(self):
         self.state["git_blocks"] = True
         self.queue("extra")

@@ -353,7 +353,9 @@ elif command == "git":
         pass
     elif verb == "fetch":
         url, commit = rest[-2], rest[-1]
-        if state.get("git_blocks"):
+        if state.get("git_blocks") or (
+            state.get("aur_blocks") and "aur.archlinux.org" in url
+        ):
             block()
 
         absent = state.get("mirror_absent" if "github.com" in url else "aur_absent", [])

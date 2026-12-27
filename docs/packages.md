@@ -170,7 +170,7 @@ A reject writes the head commit under the `rejected` key of `aur.lock`, by AUR b
 
 `nacre upgrade system` builds each AUR package whose locked commit is not installed:
 
-1. Before the repository transaction, it fetches each commit from the AUR, else from the GitHub mirror of the AUR. It stops when the version of that commit differs from the lock. A fetch that takes longer than 300 s ends, and the next server gets its turn.
+1. Before the repository transaction, it fetches each commit from the AUR, else from the GitHub mirror of the AUR. It stops when the version of that commit differs from the lock. A fetch that takes longer than 300 s ends, and the next server gets its turn. The run does not ask that server again.
 2. Before the repository transaction, it runs `makepkg --printsrcinfo` in each commit. It stops when a compared field differs from the committed `.SRCINFO`, when `makepkg` fails, or when it runs for longer than 60 s.
 3. Before the repository transaction, it stops when the name of a source with a checksum is not one path component, such as `../x` or `a/b`. Sources with `SKIP`, VCS sources and local files are not checked.
 4. After the repository transaction, it builds each package with `makepkg --syncdeps --rmdeps`, with the option `!debug`, in a private directory.
