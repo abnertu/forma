@@ -129,6 +129,22 @@ in
         "-${config.desktop.paths.bin}/agetty --autologin ${config.deployment.username} --noclear %I $TERM"
       ];
     };
+    # On Arch, 65-droid-sans.conf of ttf-droid puts a font of 2012 first for
+    # Chinese text. Dependencies keep that package installed. The number 64 puts
+    # this rule behind the Latin fonts of 60-latin.conf and before that file.
+    environment.etc = lib.mkIf (desktop && !nixos && installed "noto-fonts-tc-vf") {
+      "fonts/conf.d/64-nix-config-chinese.conf".text = baseline ''
+        <?xml version="1.0"?>
+        <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+        <fontconfig>
+          <description>Prefer Noto Sans TC for Chinese text</description>
+          <alias>
+            <family>sans-serif</family>
+            <prefer><family>Noto Sans TC</family></prefer>
+          </alias>
+        </fontconfig>
+      '';
+    };
     # The packages that the NixOS module below owns and loads. As pacman does
     # on Arch, an installed child also loads its parent.
     nixos.modulePackages = lib.mkIf desktop (

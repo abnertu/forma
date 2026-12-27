@@ -29,6 +29,18 @@ Set `programs.sunshine.desktopOnly = true;` to offer only Desktop to Moonlight.
 Sunshine keeps its native configuration, credentials, and paired devices.
 Remove this setting to return to Sunshine's own application list.
 
+## Chinese text
+
+On Arch, sans-serif Chinese text uses Noto Sans TC while `noto-fonts-tc-vf` is installed. Nacre writes the rule to `/etc/fonts/conf.d/64-nix-config-chinese.conf`. Text that a program tags as Simplified Chinese, Japanese or Korean keeps its font. A font that `~/.config/fontconfig/fonts.conf` prefers comes first.
+
+To withdraw the rule:
+
+```nix
+environment.etc."fonts/conf.d/64-nix-config-chinese.conf".enable = false;
+```
+
+To replace the rule, set `text` of the same entry to another fontconfig file.
+
 ## Windows applications
 
 Set `programs.wine.enable = true;` in the machine configuration to include Wine and Winetricks.
