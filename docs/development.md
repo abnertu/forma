@@ -46,7 +46,7 @@ Each step prints its duration. The installation of a new machine prints three du
 
 | Workflow | Runs on | Covers |
 | --- | --- | --- |
-| Validate | pushes to `main`, pull requests, request | flake checks, NixOS VM checks, the evaluation of every flake output, installer policy, Hyprland |
+| Validate | pushes to `main`, pull requests, request | flake checks, NixOS VM checks, the evaluation of every flake output, installer policy, Hyprland, the WinBoat guest scripts and server on Windows |
 | Test Deployment Lifecycle | deployment changes in pushes to `main` and pull requests, weekly, request | `just container-test` |
 | Test ISO Installation | installer changes in pushes to `main` and pull requests, request | fresh and restore ISO installations; with the `patched_noctalia` input, as in Publish Release, the fresh one builds the patched Noctalia |
 | Build Patched Noctalia | Noctalia and lock changes in pushes to `main` and pull requests, weekly, request | `just check-noctalia` |

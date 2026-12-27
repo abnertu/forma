@@ -275,6 +275,9 @@
           inherit pkgs;
           inherit (guestFixture.programs.winboat.guest) manifest;
         };
+        # The patched and the upstream WinBoat guest server; the Windows workflow
+        # installs both.
+        guestServerFixture = import ./modules/winboat/tests/guest-server.nix { inherit inputs pkgs; };
         # What scripts/container-test.sh deploys, built by one Nix process:
         # both generations, the account attributes and the SSH test key.
         container =

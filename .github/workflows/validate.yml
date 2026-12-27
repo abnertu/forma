@@ -219,3 +219,7 @@ jobs:
   test_guest_provisioner:
     name: Test Guest Provisioner
     uses: ./.github/workflows/test-guest-provisioner.yml
+
+  test_guest_server:
+    name: Test Guest Server
+    uses: ./.github/workflows/test-guest-server.yml
