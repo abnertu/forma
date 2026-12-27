@@ -6,6 +6,8 @@ dependencies = ["rich"]
 
 [tool.pyright]
 include = ["checks", "lib", "modules", "platforms", "scripts"]
+# A copy of the code-quality skill, which owns its checks.
+exclude = ["scripts/blank-lines.py"]
 typeCheckingMode = "standard"
 useLibraryCodeForTypes = true
 # Adapters import their sibling modules by name, as they run from the store.
@@ -22,6 +24,8 @@ strict = ["lib", "modules", "platforms", "scripts"]
 
 [tool.ruff]
 line-length = 88
+# A copy of the code-quality skill, which owns its layout.
+extend-exclude = ["scripts/blank-lines.py"]
 
 [tool.ruff.lint]
 select = [

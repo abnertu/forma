@@ -186,7 +186,10 @@ Version releases with [Semantic Versioning 2.0.0](https://semver.org/). `VERSION
 
 ## Validation
 
+Load the `code-quality` skill before you change code.
 Format changed Nix files with `nixfmt <files>`, never with `nix fmt`.
+Format changed Python files with `ruff format <files>`, then with `python3 scripts/blank-lines.py --fix <files>`.
+`scripts/blank-lines.py` is a copy of the file in that skill. Change it there first.
 Run `just docs` after you change an option declaration, `nacre --help`, the package catalog or an inventory.
 An option declaration covers its name, type, default, example and description.
 `just check-fast` runs the `docs-reference` check, which fails while `docs/reference/` is stale.
