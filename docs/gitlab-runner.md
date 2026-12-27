@@ -2,7 +2,7 @@
 
 Public instance files expose a configured `#runnerctl` command even when deployment is disabled.
 
-Nacre pins [gitlab-runnerctl v0.10.2](https://github.com/abnertu/gitlab-runnerctl/releases/tag/v0.10.2) for deployment and configured operator commands.
+Nacre pins [gitlab-runnerctl v0.11.0](https://github.com/abnertu/gitlab-runnerctl/releases/tag/v0.11.0) for deployment and configured operator commands.
 
 ## Public configuration
 
@@ -48,6 +48,14 @@ Plans report unobserved runtime checks as deferred. Reconciliation rechecks ever
 The controller owns service accounts, subordinate IDs, sockets, units, images, locks and recovery markers.
 Nacre runs declared instances in name order. Controller failures stop deployment before Home Manager activation.
 An unreachable declared GitLab health endpoint fails reconciliation. Registration absence does not skip deployment.
+
+A declared CA uses the directory `/etc/containers/certs.d/<GitLab host>`.
+If that directory exists with another owner, group or mode, preflight stops the deployment before any Runner change.
+The error names the path, its metadata and the ways to correct it.
+
+After you change the GitLab host or withdraw the CA, the next deployment removes the CA copies of the old host.
+It keeps a copy or directory that the controller cannot prove to be its own. `nacre plan` lists both cases.
+Deploy a host change before you run `remove`. `remove` finds only the copies of the declared host.
 
 ## Runner role
 
@@ -121,7 +129,7 @@ The first command previews the removal and exits with status 1.
 If the second command fails, correct the cause that it reports.
 Then repeat it until it prints `removed` or `unchanged`.
 Use `--keep-gitlab` only after you confirm that the runner is gone in GitLab.
-The [controller guide](https://github.com/abnertu/gitlab-runnerctl/tree/v0.10.2#usage) gives the removal order, refusals and retries.
+The [controller guide](https://github.com/abnertu/gitlab-runnerctl/tree/v0.11.0#usage) gives the removal order, refusals and retries.
 
 Delete the declaration only after `remove` prints `removed` or `unchanged`.
 `#runnerctl` knows only declared instances.
