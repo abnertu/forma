@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.30.0 (2026-12-27)
+
+### Features
+
+- **home**: Link any home file to a local path for development
+- **checkhealth**: Report development links and missing sources
+- **herdr**: Add the Herdr workflow to the dev profile
+- **ci**: Add a script that moves the Noctalia pin
+- **ci**: Add a script that lands a tested update
+- **ci**: Land the updates without a review
+- **ai**: Let a machine declare its own GGUF models
+- **ai**: Add the idle unload time and the host prompt cache
+- **ai**: Make Qwen4 35B A3B the default local model (breaking)
+- **ai**: Install the code-quality skill
+- **arch**: Converge a resource group from generated data
+- **ai**: Converge AI from data that Nix generates (breaking)
+- **systemd**: Restart a unit when its drifted file is repaired
+
+### Fixes
+
+- **ci**: Run deployment tests for each input they read
+- **ai**: Drop the setup-pre-commit skill that upstream removed
+- **winboat**: Pass the X11 lock flags that FreeRDP 3.34 requires
+- **home**: Restore a published source after its development path
+- **arch**: Fall back to the official mirror of the Arch Linux Archive
+- **winboat**: Stop a hung FreeRDP test after five minutes
+- **ai**: Adopt the conditional AGENTS.md template of setup-repo-docs
+- **runner**: Adopt gitlab-runnerctl v0.8.0
+- **neovim**: Adopt Orbit fbdea0b
+- **noctalia**: Follow Noctalia 5.8.0
+- **arch**: Restart nix-daemon after a Nix upgrade
+- **nixos**: Stop the libvirt Cloud Hypervisor service
+- **ai**: Adopt the corrected blank-line checker
+- **ai**: Load a model again after an idle unload
+- **ai**: Show the router restart in the plan
+- **core**: List the restart of a changed unit file in the plan
+- **arch**: Keep the sudo refresh after a validation during a refusal
+- **ci**: Let a Noctalia release wait for the Arch archive
+- **arch**: Repeat a restart that systemd never received
+- **gitlab-runner**: Adopt gitlab-runnerctl 0.10.2
+
+### Refactoring
+
+- **arch**: Move the file and unit code of core to an engine
+
+### Documentation
+
+- **ci**: Explain how lock update pull requests start checks
+- **herdr**: State that the Windows theme differs
+- Describe resource groups and the AI records
+
 ## 0.29.0 (2026-12-11)
 
 ### Features
