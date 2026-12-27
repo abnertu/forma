@@ -90,7 +90,7 @@ arch.aurLock = ./aur.lock;
 - The AUR does not know the package.
 - The head has a VCS source, such as `git+https://`.
 - No sync package satisfies a dependency. An AUR package that needs another AUR package fails here.
-- The fetch fails, or takes longer than 300 s.
+- The fetch fails, or takes longer than 300 s. After such a fetch, the run asks the AUR for no other package.
 - Git cannot read the `.SRCINFO` or the files of the head or of the locked commit.
 - Another package of its AUR base keeps its commit, because it is held or has a problem. Release the hold to move the base.
 

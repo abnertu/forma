@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 from .common import Refusal
-from .limited import decoded, limited_run
+from .limited import EXPIRED, decoded, limited_run
 from .machine import Machine
 from .packages import ManifestError, load_manifest
 
@@ -423,6 +423,10 @@ def git_bytes(repository: Path, *args: str) -> subprocess.CompletedProcess[bytes
     return limited_run(["git", "-C", str(repository), *args], GIT_LIMIT)
 
 
+class Unanswered(OSError):
+    """A fetch reached its limit."""
+
+
 def fetch_head(base: str) -> tuple[str, str]:
     """Fetch the head of `base`; return its commit and `.SRCINFO` text."""
     clone = cache_dir() / base
@@ -433,6 +437,9 @@ def fetch_head(base: str) -> tuple[str, str]:
             raise OSError(init.stderr.strip())
 
     fetched = git(clone, "fetch", "--quiet", "--no-tags", f"{AUR}/{base}.git", "HEAD")
+    if fetched.returncode == EXPIRED:
+        raise Unanswered(fetched.stderr.strip())
+
     if fetched.returncode != 0:
         raise OSError(fetched.stderr.strip() or "git fetch failed")
 
@@ -517,8 +524,15 @@ def move(targets: list[str], old: dict[str, Entry], new: dict[str, Entry]) -> bo
     results = rpc_info(targets)
     heads: dict[str, tuple[str, str]] = {}
     failed = False
+    unanswered = False
+    unasked: list[str] = []
     for name in targets:
         result = results.get(name)
+        if unanswered and result is not None and result.get("PackageBase") not in heads:
+            unasked.append(name)
+
+            continue
+
         try:
             if result is None:
                 raise OSError("the AUR has no such package")
@@ -526,11 +540,15 @@ def move(targets: list[str], old: dict[str, Entry], new: dict[str, Entry]) -> bo
             entry = head_entry(name, result, heads)
         except OSError as error:
             failed = True
+            unanswered = unanswered or isinstance(error, Unanswered)
             report(f"{name} {'kept' if name in old else 'not locked'}: {error}")
 
             continue
 
         new[name] = entry
+
+    if unasked:
+        report(f"{AUR} does not answer; not fetched: {', '.join(unasked)}")
 
     return failed
 

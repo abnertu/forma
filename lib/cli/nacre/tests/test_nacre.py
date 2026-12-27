@@ -1413,18 +1413,20 @@ class NacreTests(unittest.TestCase):
         self.assertEqual((self.flake / "aur.lock").read_bytes(), before)
 
     def test_upgrade_aur_stops_waiting_for_a_git_server(self):
-        self.aur_setup({"foo": False})
-        old = self.aur_commit("foo", "1.0-1")
-        lock = {"foo": self.entry("foo", old, "1.0-1")}
+        names = ("bar", "foo", "goo")
+        self.aur_setup({name: False for name in names})
+        lock = {
+            name: self.entry(name, self.aur_commit(name, "1.0-1"), "1.0-1")
+            for name in names
+        }
         self.aur_lock(lock)
-        self.aur_commit("foo", "1.1-1")
         pids = self.root / "pids"
         self.script(
             self.root / "bin/git",
             'if [[ " $* " != *" fetch "* ]]; then\n'
             f'  exec {shutil.which("git")} "$@"\n'
             "fi\n"
-            f"sleep 300 &\necho $$ $! > {pids}\nwait",
+            f"sleep 300 &\necho $$ $! >> {pids}\nwait",
         )
         driver = (
             "import sys; sys.path.insert(0, sys.argv.pop(1)); import nacre.aur; "
@@ -1444,7 +1446,10 @@ class NacreTests(unittest.TestCase):
             timeout=30,
         )
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertRegex(result.stderr, r"foo kept: .*/foo\.git.* within 4 s")
+        self.assertRegex(result.stderr, r"bar kept: .*/bar\.git.* within 4 s")
+        self.assertEqual(result.stderr.count("does not answer"), 1, result.stderr)
+        self.assertRegex(result.stderr, "does not answer.*foo, goo")
+        self.assertEqual(len(pids.read_text().splitlines()), 1)
         self.assertEqual(self.aur_lock(), lock)
         for pid in pids.read_text().split():
             stat = Path(f"/proc/{pid}/stat")
