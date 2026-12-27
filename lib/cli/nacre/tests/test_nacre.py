@@ -1412,6 +1412,45 @@ class NacreTests(unittest.TestCase):
         self.assertIn("the AUR did not answer", result.stderr)
         self.assertEqual((self.flake / "aur.lock").read_bytes(), before)
 
+    def test_upgrade_aur_stops_waiting_for_a_git_server(self):
+        self.aur_setup({"foo": False})
+        old = self.aur_commit("foo", "1.0-1")
+        lock = {"foo": self.entry("foo", old, "1.0-1")}
+        self.aur_lock(lock)
+        self.aur_commit("foo", "1.1-1")
+        pids = self.root / "pids"
+        self.script(
+            self.root / "bin/git",
+            'if [[ " $* " != *" fetch "* ]]; then\n'
+            f'  exec {shutil.which("git")} "$@"\n'
+            "fi\n"
+            f"sleep 300 &\necho $$ $! > {pids}\nwait",
+        )
+        driver = (
+            "import sys; sys.path.insert(0, sys.argv.pop(1)); import nacre.aur; "
+            "nacre.aur.GIT_LIMIT = 4; "
+            "from nacre.cli import main; sys.exit(main())"
+        )
+        package = self.root / "package/nacre"
+        shutil.copytree(PACKAGE_SOURCE, package)
+        result = subprocess.run(
+            [
+                *(sys.executable, "-B", "-c", driver, str(package.parent)),
+                *("upgrade", "aur", "--yes"),
+            ],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertRegex(result.stderr, r"foo kept: .*/foo\.git.* within 4 s")
+        self.assertEqual(self.aur_lock(), lock)
+        for pid in pids.read_text().split():
+            stat = Path(f"/proc/{pid}/stat")
+            # A zombie waits only for its new parent.
+            self.assertTrue(not stat.exists() or ") Z " in stat.read_text(), pid)
+
     def test_upgrade_aur_refuses_a_vcs_source(self):
         self.aur_setup({"foo": False, "vcs": False})
         new = self.aur_commit("foo", "1.0-1")

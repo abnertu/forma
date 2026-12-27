@@ -34,6 +34,17 @@ let
           ]
         );
   };
+  # The switch program with the nacre module that it imports, in the layout of
+  # the repository.
+  program = "${
+    lib.fileset.toSource {
+      root = ../..;
+      fileset = lib.fileset.unions [
+        ./switch.py
+        ../../lib/cli/nacre/nacre/limited.py
+      ];
+    }
+  }/platforms/arch/switch.py";
   core = import ./core {
     inherit lib pkgs config;
     # What each extension ran with, so core can run its purge phase after it goes away.
@@ -132,9 +143,9 @@ in
     mkdir -p "$out/bin" "$out/share/arch-switch"
     cp "$configPath" "$out/share/arch-switch/config.json"
     makeWrapper ${adapterPython}/bin/python3 "$out/bin/arch-switch" \
-      --add-flags "-I ${./switch.py} --config $out/share/arch-switch/config.json"
+      --add-flags "-I ${program} --config $out/share/arch-switch/config.json"
   ''
 )
 // {
-  inherit manifests;
+  inherit manifests program;
 }

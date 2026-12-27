@@ -43,7 +43,9 @@ number = len(log.read_text().splitlines()) if log.exists() else 0
 resume = any(a == "-C" and b == "-" for a, b in zip(args, args[1:]))
 out = Path(args[args.index("-o") + 1]) if "-o" in args else None
 offset = out.stat().st_size if resume and out and out.exists() else 0
-limited = "--speed-limit" in args
+limits = [int(b) for a, b in zip(args, args[1:]) if a == "--speed-limit"]
+# A limit of 1 byte/s only ends a transfer that sends nothing.
+limited = limits[-1:] > [1]
 with log.open("a") as record:
     record.write(json.dumps({"program": Path(sys.argv[0]).name, "args": args,
                              "offset": offset, "limited": limited}) + "\\n")
@@ -53,6 +55,13 @@ if host.get("action") == "wait":
     time.sleep(60)
 if out is None:
     sys.exit(0)
+if host.get("action") == "stall":
+    if not limits:
+        # Nothing ends this transfer; the test must not wait for it.
+        sys.exit(99)
+    times = [b for a, b in zip(args, args[1:]) if a == "--speed-time"]
+    print(f"curl: (28) nothing in {times[-1]} seconds", file=sys.stderr)
+    sys.exit(28)
 if str(number) in host.get("fail", {}):
     sys.exit(host["fail"][str(number)])
 if offset and not host.get("ranges", True):
@@ -123,6 +132,16 @@ def render_agents(root, program):
     )
 
     return lines
+
+
+def running(pid):
+    """Whether process `pid` runs. A zombie waits only for its new parent."""
+    try:
+        status = Path(f"/proc/{pid}/stat").read_text()
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+
+    return status.rpartition(")")[2].split()[0] != "Z"
 
 
 def load_switch():
@@ -811,6 +830,31 @@ class ArchSwitchTests(unittest.TestCase):
         self.assertEqual(self.transactions(download=False), [])
         self.assertNotIn("Traceback", result.stderr)
 
+    def refreshes(self):
+        """The database refreshes: the calls that name no transaction."""
+        return [
+            call
+            for call in self.commands()
+            if call[:2] == ["pacman", "--sync"] and set(call[2:]) == {"--refresh"}
+        ]
+
+    def test_locked_update_repeats_a_failed_database_refresh(self):
+        self.config["snapshot"] = "2026-12-01"
+        self.write_config()
+        self.state["refresh_failures"] = 2
+        self.save()
+        self.invoke("--update")
+        self.assertEqual(len(self.refreshes()), 3)
+        self.assertEqual(len(self.transactions(download=False)), 1)
+
+        (self.root / "commands.jsonl").unlink()
+        self.state["refresh_failures"] = 5
+        self.save()
+        result = self.invoke("--update", code=1)
+        self.assertEqual(len(self.refreshes()), 3)
+        self.assertIn("refresh error, 2 left", result.stderr)
+        self.assertEqual(self.transactions(download=False), [])
+
     def test_locked_update_installs_aur_dependencies_from_the_archive(self):
         self.config["snapshot"] = "2026-12-01"
         self.write_config()
@@ -944,6 +988,18 @@ class ArchSwitchTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([r["limited"] for r in self.requests()], [True, False])
         self.assertEqual(partial.read_bytes(), HOST_SOURCE)
+
+    def test_source_download_that_sends_nothing_ends_in_its_last_run(self):
+        agents = ["https::{root}/usr/bin/curl -fL --retry 3 --speed-time 900 -o %o %u"]
+        self.download_agents(agents, {"action": "stall"})
+        result, _ = self.download()
+        self.assertEqual(result.returncode, 28, result.stderr)
+        self.assertIn("nothing in 120 seconds", result.stderr)
+        runs = self.requests()
+        self.assertEqual([r["limited"] for r in runs], [True] * 5 + [False])
+        # curl reads the last value: no retry repeats the stalled transfer.
+        retries = " ".join(runs[-1]["args"]).rpartition("--retry ")[2]
+        self.assertEqual(retries.split()[0], "0")
 
     def test_other_source_download_agents_run_unchanged(self):
         self.download_agents(
@@ -1532,6 +1588,86 @@ class ArchSwitchTests(unittest.TestCase):
         result = self.invoke("--update", code=1)
         self.assertIn(f"no AUR server has commit {'c' * 40} of extra", result.stderr)
         self.assertEqual(self.transactions(download=False), [])
+
+    def start_limited(self, seconds):
+        """Start an update whose AUR commands end after `seconds`, which must be
+        enough for each fake command that does not block."""
+        driver = (
+            "import importlib.util, sys\n"
+            "spec = importlib.util.spec_from_file_location('arch_switch', sys.argv[1])\n"
+            "module = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(module)\n"
+            "module.AUR_GIT_LIMIT = module.SRCINFO_LIMIT = float(sys.argv[2])\n"
+            "sys.exit(module.main(sys.argv[3:]))\n"
+        )
+        process = subprocess.Popen(
+            [
+                *(sys.executable, "-c", driver, str(SOURCE), str(seconds)),
+                *self.command("--update")[2:],
+            ],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env={**os.environ, "ARCH_TEST_ROOT": str(self.root)},
+        )
+        self.addCleanup(process.communicate)
+        self.addCleanup(process.kill)
+
+        return process
+
+    def blocked(self):
+        """The processes of each command that blocked."""
+        path = self.root / "blocked"
+
+        return path.read_text().split() if path.exists() else []
+
+    def assert_ended(self, process, code, commands):
+        """The update ends with `code`, and each of the blocked `commands` is gone
+        with its child. The fake blocks for longer than this waits."""
+        self.addCleanup(self.kill_blocked)
+        output = process.communicate(timeout=60)[1]
+        self.assertEqual(process.returncode, code, output)
+        self.assertEqual(len(self.blocked()), 2 * commands)
+        for pid in self.blocked():
+            self.assertFalse(running(pid), pid)
+
+        self.assertEqual(self.transactions(download=False), [])
+
+        return output
+
+    def kill_blocked(self):
+        for pid in filter(running, self.blocked()):
+            os.kill(int(pid), signal.SIGKILL)
+
+    def test_aur_servers_that_never_answer_stop_the_update_at_the_limit(self):
+        self.state["git_blocks"] = True
+        self.queue("extra")
+        output = self.assert_ended(self.start_limited(4), 1, commands=2)
+        for url in (
+            "https://aur.archlinux.org/extra.git",
+            "https://github.com/archlinux/aur.git",
+        ):
+            self.assertRegex(output, f"{url}.* within 4 s")
+
+        self.assertIn("partial diagnosis", output)
+
+    def test_interrupt_ends_a_blocked_aur_fetch_and_its_children(self):
+        self.state["git_blocks"] = True
+        self.queue("extra")
+        process = self.start_limited(200)
+        end = time.monotonic() + 20
+        while not self.blocked() and time.monotonic() < end:
+            time.sleep(0.02)
+
+        process.send_signal(signal.SIGINT)
+        self.assert_ended(process, 130, commands=1)
+
+    def test_pkgbuild_that_blocks_stops_the_update_at_the_limit(self):
+        self.state["printsrcinfo_blocks"] = True
+        self.queue("extra")
+        output = self.assert_ended(self.start_limited(4), 1, commands=1)
+        self.assertIn("AUR package extra", output)
+        self.assertRegex(output, "--printsrcinfo.* within 4 s")
 
     def test_commit_with_another_version_stops_before_the_transaction(self):
         self.state["aur"]["c" * 40] = aur_commit("extra", "2.0-1")

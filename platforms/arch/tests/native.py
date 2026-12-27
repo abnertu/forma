@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tarfile
 import time
@@ -116,6 +117,16 @@ def save():
     written = root / f"state.json.{os.getpid()}"
     written.write_text(json.dumps(state))
     written.replace(state_path)
+
+
+def block():
+    """Hang with a child of the same process group, as a stalled git-remote-https."""
+    # makepkg gets a PATH that the build sandbox does not have.
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"])
+    append("blocked", f"{os.getpid()} {child.pid}")
+    print("partial diagnosis", file=sys.stderr, flush=True)
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    child.wait()
 
 
 ADAPTERS = {
@@ -267,6 +278,13 @@ elif command == "pacman":
         save()
         sys.exit(0)
 
+    if state.get("refresh_failures") and "--refresh" in args:
+        # Fail this many database refreshes.
+        state["refresh_failures"] -= 1
+        save()
+        print(f"refresh error, {state['refresh_failures']} left", file=sys.stderr)
+        sys.exit(1)
+
     if args == ["--query", "--quiet"]:
         config = json.loads((root / "config.json").read_text())
         declared = config["pacman"] + config["lizardbyte"] + config["aur"]
@@ -335,6 +353,9 @@ elif command == "git":
         pass
     elif verb == "fetch":
         url, commit = rest[-2], rest[-1]
+        if state.get("git_blocks"):
+            block()
+
         absent = state.get("mirror_absent" if "github.com" in url else "aur_absent", [])
         if commit not in commits or commit in absent:
             print(f"fatal: no commit {commit} at {url}", file=sys.stderr)
@@ -364,6 +385,9 @@ elif command == "git":
         raise AssertionError(args)
 elif command == "makepkg" and "--printsrcinfo" in args:
     # Prints the committed .SRCINFO, or the state's override; builds nothing.
+    if state.get("printsrcinfo_blocks"):
+        block()
+
     if state.get("printsrcinfo_failure"):
         print("partial output")
         print("==> ERROR: fixture failure", file=sys.stderr)

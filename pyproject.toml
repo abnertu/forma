@@ -17,6 +17,7 @@ executionEnvironments = [
   { root = "platforms/arch/engine", extraPaths = ["platforms/arch", "platforms/arch/engine/tests"] },
   { root = "platforms/arch/system", extraPaths = ["platforms/arch/system"] },
   { root = "platforms/arch/ai", extraPaths = ["platforms/arch", "platforms/arch/engine/tests"] },
+  { root = "platforms/arch", extraPaths = ["lib/cli/nacre/nacre"] },
 ]
 # Production code is strict. Tests drive it through fakes and opt down with a
 # "# pyright: standard" first line.
@@ -42,3 +43,5 @@ max-complexity = 10
 # Entry points disable bytecode writes before importing their modules: as root
 # they would otherwise write __pycache__ into the read-only store path.
 "**/adapter.py" = ["E402"]
+# Extends the module path to the nacre module that it shares.
+"platforms/arch/switch.py" = ["E402"]

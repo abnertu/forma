@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 from .common import Refusal
+from .limited import decoded, limited_run
 from .machine import Machine
 from .packages import ManifestError, load_manifest
 
@@ -27,6 +28,9 @@ AUR = os.environ.get("NACRE_TEST_AUR") or "https://aur.archlinux.org"
 LOCK_VERSION = 1
 # Seconds for one AUR RPC request.
 RPC_TIMEOUT = 60
+# Seconds for one Git command: only a fetch from a server that stopped
+# answering takes this long.
+GIT_LIMIT = 300
 # The bare clones under the XDG cache home; arch-switch reads them too
 # (platforms/arch/switch.py aur_clones).
 CLONES = "nacre/aur/clones"
@@ -411,20 +415,12 @@ def shown(text: str | bytes) -> str:
 
 
 def git(repository: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-C", str(repository), *args],
-        capture_output=True,
-        text=True,
-        errors="replace",
-        check=False,
-    )
+    return decoded(git_bytes(repository, *args))
 
 
 def git_bytes(repository: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     """Git output of AUR content: bytes, which need not be UTF-8."""
-    return subprocess.run(
-        ["git", "-C", str(repository), *args], capture_output=True, check=False
-    )
+    return limited_run(["git", "-C", str(repository), *args], GIT_LIMIT)
 
 
 def fetch_head(base: str) -> tuple[str, str]:

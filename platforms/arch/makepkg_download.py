@@ -16,13 +16,16 @@ from typing import NoReturn
 
 # A connection below SPEED_LIMIT bytes/s for SPEED_TIME s aborts, and the
 # next run resumes on a new connection. After LIMITED_RUNS slow runs, the
-# system agent runs without the limit. Worst case, on a link below the limit
+# system agent runs without that limit. Worst case, on a link below the limit
 # for a file that needs more than SPEED_TIME s: about 100 s, then the
 # download runs as without the restart. A host without ranges loses the
 # bytes of each run.
+# The last run ends only when nothing arrives for STALL_TIME s, so a slow link
+# completes.
 SPEED_LIMIT = 500_000
 SPEED_TIME = 20
 LIMITED_RUNS = 5
+STALL_TIME = 120
 # curl's status when a speed limit aborts the transfer, and when the host
 # refuses a resume.
 CURL_TIMEOUT = 28
@@ -94,23 +97,25 @@ def download_run(partial: Path, command: list[str]) -> int:
     return status
 
 
+def limited_agent(agent: list[str], limit: int, seconds: int) -> list[str]:
+    """`agent` with an abort below `limit` bytes/s for `seconds`, and no retry.
+
+    curl reads the last value of an option, so these win over the agent's own.
+    """
+    return [
+        *agent,
+        *("--speed-limit", str(limit), "--speed-time", str(seconds), "--retry", "0"),
+    ]
+
+
 def makepkg_download(partial: Path, agent: list[str]) -> int:
     """Download with the system curl `agent` into `partial`, as makepkg's agent.
 
     A slow connection aborts and the next run resumes on a new one. The last
-    run is the agent unchanged, with the system's own retries.
+    run only aborts a transfer that sends nothing. curl counts such an abort as
+    transient, so the system's own retries would repeat the stall: no run has them.
     """
-    limited = [
-        *agent,
-        "--speed-limit",
-        str(SPEED_LIMIT),
-        "--speed-time",
-        str(SPEED_TIME),
-        "--retry",
-        "0",
-        "-C",
-        "-",
-    ]
+    limited = [*limited_agent(agent, SPEED_LIMIT, SPEED_TIME), "-C", "-"]
     try:
         for _ in range(LIMITED_RUNS):
             status = download_run(partial, limited)
@@ -120,7 +125,7 @@ def makepkg_download(partial: Path, agent: list[str]) -> int:
 
                 break
 
-        return download_run(partial, agent)
+        return download_run(partial, limited_agent(agent, 1, STALL_TIME))
     except DownloadStopped as stopped:
         if str(stopped):
             print(str(stopped), file=sys.stderr)

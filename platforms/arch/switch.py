@@ -30,6 +30,11 @@ from nix_adapter import Progress
 from nix_adapter.cli import OPTIONAL_NOT_READY
 from nix_adapter.plan import STYLES
 
+# nacre owns the module; the package keeps the layout of the repository.
+sys.path.append(str(Path(__file__).resolve().parents[2] / "lib/cli/nacre/nacre"))
+
+from limited import decoded, limited_run
+
 USAGE = (
     "usage: arch-switch [--plan | --update | --uninstall | --forget RECORD] [--verbose]"
 )
@@ -60,8 +65,14 @@ AUR_SOURCES = (
 # The seconds a `sudo -n -v` of the timestamp refresh may run. A renewal
 # can block while another sudo waits at its prompt.
 SUDO_RENEW_LIMIT = 10
-# The archive-alone download runs after a mirror failure. A stall of the
-# archive ends every transfer in flight; each run resumes from the cache.
+# The seconds for one Git command on an AUR clone, and for the generation of
+# one .SRCINFO. Only a server that stopped answering, or a PKGBUILD that
+# blocks, takes this long.
+AUR_GIT_LIMIT = 300
+SRCINFO_LIMIT = 60
+# The archive-alone download runs after a mirror failure, and the runs of a
+# database refresh from the archive. A stall of the archive ends every
+# transfer in flight; each download run resumes from the cache.
 ARCHIVE_DOWNLOADS = 3
 # The directory under the XDG cache home that holds Nacre's builds.
 CACHE = "nacre"
@@ -914,9 +925,8 @@ class Switch:
         self.require("core", "repositories")
         # A locked date can move: refresh fully, and allow downgrades to it.
         locked = self.config["snapshot"] is not None
-        refresh = ["--refresh", "--refresh"] if locked else ["--refresh"]
         upgrade = ["--sysupgrade", "--sysupgrade"] if locked else ["--sysupgrade"]
-        self.root_command("pacman", "--sync", *refresh)
+        self.refresh_databases(locked)
         self.resolve_inventory()
         # Record each declared package before the transaction installs it.
         self.require("core", "packages")
@@ -959,6 +969,40 @@ class Switch:
 
         self.require("core", "withdrawpackages")
 
+    def refresh_databases(self, locked: bool) -> None:
+        """Refresh the package databases; repeat a failed refresh from the archive.
+
+        The archive can stall or drop every connection at once, and only its
+        official mirror stands behind it. A run that a signal ended stops the update.
+        """
+        refresh = ["--refresh", "--refresh"] if locked else ["--refresh"]
+        runs = ARCHIVE_DOWNLOADS if locked else 1
+        status = 0
+        for run in range(1, runs + 1):
+            if run > 1:
+                self.say(
+                    f"The database refresh failed; refreshing again ({run} of {runs})"
+                )
+
+            status = self.pacman_run("--sync", *refresh)
+            if status == 0:
+                return
+
+        raise Failure("", status)
+
+    def pacman_run(self, *args: str) -> int:
+        """Run pacman through sudo; return its status.
+
+        Raise `Failure` with the shell's signal status when a signal ended it.
+        """
+        status = self.native(
+            "sudo", str(self.bin / "pacman"), *args, check=False
+        ).returncode
+        if status < 0:
+            raise Failure("", 128 - status)
+
+        return status
+
     def queued(self, name: str) -> bool:
         """Whether core marked the AUR package `name` for a build."""
         return aur_marker(self.root, name).exists()
@@ -974,7 +1018,10 @@ class Switch:
         }
 
     def git(self, clone: Path, *args: str) -> subprocess.CompletedProcess[str]:
-        return self.native("git", "-C", str(clone), *args, capture=True, check=False)
+        """Run Git on an AUR clone, for at most `AUR_GIT_LIMIT` seconds."""
+        command = [str(self.bin / "git"), "-C", str(clone), *args]
+        with self.progress.external_output():
+            return decoded(limited_run(command, AUR_GIT_LIMIT))
 
     def fetch_commit(self, base: str, commit: str) -> str:
         """Fetch the locked commit of `base` by id; return its `.SRCINFO` text.
@@ -1051,18 +1098,18 @@ class Switch:
         try:
             source = self.export(base, commit, work)
             with self.progress.external_output():
-                generated = subprocess.run(
-                    [
-                        str(self.bin / "makepkg"),
-                        "--config",
-                        str(self.makepkg_config()),
-                        "--printsrcinfo",
-                    ],
-                    cwd=source,
-                    env=makepkg_environment(work),
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                generated = decoded(
+                    limited_run(
+                        [
+                            str(self.bin / "makepkg"),
+                            "--config",
+                            str(self.makepkg_config()),
+                            "--printsrcinfo",
+                        ],
+                        SRCINFO_LIMIT,
+                        cwd=source,
+                        env=makepkg_environment(work),
+                    )
                 )
         finally:
             remove_tree(work)
@@ -1260,22 +1307,8 @@ class Switch:
 
     def download_run(self, transaction: list[str], *options: str) -> int:
         """Run one `pacman --downloadonly` of `transaction` with `options`;
-        return its status.
-
-        Raise `Failure` with the shell's signal status when a signal ended it.
-        """
-        status = self.native(
-            "sudo",
-            str(self.bin / "pacman"),
-            *options,
-            "--downloadonly",
-            *transaction,
-            check=False,
-        ).returncode
-        if status < 0:
-            raise Failure("", 128 - status)
-
-        return status
+        return its status."""
+        return self.pacman_run(*options, "--downloadonly", *transaction)
 
     def archive_config(self) -> Path:
         """The pacman configuration without the mirrors, so the archive serves each file.

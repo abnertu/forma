@@ -58,12 +58,12 @@ in
             ("${./system}", "SystemRequest", "${arch-switch.manifests.system}"),
             ("${./engine}", "GroupRequest", "${arch-switch.manifests.ai}"),
             ("${../../modules/gitlab-runner}", "Manifest", "${runnerManifest}"),
-            ("${./.}", "Config", "${arch-switch}/share/arch-switch/config.json"),
+            ("${arch-switch.program}", "Config", "${arch-switch}/share/arch-switch/config.json"),
         ):
             data = json.load(open(manifest))
             # A schema can import the engine beside its directory.
             sys.path[0] = "${./.}"
-            entry = {"Manifest": "/adapter.py", "Config": "/switch.py"}.get(schema, "/schema.py")
+            entry = {"Manifest": "/adapter.py", "Config": ""}.get(schema, "/schema.py")
             module = load(directory + entry, schema)
             validate(getattr(module, schema), data, manifest)
             # Nested entries that a typed list carries; validate checks top-level keys.
@@ -136,7 +136,7 @@ in
     };
     pkgs.writeText "system-settings-interface" "passed";
   core-tests = pkgs.runCommand "core-tests" { nativeBuildInputs = [ adapterPython ]; } ''
-    SWITCH_SOURCE=${./switch.py} COMMON_SOURCE=${commonSource} \
+    SWITCH_SOURCE=${arch-switch.program} COMMON_SOURCE=${commonSource} \
       python ${./.}/core/tests/test_core.py ${grubPolicy}
     touch "$out"
   '';
@@ -200,8 +200,8 @@ in
       ''
         # The lifecycle tests load the set-up of test_arch_switch.py too.
         export MAKEPKG_DOWNLOAD=${./makepkg_download.py}
-        CORE_SOURCE=${./core} python ${./tests}/test_arch_switch.py ${./switch.py}
-        python ${./tests}/test_optional_lifecycle.py ${arch-switch} ${extensionPurgeSwitch} ${./switch.py}
+        CORE_SOURCE=${./core} python ${./tests}/test_arch_switch.py ${arch-switch.program}
+        python ${./tests}/test_optional_lifecycle.py ${arch-switch} ${extensionPurgeSwitch} ${arch-switch.program}
         touch "$out"
       '';
 }

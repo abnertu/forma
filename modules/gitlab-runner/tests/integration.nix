@@ -145,7 +145,7 @@ assert
       ${enabled.apps.${system}.runnerctl.program} \
       ${disabled.apps.${system}.runnerctl.program} \
       ${pkgs.coreutils}/bin \
-      ${../../../platforms/arch/tests} ${../../../platforms/arch/switch.py}
+      ${../../../platforms/arch/tests} ${enabled.packages.${system}.arch-switch.program}
     mkdir -p "$out"
     ln -s ${lazy.packages.${system}.deployment} "$out/lazy-disabled-deployment"
     ln -s ${enabled.checks.${system}.gitlab-runner-config} "$out/enabled-config"

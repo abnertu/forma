@@ -63,7 +63,7 @@ arch.snapshot = "2026-12-01";
 
 - Nacre writes `/etc/pacman.d/mirrorlist` with the archive of that date, before each package transaction. The [Arch Linux Archive](https://archive.archlinux.org) comes first, and its official mirror `umea.archive.pkgbuild.com` second. pacman uses the second when the first fails. It saves the original and restores it when the option goes away.
 - `nacre upgrade system` moves the date in `configuration.nix` to yesterday, in UTC. Then it upgrades. Commit `configuration.nix` after the update.
-- With a locked date, an update refreshes each database and downgrades a package that is newer than the archive.
+- With a locked date, an update refreshes each database and downgrades a package that is newer than the archive. A failed refresh runs again, up to three times in total.
 - `nacre rollback` on Arch runs the earlier deployment with `--update`, so the host gets the packages of that deployment's date.
 - The archive has no AUR or LizardByte packages. `aur.lock` locks the AUR packages. LizardByte packages follow their source.
 - Null follows the configured mirrors.
@@ -90,7 +90,7 @@ arch.aurLock = ./aur.lock;
 - The AUR does not know the package.
 - The head has a VCS source, such as `git+https://`.
 - No sync package satisfies a dependency. An AUR package that needs another AUR package fails here.
-- The fetch fails.
+- The fetch fails, or takes longer than 300 s.
 - Git cannot read the `.SRCINFO` or the files of the head or of the locked commit.
 - Another package of its AUR base keeps its commit, because it is held or has a problem. Release the hold to move the base.
 
@@ -170,13 +170,13 @@ A reject writes the head commit under the `rejected` key of `aur.lock`, by AUR b
 
 `nacre upgrade system` builds each AUR package whose locked commit is not installed:
 
-1. Before the repository transaction, it fetches each commit from the AUR, else from the GitHub mirror of the AUR. It stops when the version of that commit differs from the lock.
-2. Before the repository transaction, it runs `makepkg --printsrcinfo` in each commit. It stops when a compared field differs from the committed `.SRCINFO`, or when `makepkg` fails.
+1. Before the repository transaction, it fetches each commit from the AUR, else from the GitHub mirror of the AUR. It stops when the version of that commit differs from the lock. A fetch that takes longer than 300 s ends, and the next server gets its turn.
+2. Before the repository transaction, it runs `makepkg --printsrcinfo` in each commit. It stops when a compared field differs from the committed `.SRCINFO`, when `makepkg` fails, or when it runs for longer than 60 s.
 3. Before the repository transaction, it stops when the name of a source with a checksum is not one path component, such as `../x` or `a/b`. Sources with `SKIP`, VCS sources and local files are not checked.
 4. After the repository transaction, it builds each package with `makepkg --syncdeps --rmdeps`, with the option `!debug`, in a private directory.
 5. When every build succeeds, it installs the built packages in one `pacman --upgrade` transaction. A failed build installs none.
 
-A source download slower than 500 KB/s for 20 s restarts on a new connection, up to five times. Then it continues without the limit. Each restart shows `Operation too slow` in the makepkg output. It resumes where the host supports ranges. This applies to the `http` and `https` curl agents of `makepkg.conf`; another agent stays unchanged.
+A source download slower than 500 KB/s for 20 s restarts on a new connection, up to five times. Then a last run continues without this limit. The last run stops when no data arrives for 120 s, and the download fails. No run uses the `--retry` count of `makepkg.conf`. Each restart shows `Operation too slow` in the makepkg output. It resumes where the host supports ranges. This applies to the `http` and `https` curl agents of `makepkg.conf`; another agent stays unchanged.
 
 The restart applies to each makepkg run on the host, yay builds and manual runs included. On each Arch machine, Nacre writes makepkg settings that wrap the `http` and `https` agents to `/etc/makepkg.conf.d/60-nix-config.conf`. Nacre's own builds skip that file and use the download program of the generation that builds.
 
