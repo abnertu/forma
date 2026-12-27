@@ -26,7 +26,7 @@ nix run .#runnerctl -- validate
 sudo nix run .#runnerctl -- status frontend
 ```
 
-Disabled deployment does not inspect Runner state or capture its public-file closure. Selecting the configured output or its configuration check evaluates that closure.
+Disabled deployment does not capture the public-file closure of the Runners. It inspects Runner state only for the [withdrawal](#withdrawal) of an earlier deployment. Selecting the configured output or its configuration check evaluates that closure.
 
 ## Deployment
 
@@ -100,12 +100,34 @@ sudo nix run .#runnerctl -- verify frontend
 Supply tokens only through the controller's runtime interface. Nacre never registers instances during deployment.
 Use `nacre --verbose switch` for public controller diagnostics. Keep pending markers when a command fails. Correct the reported cause and rerun deployment.
 
-Disabling the feature or removing declarations only withdraws management.
-Explicit `nacre uninstall` withdraws the declared Runner services and public policy through the controller.
-Uninstall keeps accounts, subordinate allocations, registrations, images, caches and mutable data.
-Stopping a managed service can remove its disposable manager container. Uninstall preserves stopped and unrelated containers.
-Uninstall also stops a service that waits to restart after its manager exited.
-If it reports that the unit restarted or the manager still runs, run `nacre uninstall` again.
+## Withdrawal
+
+When you set `services.gitlabRunner.enable = false`, the next deployment runs `purge` of the controller for each recorded instance.
+`nacre uninstall` does the same. `nacre plan` lists the withdrawal.
+
+For each instance, `purge` does these steps:
+
+- It stops the Runner service and the Podman socket of the Runner account.
+- It removes the user unit, the enablement links and the registration template.
+- It removes the declared CA copies. It also removes the registry certificate directory that the controller created, if the directory holds nothing else.
+
+Purge keeps the account with linger, the subordinate allocations, `config.toml` with the registration, images, volumes and caches.
+Stopping the service can remove its disposable manager container. Purge keeps stopped and unrelated containers.
+The runner stays registered in GitLab. Enable the feature again to start it with the same registration.
+
+A failed purge stops the deployment. Correct the cause that it reports, then deploy again.
+If it reports that the unit restarted or the manager still runs, run the same command again.
+
+When you remove only one instance file from `configFiles`, no purge runs.
+The service of that instance continues to run without management, and `#runnerctl` no longer knows it.
+To delete the instance, use [`remove`](#removal) before you remove its file.
+To keep its account and registration, stop it with `purge` first:
+
+```bash
+sudo nix run .#runnerctl -- purge frontend
+```
+
+Then remove the file before the next deployment. Otherwise that deployment starts the instance again.
 
 ## Removal
 
