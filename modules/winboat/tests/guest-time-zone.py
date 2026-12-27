@@ -43,6 +43,7 @@ def render_answer(script, answer, template, selected):
         env={**os.environ, "NACRE_WINBOAT_TIME_ZONE": selected},
         check=True,
     )
+
     return ET.parse(answer).getroot()
 
 

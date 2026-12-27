@@ -56,8 +56,10 @@ def needs_review(value: object) -> bool:
             (REVIEW.search(str(key)) and bool(item)) or needs_review(item)
             for key, item in cast("dict[object, object]", value).items()
         )
+
     if isinstance(value, list):
         return any(needs_review(item) for item in cast("list[object]", value))
+
     return False
 
 
@@ -68,8 +70,10 @@ def without_review_keys(value: object) -> object:
             for key, item in cast(Settings, value).items()
             if not REVIEW.search(key)
         }
+
     if isinstance(value, list):
         return [without_review_keys(item) for item in cast(list[object], value)]
+
     return value
 
 
@@ -89,6 +93,7 @@ def merge(base: Settings, override: Settings) -> Settings:
             result[key] = merge(result[key], cast(Settings, value))
         else:
             result[key] = value
+
     return result
 
 
@@ -97,11 +102,13 @@ def validated(raw: bytes) -> Settings:
         document = parse(raw)
     except (ValueError, UnicodeError):
         raise RuntimeError("Malformed Noctalia preferences") from None
+
     eligible, excluded = select(document)
     require(
         not excluded and eligible == document,
         "Noctalia preferences contain unreviewed sections or keys",
     )
+
     return document
 
 
@@ -116,6 +123,7 @@ def difference(base: Settings, desired: Settings) -> Settings:
                 changed[key] = nested
         elif key not in base or value != previous:
             changed[key] = value
+
     return changed
 
 
@@ -132,6 +140,7 @@ def without_conflicts(overrides: Settings, wanted: Settings) -> Settings:
                 result[key] = remaining
         elif old != new:
             del result[key]
+
     return result
 
 
@@ -141,6 +150,7 @@ def main() -> int:
         wanted = validated(defaults.read_bytes())
         for overlay in overlays:
             wanted = merge(wanted, validated(overlay.read_bytes()))
+
         output.write_bytes(encode(wanted))
     except RuntimeError as error:
         print(str(error), file=sys.stderr)
@@ -148,6 +158,7 @@ def main() -> int:
     except (OSError, ValueError, TypeError):
         print("Could not generate Noctalia preferences", file=sys.stderr)
         return 1
+
     return 0
 
 

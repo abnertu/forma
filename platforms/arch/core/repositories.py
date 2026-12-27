@@ -18,8 +18,10 @@ class Repositories(CoreStore):
         repository = self.desired["repository"]
         if repository is None:
             raise Conflict("no repository is declared")
+
         name = repository["name"]
         result = self.run("pacman-conf", *config, "--repo", name, "Server", check=False)
+
         return result.stdout.strip() if result.returncode == 0 else None
 
     def repositories(self) -> None:
@@ -29,6 +31,7 @@ class Repositories(CoreStore):
         if not repository:
             self.withdraw_repository()
             return
+
         self.record_state(
             f"repository:{repository['name']}",
             {
@@ -42,6 +45,7 @@ class Repositories(CoreStore):
         pacman = self.files.read(PACMAN_CONF)
         if repository["include"] not in pacman.splitlines():
             self.put(PACMAN_CONF, pacman + f"\n{repository['include']}\n")
+
         expected = self.repository_server("--config", repository["source"])
         if expected is None or self.repository_server() != expected:
             raise Conflict(
@@ -71,4 +75,5 @@ class Repositories(CoreStore):
         kept = [line for line in lines if line.rstrip("\n") != repository["include"]]
         if kept != lines:
             self.files.write(PACMAN_CONF, "".join(kept))
+
         self.remove(repository["path"])

@@ -36,8 +36,10 @@ class Stream:
         elapsed = self.elapsed()
         if self.first_event is None:
             self.first_event = elapsed
+
         if "error" in event:
             raise RuntimeError(str(event["error"]))
+
         self.timings.update(event.get("timings", {}))
         self.usage.update(event.get("usage", {}))
         for choice in event.get("choices", []):
@@ -47,13 +49,16 @@ class Stream:
         """Record the content and reasoning deltas of one choice."""
         if choice.get("finish_reason") is not None:
             self.completed = True
+
         delta = choice.get("delta", {})
         text = delta.get("content") or choice.get("text") or ""
         thought = delta.get("reasoning_content") or delta.get("reasoning") or ""
         if text and self.first_content is None:
             self.first_content = elapsed
+
         if thought and self.first_reasoning is None:
             self.first_reasoning = elapsed
+
         self.content += text
         self.reasoning += thought
 
@@ -88,6 +93,7 @@ def request(base_url: str, payload: dict[str, Any], timeout: float) -> dict[str,
     try:
         with urllib.request.urlopen(req, timeout=timeout) as response:
             read_events(response, stream, timeout)
+
         if not stream.completed:
             failure = "stream ended without a completion marker"
     except urllib.error.HTTPError as error:
@@ -95,6 +101,7 @@ def request(base_url: str, payload: dict[str, Any], timeout: float) -> dict[str,
             failure = f"HTTP {error.code}: {error.read(8192).decode(errors='replace')}"
     except (OSError, ValueError, RuntimeError) as error:
         failure = str(error)
+
     return stream.result(failure)
 
 
@@ -103,12 +110,15 @@ def read_events(response: Iterable[bytes], stream: Stream, timeout: float) -> No
     for raw in response:
         if stream.elapsed() > timeout:
             raise TimeoutError("total request deadline exceeded")
+
         if not raw.startswith(b"data: "):
             continue
+
         data = raw[6:].strip()
         if data == b"[DONE]":
             stream.completed = True
             return
+
         stream.add(cast("dict[str, Any]", json.loads(data)))
 
 
@@ -135,8 +145,10 @@ def main() -> int:
         or url.path not in ("", "/")
     ):
         parser.error("base-url must be an HTTP loopback origin without credentials")
+
     if args.timeout <= 0 or args.max_tokens <= 0:
         parser.error("timeout and max-tokens must be positive")
+
     rows: list[dict[str, Any]] = []
     for thinking in [False, True] if args.mode == "chat" else [None]:
         for repeat in range(2):
@@ -165,6 +177,7 @@ def main() -> int:
                     }
                 ]
                 payload["chat_template_kwargs"] = {"enable_thinking": thinking}
+
             row: dict[str, Any] = {
                 "thinking": thinking,
                 "repeat": repeat,
@@ -174,6 +187,7 @@ def main() -> int:
                 row.update(request(args.base_url.rstrip("/"), payload, args.timeout))
             except (OSError, ValueError, RuntimeError) as error:
                 row["error"] = str(error)
+
             rows.append(row)
             args.output.write_text(
                 json.dumps(
@@ -182,6 +196,7 @@ def main() -> int:
                 )
                 + "\n"
             )
+
     return int(any("error" in row for row in rows))
 
 

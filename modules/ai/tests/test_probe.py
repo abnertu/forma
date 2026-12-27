@@ -25,6 +25,7 @@ class ProbeTests(unittest.TestCase):
         stream = io.BytesIO(b'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n')
         with patch.object(probe.urllib.request, "urlopen", return_value=stream):
             result = probe.request("http://127.0.0.1:1", {"messages": []}, 5)
+
         self.assertEqual(result["content"], "partial")
         self.assertIn("completion marker", result["error"])
 
@@ -38,6 +39,7 @@ class ProbeTests(unittest.TestCase):
         )
         with patch.object(probe.urllib.request, "urlopen", side_effect=error):
             result = probe.request("http://127.0.0.1:1", {"messages": []}, 5)
+
         self.assertIn("HTTP 503", result["error"])
         self.assertIn("synthetic load failed", result["error"])
         error.close()
@@ -62,6 +64,7 @@ class ProbeTests(unittest.TestCase):
                     },
                 ]:
                     self.wfile.write(b"data: " + json.dumps(event).encode() + b"\n\n")
+
                 self.wfile.write(b"data: [DONE]\n\n")
 
             def log_message(self, format, *args):

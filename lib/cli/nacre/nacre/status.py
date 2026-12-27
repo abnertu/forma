@@ -28,6 +28,7 @@ def status(machine: Machine) -> int:
         print(styled("Last switch  ", "1;36") + f"{when} from {switched}")
     else:
         print(styled("Last switch  ", "1;36") + styled("not recorded by nacre", "33"))
+
     current = current_generation()
     print(
         styled("Home         ", "1;36")
@@ -41,6 +42,7 @@ def status(machine: Machine) -> int:
         )
     else:
         print(styled("Pending      ", "1;36") + styled("none", "32"))
+
     return 0
 
 
@@ -51,6 +53,7 @@ def changes(since: str | None) -> int:
     if not sections:
         print(f"No package changes since {start.isoformat()}.")
         return 0
+
     print(f"Package changes since {start.isoformat()}")
     for action in ACTIONS:
         entries = sorted(sections.get(action, []))
@@ -59,6 +62,7 @@ def changes(since: str | None) -> int:
             print(f"\n{action.capitalize()} ({len(entries)})")
             for name, versions in entries:
                 print(f"  {name:<{width}}  {versions}")
+
     return 0
 
 
@@ -68,6 +72,7 @@ def last_update() -> str:
     starts = record.read_text().split() if record.is_file() else []
     if not starts:
         raise Refusal("no update recorded by nacre yet; pass --since TIME")
+
     return starts[-1]
 
 
@@ -77,17 +82,21 @@ def package_events(start: datetime.datetime) -> dict[str, list[tuple[str, str]]]
         log = PACMAN_LOG.read_text(errors="replace").splitlines()
     except OSError as error:
         raise Refusal(f"cannot read {PACMAN_LOG}: {error.strerror}") from None
+
     sections: dict[str, list[tuple[str, str]]] = {}
     for line in log:
         event = PACKAGE_EVENT.match(line)
         if event is None:
             continue
+
         try:
             when = datetime.datetime.fromisoformat(event["when"])
         except ValueError:
             continue
+
         if when >= start:
             sections.setdefault(event["action"], []).append(
                 (event["name"], event["versions"])
             )
+
     return sections

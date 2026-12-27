@@ -17,13 +17,16 @@ class Boot(CoreStore):
         images = self.desired["initramfsImages"]
         if not images:
             return
+
         if any(not self.nonempty(image) for image in images):
             self.mark("initramfs")
+
         if self.pending("initramfs"):
             self.run("mkinitcpio", "-P")
             for image in images:
                 if not self.nonempty(image):
                     raise Conflict(f"initramfs was not generated: {image}")
+
             self.clear("initramfs")
             self.actions += 1
 
@@ -34,10 +37,12 @@ class Boot(CoreStore):
         record = self.records.get(key)
         if not (parameters or record or self.pending("grub")):
             return
+
         grub.check_layout(self.files)
         for command in ("grub-mkconfig", "grub-script-check"):
             if not self.native.available(command):
                 raise Conflict(f"GRUB policy needs {command}")
+
         current = self.state(grub.DROPIN)
         if (
             record is not None
@@ -54,6 +59,7 @@ class Boot(CoreStore):
                 raise Conflict(
                     f"{grub.DROPIN} changed since Nacre wrote it; restore it"
                 )
+
         grub.check_arguments(self.files, parameters)
         entry = next(
             (entry for entry in self.desired["etc"] if entry["path"] == grub.DROPIN),
@@ -71,10 +77,12 @@ class Boot(CoreStore):
         """Validate a candidate before changing the installed GRUB menu."""
         if not self.pending("grub"):
             return
+
         grub.check_layout(self.files)
         before = self.state(grub.MENU)
         if before is None or before[0][0] != "file":
             raise Conflict("the installed GRUB menu changed after preflight")
+
         content, mode, uid, gid = before
         with tempfile.TemporaryDirectory(
             prefix=".nix-config-grub-", dir=self.files.path(grub.MENU).parent
@@ -87,6 +95,7 @@ class Boot(CoreStore):
                 or not candidate.stat().st_size
             ):
                 raise Conflict("GRUB did not generate a usable menu")
+
             self.run("grub-script-check", str(candidate))
             parameters = (
                 self.desired["grubKernelParams"]
@@ -96,6 +105,7 @@ class Boot(CoreStore):
             grub.check_menu(candidate, parameters)
             if self.state(grub.MENU) != before:
                 raise Conflict("the installed GRUB menu changed during generation")
+
             generated = candidate.read_bytes()
             if generated != content[1]:
                 Files(self.files.root, (uid, gid)).write_bytes(
@@ -103,6 +113,7 @@ class Boot(CoreStore):
                 )
                 self.updates += 1
                 print(f"updated {grub.MENU}")
+
         self.clear("grub")
         self.actions += 1
 
@@ -113,12 +124,16 @@ class Boot(CoreStore):
             # A purge that stopped before its rebuild resumes the rebuild.
             if block["action"] == "initramfs" and self.pending("initramfs"):
                 self.initramfs()
+
             return
+
         if block["action"] == "initramfs":
             self.mark("initramfs")  # Record the intent before the boot change.
+
         self.files.write(block["path"], text)
         if block["action"] == "initramfs":
             self.initramfs()
+
         if block["action"] == "nix-daemon" and self.systemctl_ok(
             "is-active", "--quiet", "nix-daemon.service"
         ):

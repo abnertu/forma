@@ -208,6 +208,7 @@ def kill_renewal(process: subprocess.Popen[bytes]) -> None:
         process.kill()
     except (PermissionError, ProcessLookupError):
         return
+
     process.wait()
 
 
@@ -261,14 +262,18 @@ class SudoRefresh:
                 with self.lock:
                     if stopping.is_set():
                         return
+
                     self.restarted = False
                     process = self.running = renew_sudo(self.sudo)
+
                 ok = renewed(process)
             except Exception:
                 ok = False
+
             with self.lock:
                 if self.stopping is not stopping:
                     return
+
                 self.running = None
                 if not ok and not self.restarted:
                     self.stopping = None
@@ -279,8 +284,10 @@ class SudoRefresh:
         with self.lock:
             if self.stopping is not None:
                 self.stopping.set()
+
             self.stopping = None
             process, self.running = self.running, None
+
         if process is not None:
             kill_renewal(process)
 
@@ -323,8 +330,10 @@ class Switch:
                 capture_output=capture,
                 check=False,
             )
+
         if check and result.returncode != 0:
             raise Failure("", result.returncode)
+
         return result
 
     def root_command(self, command: str, *args: str) -> None:
@@ -371,8 +380,10 @@ class Switch:
         ]
         if self.verbose:
             args.append("--verbose")
+
         if phase == "plan" and self.color:
             args.append("--color")
+
         return self.native("sudo", *args, check=False).returncode
 
     def require(self, name: str, phase: str) -> None:
@@ -391,8 +402,10 @@ class Switch:
         if status == OPTIONAL_NOT_READY:
             self.skip(label, reason)
             return False
+
         if status != 0:
             raise Failure("", status)
+
         return True
 
     def optional_converge(self, name: str, description: str) -> None:
@@ -403,6 +416,7 @@ class Switch:
         status = self.adapter(name, "converge")
         if status == OPTIONAL_NOT_READY:
             raise Failure(f"{description} changed after preflight; deployment stopped")
+
         if status != 0:
             raise Failure("", status)
 
@@ -440,6 +454,7 @@ class Switch:
                 extension["name"], extension["label"], extension["notReady"]
             ):
                 prepared.append(extension["name"])
+
         return prepared
 
     def kernel_replaced(self) -> bool:
@@ -473,6 +488,7 @@ class Switch:
         c = self.config
         installed = self.installed()
         unbuilt = [patched["name"] for patched in self.unbuilt_patched()]
+
         # A patched package is one install: its build replaces the repository one.
         return [
             package
@@ -496,6 +512,7 @@ class Switch:
             )
             if not current:
                 unbuilt.append(patched)
+
         return unbuilt
 
     def held_upgrade(self, names: list[str]) -> list[str]:
@@ -508,8 +525,10 @@ class Switch:
         hold = [*self.config["hold"], *(p["name"] for p in self.config["patched"])]
         if not hold:
             return ["--", *names]
+
         held = set(hold) & self.installed()
         targets = [name for name in names if name.split("/")[-1] not in held]
+
         return ["--ignore", ",".join(hold), "--", *targets]
 
     def require_multilib(self) -> None:
@@ -529,6 +548,7 @@ class Switch:
                         f"declared package {package} requires the [multilib] "
                         "repository in /etc/pacman.conf"
                     )
+
                 return
 
     def resolve_inventory(self) -> None:
@@ -610,9 +630,12 @@ class Switch:
                 text=True,
                 check=False,
             )
+
         if fetched.returncode != 0 or listing.returncode != 0:
             raise Failure("LizardByte repository database could not be read")
+
         lines = listing.stdout.splitlines()
+
         return {
             lines[index + 1]
             for index, line in enumerate(lines[:-1])
@@ -629,6 +652,7 @@ class Switch:
         runtime = self.root / "run/user" / uid
         if not runtime.is_dir() or runtime.is_symlink():
             raise Failure("login runtime directory is unavailable")
+
         with open(runtime / "nacre-arch.lock", "w") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -636,27 +660,33 @@ class Switch:
                 raise Failure(
                     "another arch-switch is running", os.EX_TEMPFAIL
                 ) from None
+
             yield
 
     def validate_host(self) -> None:
         """Raise `Failure` unless this is Arch and the expected login user runs it."""
         if not (self.root / "etc/arch-release").exists():
             raise Failure("arch-switch only supports Arch Linux")
+
         if self.native("id", "-u", capture=True).stdout.strip() == "0":
             raise Failure("run arch-switch as the login user, not root")
+
         user = self.native("id", "--user", "--name", capture=True).stdout.strip()
         expected = self.config["expectedUser"]
         if user != expected:
             raise Failure(f"arch-switch must run as {expected}, not {user}")
+
         groups = self.native("id", "-nG", user, capture=True).stdout.split()
         if "wheel" not in groups:
             raise Failure(
                 "deployment user is not in required administrator group: wheel"
             )
+
         # The adapters check their own commands; these are the orchestration's.
         commands = ["id", "sudo", "pacman", "pacman-conf", "systemctl"]
         if self.config["aur"]:
             commands += ["git", "makepkg"]
+
         for command in commands:
             if not os.access(self.bin / command, os.X_OK):
                 raise Failure(f"required command is missing: {self.bin / command}")
@@ -678,16 +708,19 @@ class Switch:
                 "+",
                 f"package {package} (missing; installed by nacre upgrade system)",
             )
+
         for name in self.unlocked():
             self.plan_line(
                 "!",
                 f"AUR package {name} has no aur.lock entry; run nacre upgrade aur",
             )
+
         for base in self.split_bases():
             self.plan_line(
                 "!",
                 f"aur.lock gives AUR base {base} more than one commit; nacre upgrade system stops",
             )
+
         if missing:
             noun = "package" if len(missing) == 1 else "packages"
             self.plan_line(
@@ -709,21 +742,26 @@ class Switch:
                         "~",
                         f"{upgrades} repository package upgrades available (installed by nacre upgrade system)",
                     )
+
             if self.kernel_replaced():
                 self.plan_line(
                     "!",
                     f"kernel modules do not match running kernel {self.kernel}; reboot first",
                 )
+
             self.require("core", "plan")
             self.require("system", "plan")
             ready = self.groups_preflight()
             for group in self.active_groups(ready):
                 self.require(group["name"], "plan")
+
             for name in self.extensions_preflight(ready):
                 self.require(name, "plan")
+
             for service in self.config["userServices"]:
                 if not self.user_service_enabled(service):
                     self.plan_line("~", f"enable user service {service}")
+
             task.update(1)
 
     def forget(self, record: str) -> None:
@@ -754,15 +792,18 @@ class Switch:
             self.require("system", "purgecheck")
             for group in self.config["groups"]:
                 self.require(group["name"], "purgecheck")
+
             # Uninstall is explicit: readiness cannot skip an opted-in hook.
             for extension in self.config["extensions"]:
                 if extension["purge"]:
                     self.require(extension["name"], "purge")
+
             # Removed extensions run their recorded purge phase, before built-ins.
             self.require("core", "extensions")
             # Groups first, then system drop-ins; core removes pending state.
             for group in self.config["groups"]:
                 self.require(group["name"], "purge")
+
             self.require("system", "purge")
             self.require("core", "purge")
             task.update(1)
@@ -784,27 +825,33 @@ class Switch:
         try:
             with step("Validate Arch host, packages, and kernel"):
                 self.validate_packages(update)
+
             # Read-only ownership preflight precedes package and configuration writes.
             with step("Preflight core and optional modules"):
                 self.require("core", "preflight")
                 self.require("system", "preflight")
                 ready = self.groups_preflight()
                 extensions = self.extensions_preflight(ready)
+
             self.validate_sudo()
             # Before packages and core: a withdrawal can need a package that
             # goes away, and core can take over a unit that a group releases.
             for group in self.active_groups(ready):
                 self.require(group["name"], "withdraw")
+
             if update:
                 with step("Resolve and update native packages"):
                     self.update_packages()
             else:
                 self.require("core", "repositories")
+
             with step("Converge core files and services"):
                 self.require("system", "converge")
                 self.require("core", "converge")
+
             with step("Converge optional modules"):
                 self.converge_optional(ready, extensions)
+
             with step("Finish runtime convergence"):
                 self.require("core", "finish")
                 self.converge_user_services()
@@ -822,18 +869,21 @@ class Switch:
         commits: dict[str, set[str]] = {}
         for entry in self.config["aurLock"].values():
             commits.setdefault(entry["base"], set()).add(entry["commit"])
+
         return sorted(base for base, found in commits.items() if len(found) > 1)
 
     def validate_lock(self, update: bool) -> None:
         """Stop an update when the lock lacks entries or gives one base two commits."""
         if not update:
             return
+
         split = self.split_bases()
         if split:
             raise Failure(
                 f"aur.lock gives AUR base {split[0]} more than one commit; "
                 "give its packages one commit in aur.lock"
             )
+
         unlocked = self.unlocked()
         if unlocked:
             raise Failure(
@@ -852,6 +902,7 @@ class Switch:
                 + "\n".join(f"  {package}" for package in missing),
                 MISSING_PACKAGES,
             )
+
         self.check_kernel()
 
     def update_packages(self) -> None:
@@ -878,6 +929,7 @@ class Switch:
         }
         for base, commit in queue.items():
             self.check_srcinfo(base, commit, sources[base])
+
         repository = [*c["pacman"], *(f"lizardbyte/{name}" for name in c["lizardbyte"])]
         transaction = [
             "--sync",
@@ -888,19 +940,23 @@ class Switch:
         ]
         if locked:
             self.download(transaction)
+
         nix = self.nix_version()
         self.root_command("pacman", *transaction)
         # The old daemon cannot load the replaced libraries. Restart it before
         # any stop, because nacre evaluates the checkout after a failure too.
         if self.nix_version() != nix:
             self.root_command("systemctl", "try-restart", "nix-daemon.service")
+
         self.check_kernel()
         # A host build links against the upgraded libraries: build after it.
         if queue:
             self.build_aur(queue, sources)
+
         self.require("core", "patchedwithdraw")
         for patched in self.unbuilt_patched():
             self.build_patched(patched)
+
         self.require("core", "withdrawpackages")
 
     def queued(self, name: str) -> bool:
@@ -910,6 +966,7 @@ class Switch:
     def aur_queue(self) -> dict[str, str]:
         """The base and locked commit of each AUR build that core marked."""
         lock = self.config["aurLock"]
+
         return {
             lock[name]["base"]: lock[name]["commit"]
             for name in sorted(lock)
@@ -930,6 +987,7 @@ class Switch:
         if self.git(clone, "cat-file", "-e", f"{commit}^{{commit}}").returncode != 0:
             if self.git(clone, "init", "--quiet", "--bare").returncode != 0:
                 raise Failure(f"cannot create the AUR clone of {base} in {clone}")
+
             errors: list[str] = []
             for url in AUR_SOURCES:
                 fetched = self.git(
@@ -942,19 +1000,23 @@ class Switch:
                 )
                 if fetched.returncode == 0:
                     break
+
                 errors.append(fetched.stderr.strip())
             else:
                 self.report(f"AUR fetch error for {base}", "\n".join(errors))
                 raise Failure(f"no AUR server has commit {commit} of {base}")
+
         shown = self.git(clone, "show", f"{commit}:.SRCINFO")
         if shown.returncode != 0:
             raise Failure(f"commit {commit} of {base} has no .SRCINFO")
+
         try:
             version = srcinfo_version(shown.stdout)
         except (KeyError, IndexError):
             raise Failure(
                 f"the .SRCINFO of {base} at {commit} names no version"
             ) from None
+
         locked = {
             entry["version"]
             for entry in self.config["aurLock"].values()
@@ -965,6 +1027,7 @@ class Switch:
                 f"commit {commit} of {base} builds {version}, not the locked "
                 + ", ".join(sorted(locked))
             )
+
         return shown.stdout
 
     def check_srcinfo(self, base: str, commit: str, srcinfo: str) -> None:
@@ -981,6 +1044,7 @@ class Switch:
                     f'"{named.name}", which is not one file name in its source '
                     "directory; nacre upgrade system stops"
                 )
+
         cache = aur_cache()
         cache.mkdir(parents=True, exist_ok=True)
         work = Path(tempfile.mkdtemp(prefix=f"build-{base}-", dir=cache))
@@ -1002,6 +1066,7 @@ class Switch:
                 )
         finally:
             remove_tree(work)
+
         if generated.returncode != 0:
             # Keep both streams: makepkg prints some errors to stdout.
             self.report(
@@ -1016,6 +1081,7 @@ class Switch:
                 f"makepkg --printsrcinfo failed for the AUR package {base} at "
                 f"{commit[:12]}; nacre upgrade system stops"
             )
+
         fields = srcinfo_differences(srcinfo, generated.stdout)
         if fields:
             raise Failure(
@@ -1034,6 +1100,7 @@ class Switch:
         # A run that was killed leaves its build directories behind.
         for leftover in cache.glob("build-*"):
             remove_tree(leftover)
+
         works: list[Path] = []
         try:
             files: list[str] = []
@@ -1052,7 +1119,9 @@ class Switch:
                     )
                     if not built:
                         raise Failure(f"the AUR build of {base} made no {name} package")
+
                     files.append(str(built[0]))
+
             self.validate_sudo()
             self.root_command("pacman", "--upgrade", "--noconfirm", *files)
             self.require("core", "aurrecord")
@@ -1076,6 +1145,7 @@ class Switch:
                 missing = result.stdout.split() if result.returncode == 127 else []
                 if missing:
                     self.download(["--sync", "--needed", "--noconfirm", "--", *missing])
+
         sources = self.source_cache(base, commit, srcinfo)
         self.validate_sudo()
         # The configuration applies it unless the system files set SRCDEST.
@@ -1094,6 +1164,7 @@ class Switch:
                 env=environment,
                 check=False,
             )
+
         if built.returncode != 0:
             raise Failure(f"the AUR package {base} did not build")
 
@@ -1110,17 +1181,21 @@ class Switch:
         for named in srcinfo_sources(srcinfo):
             if file_name(named.name):
                 expected.setdefault(named.name, []).append(named)
+
         try:
             sources.mkdir(parents=True, exist_ok=True)
             for partial in sources.glob("*.part"):
                 partial.unlink()
+
             for name, checks in expected.items():
                 path = sources / name
                 if regular_file(path) and not verified(path, checks):
                     path.unlink()
+
             for entry in sources.parent.iterdir():
                 if entry.name == commit:
                     continue
+
                 if entry.is_dir() and not entry.is_symlink():
                     move_verified(entry, sources, expected)
                     remove_tree(entry)
@@ -1131,6 +1206,7 @@ class Switch:
                 f"cannot prepare the source directory {sources} of the AUR "
                 f"package {base}: {error.strerror}; nacre upgrade system stops"
             ) from None
+
         return sources
 
     def export(self, base: str, commit: str, work: Path) -> Path:
@@ -1139,13 +1215,16 @@ class Switch:
         archive = work / "source.tar"
         if self.git(clone, "archive", f"--output={archive}", commit).returncode != 0:
             raise Failure(f"cannot export commit {commit} of {base}")
+
         source = work / "source"
         try:
             with tarfile.open(archive) as tar:
                 tar.extractall(source, filter="data")
         except (tarfile.TarError, OSError) as error:
             raise Failure(f"cannot unpack commit {commit} of {base}: {error}") from None
+
         archive.unlink()
+
         return source
 
     def download(self, transaction: list[str]) -> None:
@@ -1162,6 +1241,7 @@ class Switch:
         status = self.download_run(transaction)
         if status == 0:
             return
+
         self.say("A mirror failed; downloading the rest from the archive date")
         for run in range(1, ARCHIVE_DOWNLOADS + 1):
             if run > 1:
@@ -1169,11 +1249,13 @@ class Switch:
                     "The archive download failed; downloading the rest again "
                     f"({run} of {ARCHIVE_DOWNLOADS})"
                 )
+
             status = self.download_run(
                 transaction, "--config", str(self.archive_config())
             )
             if status == 0:
                 return
+
         raise Failure("", status)
 
     def download_run(self, transaction: list[str], *options: str) -> int:
@@ -1192,6 +1274,7 @@ class Switch:
         ).returncode
         if status < 0:
             raise Failure("", 128 - status)
+
         return status
 
     def archive_config(self) -> Path:
@@ -1209,6 +1292,7 @@ class Switch:
                     if not line.startswith("CacheServer")
                 )
             )
+
         return archive
 
     def makepkg_config(self) -> Path:
@@ -1235,6 +1319,7 @@ class Switch:
                 "[[ -v SRCDEST || ! -v NACRE_SRCDEST ]]"
                 " || SRCDEST=$NACRE_SRCDEST\n"
             )
+
         return config
 
     def build_patched(self, patched: Patched) -> None:
@@ -1248,15 +1333,18 @@ class Switch:
         # A run that was killed leaves its build directory behind.
         for leftover in cache.glob(f"{name}-*"):
             remove_tree(leftover)
+
         cache.mkdir(parents=True, exist_ok=True)
         work = Path(tempfile.mkdtemp(prefix=f"{name}-", dir=cache))
         try:
             for entry in Path(patched["pkgbuild"]).iterdir():
                 shutil.copyfile(entry, work / entry.name)
+
             environment = makepkg_environment(work)
             # Renew without a prompt; a refusal leaves the prompts as they were.
             if renewed(renew_sudo(str(self.bin / "sudo"))):
                 self.refresh.start()
+
             with self.progress.external_output():
                 built = subprocess.run(
                     [
@@ -1271,8 +1359,10 @@ class Switch:
                     env=environment,
                     check=False,
                 )
+
             if built.returncode != 0:
                 raise Failure(f"the patched {name} package did not build")
+
             package = work / "out" / f"{name}-{patched['version']}-{ARCH}{PKGEXT}"
             self.validate_sudo()
             self.require("core", "patchedrecord")
@@ -1280,9 +1370,11 @@ class Switch:
             if self.native(name, "--version", check=False).returncode != 0:
                 self.root_command("pacman", "--sync", "--noconfirm", name)
                 self.require("core", "patcheddrop")
+
                 raise Failure(
                     f"the patched {name} package does not start; the repository package is back"
                 )
+
             self.native(
                 "systemctl", "--user", "try-restart", f"{name}.service", check=False
             )
@@ -1309,6 +1401,7 @@ class Switch:
             if not self.user_service_enabled(service):
                 self.native("systemctl", "--user", "enable", service)
                 actions += 1
+
         self.say(
             f"User services converged: 0 files updated, {actions} runtime actions."
         )
@@ -1330,10 +1423,13 @@ def srcinfo_sections(
         key, value = key.strip(), value.strip()
         if not separator or not key or key.startswith("#"):
             continue
+
         if key == "pkgname":
             section = packages.setdefault(value, {})
             continue
+
         section.setdefault(key, []).append(value)
+
     return base, packages
 
 
@@ -1356,18 +1452,22 @@ def srcinfo_sources(text: str) -> list[Source]:
         }
         if any(array and len(array) < len(entries) for array in arrays.values()):
             return []
+
         for index, entry in enumerate(entries):
             name, separator, url = entry.partition("::")
             if not separator:
                 name, url = entry.rpartition("/")[2], entry
+
             protocol, separator, _ = url.partition("://")
             if not separator or protocol.partition("+")[0] in VCS_PROTOCOLS:
                 continue
+
             for algorithm, hasher in CHECKSUMS.items():
                 array = arrays[algorithm]
                 if array and array[index] != "SKIP":
                     found.append(Source(name, hasher, array[index].lower()))
                     break
+
     return found
 
 
@@ -1404,8 +1504,10 @@ def verified(path: Path, sources: list[Source]) -> bool:
     for source in sources:
         with path.open("rb") as file:
             digest = hashlib.file_digest(file, source.hasher).hexdigest()
+
         if digest != source.checksum:
             return False
+
     return True
 
 
@@ -1420,6 +1522,7 @@ def srcinfo_differences(committed: str, generated: str) -> list[str]:
     found: list[str] = []
     if list(one[1]) != list(two[1]):
         found.append("pkgname")
+
     names = dict.fromkeys([*one[1], *two[1]])
     pairs = [(one[0], two[0])] + [(one[1].get(n, {}), two[1].get(n, {})) for n in names]
     for first, second in pairs:
@@ -1430,6 +1533,7 @@ def srcinfo_differences(committed: str, generated: str) -> list[str]:
                 and key not in found
             ):
                 found.append(key)
+
     return found
 
 
@@ -1459,6 +1563,7 @@ def makepkg_environment(work: Path) -> dict[str, str]:
 def cache_home() -> Path:
     """Nacre's cache directory under the XDG cache home."""
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+
     return Path(base) / CACHE
 
 
@@ -1481,6 +1586,7 @@ def srcinfo_version(text: str) -> str:
     """The full version that a `.SRCINFO` builds: [epoch:]pkgver-pkgrel."""
     base, _ = srcinfo_sections(text)
     epoch = base.get("epoch", [""])[0]
+
     return f"{epoch + ':' if epoch else ''}{base['pkgver'][0]}-{base['pkgrel'][0]}"
 
 
@@ -1494,6 +1600,7 @@ def srcinfo_dependencies(text: str, names: list[str]) -> list[str]:
             if key == "depends":
                 for name in names:
                     found += packages.get(name, {}).get(field, [])
+
     return [name for name in dict.fromkeys(found) if name]
 
 
@@ -1520,19 +1627,25 @@ def parse(args: list[str]) -> tuple[str, bool, str | None]:
     if "--help" in args:
         print(USAGE)
         raise SystemExit(0)
+
     record = None
     if "--forget" in args:
         index = args.index("--forget")
         if index + 1 >= len(args) or args[index + 1].startswith("--"):
             raise Failure(USAGE, 2)
+
         record = args[index + 1]
         args = args[: index + 1] + args[index + 2 :]
+
     if any(arg not in modes | {"--verbose"} for arg in args):
         raise Failure(USAGE, 2)
+
     chosen = [arg for arg in args if arg in modes]
     if len(chosen) > 1:
         raise Failure(USAGE, 2)
+
     mode = chosen[0].removeprefix("--") if chosen else "deploy"
+
     return mode, "--verbose" in args, record
 
 
@@ -1558,6 +1671,7 @@ def run_mode(switch: Switch, mode: str, record: str | None) -> None:
     """Run one arch-switch mode; the changing modes hold the deployment lock."""
     if mode in ("plan", "deploy", "update"):
         check_lock_entries(switch.config)
+
     if mode == "plan":
         switch.plan()
     else:
@@ -1576,27 +1690,32 @@ def main(argv: list[str]) -> int:
     if argv[:1] != ["--config"] or len(argv) < 2:
         print("arch-switch must be started through its package", file=sys.stderr)
         return 2
+
     config: Config = json.loads(Path(argv[1]).read_text())
     try:
         mode, verbose, record = parse(argv[2:])
     except Failure as failure:
         print(str(failure), file=sys.stderr)
         return failure.code
+
     with Progress("arch", verbose=verbose) as progress:
         switch = Switch(config, verbose, progress)
         try:
             switch.validate_host()
             run_mode(switch, mode, record)
+
             return 0
         except Failure as failure:
             if str(failure):
                 switch.say(str(failure), error=True)
+
             return failure.code
         except KeyboardInterrupt:
             return 130
         finally:
             for path in switch.work.glob("*"):
                 path.unlink()
+
             switch.work.rmdir()
 
 

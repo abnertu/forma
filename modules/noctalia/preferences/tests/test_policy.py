@@ -23,6 +23,7 @@ class PolicyTests(unittest.TestCase):
         override = self.root / "snapshot.toml"
         baseline.write_text(defaults)
         override.write_text(snapshot)
+
         return subprocess.run(
             [sys.executable, BUILDER, baseline, self.generated, override],
             capture_output=True,

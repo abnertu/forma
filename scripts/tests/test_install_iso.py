@@ -122,6 +122,7 @@ else:
                     for line in self.commands.read_text().splitlines()
                 )
             )
+
         return result
 
     def refused(self, reason, *args, **answers):
@@ -242,6 +243,7 @@ class RestoreCheckTests(unittest.TestCase):
                 check_machine(machine, request, Path("/home/fixture"))
             finally:
                 os.environ["PATH"] = path
+
             self.assertEqual((machine / "configuration.nix").read_bytes(), expected)
 
     def test_moves_a_date_with_a_trailing_comment(self):
@@ -307,6 +309,7 @@ class NewMachineTests(unittest.TestCase):
         finally:
             os.environ["PATH"] = path
             calls = log.read_text().splitlines() if log.exists() else []
+
         return machine, calls
 
     def test_locks_the_aur_packages_of_a_new_machine(self):
@@ -323,6 +326,7 @@ class NewMachineTests(unittest.TestCase):
     def test_a_failed_lock_stops_before_the_machine_exists(self):
         with self.assertRaisesRegex(Exception, "run nacre-continue") as raised:
             self.create(1)
+
         self.assertEqual(type(raised.exception).__name__, "BootstrapError")
 
 
@@ -340,6 +344,7 @@ class RestoreTests(unittest.TestCase):
     def root(self) -> Path:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
+
         return Path(directory.name)
 
     def restore(self, root: Path, environment: dict[str, str]) -> dict[str, Path]:
@@ -363,10 +368,12 @@ class RestoreTests(unittest.TestCase):
                     {"flake": "path:/synthetic/nacre", "machineInput": "path:/x"}
                 ),
             )
+
         work = root / "machine-work"
         work.mkdir()
         for name, content in RESTORED_FILES.items():
             (work / name).write_bytes(content)
+
         git = ["git", "-C", str(work), "-c", "user.name=t", "-c", "user.email=t@t"]
         subprocess.run([*git, "init", "--quiet"], check=True)
         subprocess.run([*git, "add", "."], check=True)
@@ -395,6 +402,7 @@ class RestoreTests(unittest.TestCase):
         (fake / "sudo").write_text('#!/bin/sh\nexec "$@"\n')
         for program in fake.iterdir():
             program.chmod(0o755)
+
         request = iso_bootstrap.Request(
             user="fixture",
             hostname="restored",
@@ -417,7 +425,9 @@ class RestoreTests(unittest.TestCase):
                     os.environ[name] = value
                 else:
                     os.environ.pop(name, None)
+
             iso_bootstrap.complete_setup(request, home)
+
         return {"home": home, "state": state, "launches": log, "dirs": dirs}
 
     def test_restore_keeps_the_committed_aur_lock(self):

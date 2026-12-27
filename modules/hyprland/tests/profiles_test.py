@@ -57,7 +57,9 @@ def main():
         if sys.argv[1:] == ["default"]:
             verify(sandbox, config, runtime, sandbox / "state", config / "hyprland.lua")
             print("The default configuration passed native verification")
+
             return
+
         (sandbox / "hypr").mkdir()
         shutil.copyfile(
             ROOT / "tests/fixtures/noctalia.lua", sandbox / "hypr/noctalia.lua"
@@ -65,6 +67,7 @@ def main():
         for category in ("animation", "monitor"):
             for profile in sorted((config / "profiles" / category).glob("*.lua")):
                 verify_profile(sandbox, config, runtime, category, profile)
+
     print("All shipped profiles passed native configuration parsing")
 
 

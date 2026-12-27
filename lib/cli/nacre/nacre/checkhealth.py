@@ -76,6 +76,7 @@ def checkhealth(machine: Machine) -> int:
         problems += finding.problem is not None
         state = "warn" if finding.problem else "ok"
         print(f"{state:<5} {finding.label:<9} {finding.problem or finding.fine}")
+
     return 1 if problems else 0
 
 
@@ -93,6 +94,7 @@ def check_switch(machine: Machine) -> Finding:
         )
     else:
         problem = None
+
     return Finding("switch", problem, f"checkout matches the last switch ({current})")
 
 
@@ -124,8 +126,10 @@ def check_system_revision(machine: Machine) -> Finding:
         )
     else:
         problem = None
+
     if problem and dirty and built != head:
         problem += "; the checkout also has uncommitted changes"
+
     return Finding(
         "switch", problem, f"the current system is from the checkout ({head})"
     )
@@ -140,6 +144,7 @@ def check_booted_kernel(_: Machine) -> Finding:
         if current != booted
         else None
     )
+
     return Finding("kernel", problem, "the booted kernel is current")
 
 
@@ -151,6 +156,7 @@ def check_pending(_: Machine) -> Finding:
         if pending
         else None
     )
+
     return Finding("pending", problem, "no interrupted work")
 
 
@@ -159,6 +165,7 @@ def check_kernel(_: Machine) -> Finding:
     kernel = query("uname", "-r")
     missing = kernel and not (ROOT / "usr/lib/modules" / kernel).is_dir()
     problem = f"running {kernel} has no installed modules; reboot" if missing else None
+
     return Finding("kernel", problem, f"running {kernel}")
 
 
@@ -169,6 +176,7 @@ def check_failed_units(_: Machine) -> Finding:
         *(f"{unit} (user)" for unit in units("--user", "--failed")),
     ]
     problem = f"failed units: {' '.join(failed)}" if failed else None
+
     return Finding("failed", problem, "no failed units")
 
 
@@ -180,6 +188,7 @@ def check_idle_units(_: Machine) -> Finding:
         if idle
         else None
     )
+
     return Finding("started", problem, "every enabled home unit has started")
 
 
@@ -191,6 +200,7 @@ def check_noctalia(machine: Machine) -> Finding:
         if managed
         else "Noctalia preferences are unmanaged"
     )
+
     return Finding("noctalia", uncaptured, fine)
 
 
@@ -200,6 +210,7 @@ def check_backups(_: Machine) -> Finding:
     problem = (
         f"backups beside managed files: {' '.join(leftovers)}" if leftovers else None
     )
+
     return Finding("leftover", problem, "no backups beside managed files")
 
 
@@ -217,6 +228,7 @@ def check_development(_: Machine) -> Finding:
         if links
         else "no development links"
     )
+
     return Finding("develop", problem, fine)
 
 
@@ -226,6 +238,7 @@ def check_packages(machine: Machine) -> Finding:
         rows = load_manifest(machine, capture=True)
     except ManifestError as error:
         return Finding("packages", f"cannot read the package manifest: {error}", "")
+
     found = duplicates(rows, State.probe())
     # A home row shares its name with a declared row and has no native name.
     natives = {row["name"]: row["native"] for row in rows if row["kind"] != "home"}
@@ -235,6 +248,7 @@ def check_packages(machine: Machine) -> Finding:
         if advice
         else None
     )
+
     return Finding("packages", problem, "no package has two managers")
 
 
@@ -244,10 +258,12 @@ def check_aur(machine: Machine) -> Finding:
         rows = load_manifest(machine, capture=True)
     except ManifestError as error:
         return Finding("aur", f"cannot read the package manifest: {error}", "")
+
     try:
         lock = read_lock(lock_path(machine))
     except Refusal as error:
         return Finding("aur", str(error), "")
+
     declared = {
         row["native"] or row["name"]: row["hold"]
         for row in rows
@@ -270,12 +286,14 @@ def check_aur(machine: Machine) -> Finding:
         if drifted
         else []
     )
+
     return Finding("aur", "; ".join(problems) or None, "AUR packages match aur.lock")
 
 
 def installed_version(name: str) -> str | None:
     """The installed version of a pacman package, or None."""
     output = query("pacman", "-Q", name)
+
     return output.split()[1] if output else None
 
 
@@ -302,6 +320,7 @@ def check_patched(machine: Machine) -> Finding:
             f"cannot read the patched packages: {lines[-1] if lines else 'nix eval failed'}",
             "",
         )
+
     problems: list[str] = []
     patched: list[dict[str, str]] = json.loads(result.stdout)
     for package in patched:
@@ -314,6 +333,7 @@ def check_patched(machine: Machine) -> Finding:
                 f"{name} is not the declared build {version}; run nacre upgrade system"
             )
             continue
+
         # The patched build follows one repository release, such as 5.6.0-2 for 5.6.0-2.1.
         follows = version.rpartition(".")[0]
         # -dd leaves out the dependencies that a sync of `name` would add.
@@ -332,6 +352,7 @@ def check_patched(machine: Machine) -> Finding:
                 f"the patch follows {follows}; "
                 f"run nacre upgrade system later, when the repository has {follows}"
             )
+
     return Finding(
         "patched",
         "; ".join(problems) or None,
@@ -362,9 +383,11 @@ def check_mirrors(machine: Machine) -> Finding:
             f"cannot read the declared mirrors: {lines[-1] if lines else 'nix eval failed'}",
             "",
         )
+
     mirrors: list[str] = json.loads(result.stdout)
     if not mirrors:
         return Finding("mirrors", None, "no mirror is declared")
+
     roots = [mirror.split("$repo", 1)[0].rstrip("/") for mirror in mirrors]
     with ThreadPoolExecutor(max_workers=len(roots)) as pool:
         problems = [
@@ -374,7 +397,9 @@ def check_mirrors(machine: Machine) -> Finding:
             )
             if problem is not None
         ]
+
     advice = "replace it" if len(problems) == 1 else "replace them"
+
     return Finding(
         "mirrors",
         f"{'; '.join(problems)}; {advice} in arch.mirrors" if problems else None,
@@ -393,14 +418,18 @@ def mirror_problem(root: str) -> str | None:
         return str(error.reason)
     except (OSError, ValueError) as error:
         return str(error) or type(error).__name__
+
     try:
         synced = int(body)
     except ValueError:
         return f"lastsync is not a Unix time: {body[:20]!r}"
+
     age = int(time.time()) - synced
     if age <= MIRROR_MAX_AGE:
         return None
+
     hours = age // 3600
+
     return (
         f"last synced {hours // 24} days ago"
         if hours >= 48
@@ -416,8 +445,10 @@ def removal(native: str) -> str:
     for line in info.splitlines():
         if line.startswith("Required By"):
             required = line.split(":", 1)[1].split()
+
     if not required or required == ["None"]:
         return f"pacman -Rns {native}"
+
     return f"{native} is required by {' '.join(required)}"
 
 
@@ -427,6 +458,7 @@ def units(*selection: str) -> list[str]:
         query("systemctl", *selection, "--output=json") or "[]"
     )
     entries = cast("list[object]", listing) if isinstance(listing, list) else []
+
     return [
         str(cast("dict[str, object]", entry).get("unit"))
         for entry in entries
@@ -440,6 +472,7 @@ def idle_home_units() -> list[str]:
     wanted = wanted_home_units()
     if not wanted:
         return []
+
     shown = query(
         "systemctl",
         "--user",
@@ -453,6 +486,7 @@ def idle_home_units() -> list[str]:
         running = fields.get("ActiveState") in ("active", "activating", "reloading")
         if not running and fields.get("InactiveExitTimestampMonotonic") == "0":
             idle.append(fields.get("Id", "?"))
+
     return idle
 
 
@@ -463,11 +497,13 @@ def wanted_home_units() -> list[str]:
         target = wants.name.removesuffix(".wants")
         if query("systemctl", "--user", "is-active", target) != "active":
             continue
+
         wanted += sorted(
             unit.name
             for unit in wants.iterdir()
             if unit.is_symlink() and os.readlink(unit).startswith("/nix/store/")
         )
+
     return wanted
 
 
@@ -479,7 +515,9 @@ def noctalia_drift(flake: Path, overrides: list[str]) -> tuple[bool, str | None]
             "/nix/store/"
         ):
             return True, "noctalia-config is not installed; run nacre switch"
+
         return False, None
+
     result = subprocess.run(
         ["noctalia-config", "capture", "--check", "--repo", str(flake), *overrides],
         capture_output=True,
@@ -488,9 +526,11 @@ def noctalia_drift(flake: Path, overrides: list[str]) -> tuple[bool, str | None]
     )
     if result.returncode in (0, NOCTALIA_DISABLED):
         return result.returncode == 0, None
+
     if result.returncode == NOCTALIA_UNCAPTURED:
         # noctalia-config names the changed sections and the command to run.
         return True, result.stdout.strip()
+
     return True, "could not compare; run nacre noctalia capture --dry-run"
 
 
@@ -499,6 +539,7 @@ def development_links() -> list[tuple[str, str]]:
     current = current_generation()
     if current is None:
         return []
+
     files = link(current) / "home-files"
     found: list[tuple[str, str]] = []
     for directory, subdirectories, names in os.walk(files):
@@ -507,6 +548,7 @@ def development_links() -> list[tuple[str, str]]:
             source = os.path.realpath(path)
             if path.is_symlink() and not source.startswith("/nix/store/"):
                 found.append((f"~/{path.relative_to(files)}", source))
+
     return sorted(found)
 
 
@@ -515,6 +557,7 @@ def backup_leftovers() -> list[str]:
     current = current_generation()
     if current is None:
         return []
+
     files = link(current) / "home-files"
     found: list[str] = []
     for directory, subdirectories, names in os.walk(files):
@@ -523,4 +566,5 @@ def backup_leftovers() -> list[str]:
             for suffix in BACKUP_SUFFIXES:
                 if (Path.home() / f"{managed}{suffix}").exists():
                     found.append(f"~/{managed}{suffix}")
+
     return sorted(found)

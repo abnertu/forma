@@ -32,6 +32,7 @@ class HostState(CoreStore):
                     f"sysctl {record['name']} changed since Nacre set it; restore it, "
                     f"or run `nacre forget {key}` to leave it unmanaged"
                 )
+
         declared = {entry["path"] for entry in d["fileCapabilities"]}
         for key in self.state_withdrawn("capability", declared, purge):
             record = self.state_records[key]
@@ -59,16 +60,19 @@ class HostState(CoreStore):
             if path.is_dir():
                 for file in sorted(path.glob("*.conf")):
                     chosen[file.name] = self.files.system_name(file)
+
         value = None
         for name in sorted(chosen):
             text = declared.get(chosen[name])
             if text is None:
                 text = self.files.read(chosen[name])
+
             for line in text.splitlines():
                 setting, separator, assigned = line.partition("=")
                 setting = setting.strip().lstrip("-")
                 if separator and setting == key:
                     value = assigned.strip()
+
         return value
 
     def withdraw_groups(self, purge: bool = False) -> None:
@@ -80,6 +84,7 @@ class HostState(CoreStore):
             if group != "wheel" and group in current:
                 self.run("gpasswd", "--delete", user, group)
                 self.actions += 1
+
             self.drop_state(key)
 
     def withdraw_runtime(self, purge: bool = False) -> None:
@@ -91,7 +96,9 @@ class HostState(CoreStore):
             if self.run("getcap", target).stdout.strip():
                 self.run("setcap", "-r", target)
                 self.actions += 1
+
             self.drop_state(key)
+
         for key in self.state_withdrawn("sysctl", set(d["sysctl"]), purge):
             record = self.state_records[key]
             query = self.run("sysctl", "-n", record["name"], check=False)
@@ -99,7 +106,9 @@ class HostState(CoreStore):
             if query.returncode == 0 and value not in (None, query.stdout.strip()):
                 self.run("sysctl", "-w", f"{record['name']}={value}")
                 self.actions += 1
+
             self.drop_state(key)
+
         for key in self.state_withdrawn("module", set(d["kernelModules"]), purge):
             self.withdraw_module(key)
 
@@ -130,6 +139,7 @@ class HostState(CoreStore):
                 self.record_state(f"group:{group}", {"kind": "group", "name": group})
                 self.run("gpasswd", "--add", user, group)
                 changed = True
+
         return changed
 
     def converge_modules(self) -> None:
@@ -158,6 +168,7 @@ class HostState(CoreStore):
                         "previous": previous,
                     },
                 )
+
             if current != value:
                 self.run("sysctl", "-w", f"{key}={value}")
                 self.actions += 1
@@ -185,6 +196,7 @@ class HostState(CoreStore):
         real = Path(os.path.realpath(self.root / name.lstrip("/")))
         if not real.is_relative_to(self.root) or not real.is_file():
             raise Conflict(f"executable is missing: {name}")
+
         return "/" + str(real.relative_to(self.root))
 
     def plan_kernel(self) -> list[Change]:
@@ -206,9 +218,11 @@ class HostState(CoreStore):
                     Change("~", f"sysctl {key}: set to {value} after loading {module}")
                 )
                 continue
+
             current = self.run("sysctl", "-n", key).stdout.strip()
             if current != value:
                 changes.append(Change("~", f"sysctl {key}: {current} -> {value}"))
+
         return changes
 
     def plan_capabilities(self) -> list[Change]:
@@ -229,7 +243,9 @@ class HostState(CoreStore):
                     )
                 )
                 continue
+
             target = self.resolve(path)
             if self.run("getcap", target).stdout.strip() != f"{target} {capability}":
                 changes.append(Change("~", f"set {capability} on {target}"))
+
         return changes

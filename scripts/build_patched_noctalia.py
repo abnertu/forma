@@ -77,6 +77,7 @@ def pkgbuild(repo: Path) -> Path:
     derivation = run(
         "nix", "eval", "--raw", f"{repo}{PATCHED}", "--apply", CONTEXT
     ).strip()
+
     return Path(
         run(
             "nix", "build", "--no-link", "--print-out-paths", f"{derivation}^out"
@@ -87,6 +88,7 @@ def pkgbuild(repo: Path) -> Path:
 def inventory(repo: Path) -> str:
     """The resolved Arch names that a machine installs before the build."""
     names = run("nix", "eval", "--json", f"{repo}{RESOLVED}", "--apply", SELECT)
+
     return " ".join(json.loads(names))
 
 
@@ -141,6 +143,7 @@ def main() -> int:
     except subprocess.CalledProcessError as error:
         print(f"build-patched-noctalia: {error}", file=sys.stderr)
         return error.returncode or 1
+
     return 0
 
 

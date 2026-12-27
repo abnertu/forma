@@ -38,6 +38,7 @@ def responses_handler(
                 body = json.loads(self.rfile.read(length) or b"{}")
             except ValueError:
                 body = {}
+
             requests.append(
                 {
                     "method": "POST",
@@ -49,6 +50,7 @@ def responses_handler(
             if self.path != "/v1/responses":
                 self.send_error(404)
                 return
+
             item = {
                 "type": "message",
                 "id": "msg_1",
@@ -80,6 +82,7 @@ def responses_handler(
                 self.wfile.write(
                     f"event: {event['type']}\ndata: {json.dumps(event)}\n\n".encode()
                 )
+
             self.wfile.flush()
 
     return Handler
@@ -94,6 +97,7 @@ def probe(codex: str, port: int, model: str, profile: Path) -> str | None:
         )
     except OSError as error:
         return f"cannot serve the fake endpoint on 127.0.0.1:{port}: {error}"
+
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -138,17 +142,21 @@ def probe(codex: str, port: int, model: str, profile: Path) -> str | None:
                 output = error.output or ""
                 if isinstance(output, bytes):
                     output = output.decode(errors="replace")
+
                 return f"Codex did not finish within {TIMEOUT_SECONDS} s\n{output}"
     finally:
         server.shutdown()
         server.server_close()
+
     expected = [
         {"method": "POST", "path": "/v1/responses", "model": model, "stream": True}
     ]
     if result.returncode != 0:
         return f"Codex exited {result.returncode}\n{result.stdout}"
+
     if requests != expected:
         return f"the endpoint expected {json.dumps(expected)}, got {json.dumps(requests)}\n{result.stdout}"
+
     return None
 
 
@@ -156,6 +164,7 @@ def main(arguments: list[str]) -> int:
     if len(arguments) < 4 or len(arguments) % 2:
         print(USAGE, file=sys.stderr)
         return 2
+
     codex, port = arguments[0], int(arguments[1])
     pairs = list(zip(arguments[2::2], arguments[3::2], strict=True))
     failed = False
@@ -166,6 +175,7 @@ def main(arguments: list[str]) -> int:
         else:
             failed = True
             print(f"FAIL {profile}: {reason}", file=sys.stderr)
+
     return 1 if failed else 0
 
 

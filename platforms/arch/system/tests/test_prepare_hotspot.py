@@ -95,6 +95,7 @@ class PrepareHotspotTests(unittest.TestCase):
             path = self.bin / name
             path.write_text(f"#!{PYTHON}\n{body}")
             path.chmod(0o755)
+
         self.state = {
             "root": str(self.root),
             "connections": [],
@@ -111,6 +112,7 @@ class PrepareHotspotTests(unittest.TestCase):
         self.addCleanup(os.close, slave)
         for line in lines:
             os.write(master, line if isinstance(line, bytes) else line.encode())
+
         config = {
             "hotspot": self.hotspot if hotspot else None,
             "root": str(self.root),
@@ -131,6 +133,7 @@ class PrepareHotspotTests(unittest.TestCase):
             timeout=30,
         )
         self.state = json.loads((self.bin / "state.json").read_text())
+
         return result
 
     def start(self):
@@ -158,6 +161,7 @@ class PrepareHotspotTests(unittest.TestCase):
         )
         self.addCleanup(lambda: process.poll() is None and process.kill())
         self.screen = b""
+
         return process, master
 
     def read_until(self, master, text):
@@ -170,12 +174,14 @@ class PrepareHotspotTests(unittest.TestCase):
     def finish(self, process):
         stdout, stderr = process.communicate(timeout=30)
         self.state = json.loads((self.bin / "state.json").read_text())
+
         return process.returncode, stdout + stderr
 
     def calls(self):
         path = self.bin / "calls.jsonl"
         if not path.exists():
             return []
+
         return [json.loads(line) for line in path.read_text().splitlines()]
 
     def entries(self):
@@ -187,6 +193,7 @@ class PrepareHotspotTests(unittest.TestCase):
     def keyfile(self):
         parsed = GLib.KeyFile()
         parsed.load_from_file(str(self.root / KEYFILE), GLib.KeyFileFlags.NONE)
+
         return parsed
 
     def test_creates_a_root_only_wpa_ap_and_loads_it(self):
@@ -215,6 +222,7 @@ class PrepareHotspotTests(unittest.TestCase):
         }
         for (group, key), value in expected.items():
             self.assertEqual(parsed.get_string(group, key), value, key)
+
         identifier = parsed.get_string("connection", "uuid")
         self.assertEqual(self.state["connections"], [[identifier, "Demo AP"]])
         self.assertIn(["connection", "load", f"/{KEYFILE}"], self.calls())
@@ -232,6 +240,7 @@ class PrepareHotspotTests(unittest.TestCase):
                 self.assertEqual(
                     self.keyfile().get_string("wifi-security", "psk"), password
                 )
+
         (self.root / KEYFILE).unlink()
         refused = [
             ("1234567\n", "1234567\n"),
@@ -270,6 +279,7 @@ class PrepareHotspotTests(unittest.TestCase):
                     self.root / "etc/NetworkManager/system-connections"
                 ).iterdir():
                     path.unlink()
+
                 self.state.update(connections=[], networkManager=True)
                 self.tty = None
                 arrange()
@@ -283,6 +293,7 @@ class PrepareHotspotTests(unittest.TestCase):
                 self.assertIn(message, result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertEqual(self.entries(), before)
+
         self.tty = None
         eof = self.prepare("\x04")
         self.assertEqual(eof.returncode, 1)
@@ -308,9 +319,11 @@ class PrepareHotspotTests(unittest.TestCase):
                     self.assertEqual(left, [])
                 else:
                     self.assertEqual(left, expected)
+
                 deletes = [c for c in self.calls() if c[:2] == ["connection", "delete"]]
                 self.assertEqual(bool(deletes), mode != "fail")
                 (self.bin / "calls.jsonl").unlink()
+
         self.state.update(connections=[], load="ok", listing="fail")
         result = self.prepare("12345678\n", "12345678\n")
         self.assertIn("cannot list NetworkManager connections", result.stderr)
@@ -354,6 +367,7 @@ class PrepareHotspotTests(unittest.TestCase):
         while not any(c[:2] == ["connection", "load"] for c in self.calls()):
             self.assertIsNone(process.poll())
             select.select([], [], [], 0.05)
+
         select.select([], [], [], 0.5)
         process.send_signal(signal.SIGTERM)
         code, output = self.finish(process)

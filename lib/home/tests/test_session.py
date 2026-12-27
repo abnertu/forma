@@ -23,6 +23,7 @@ def unit(name):
                 if key in {"After", "Before", "Wants", "Requires", "WantedBy", "PartOf"}
                 else [value]
             )
+
     return values
 
 
@@ -84,6 +85,7 @@ class SessionTests(unittest.TestCase):
         names = ["tailscale-systray", "vesktop", "vicinae"]
         if EXPECTED["openrazer"]:
             names.append("polychromatic-tray")
+
         for name in names:
             config = unit(name)
             self.assertIn("noctalia.service", config["After"])

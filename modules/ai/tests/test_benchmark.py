@@ -170,6 +170,7 @@ class BenchmarkTests(unittest.TestCase):
             "dmem.peak": f"{self.region} 0\n",
         }.items():
             (group / name).write_text(value)
+
         return group
 
     def test_group_membership_precedes_execution_and_peak_catches_short_allocation(
@@ -282,6 +283,7 @@ class BenchmarkTests(unittest.TestCase):
                 f"drm-total-vram:\t{resident + 1} KiB\ndrm-resident-vram:\t{resident} KiB\n"
                 "drm-resident-gtt:\t4 KiB\n"
             )
+
         counters = benchmark.read_drm_clients(group, "0000:03:00.0", proc)
         self.assertEqual(counters["drm_client_count"], 2)
         self.assertEqual(counters["drm_resident_vram_bytes"], 5 * 1024)
@@ -319,6 +321,7 @@ class BenchmarkTests(unittest.TestCase):
                 ),
                 1,
             )
+
         row = json.loads(self.output.read_text())["rows"][0]
         self.assertIn("reject driver spill", row["error"])
         self.assertEqual(row["sampled_drm_peaks"]["drm_nonresident_vram_bytes"], 1024)
@@ -362,6 +365,7 @@ class BenchmarkTests(unittest.TestCase):
             while Path(f"/proc/{pid}/stat").read_text().split()[2] != "Z":
                 if time.monotonic() >= deadline:
                     self.fail("benchmark child survived process-group cleanup")
+
                 time.sleep(0.01)
         except (FileNotFoundError, ProcessLookupError):
             pass  # Reaped between the existence check and the read.

@@ -78,6 +78,7 @@ def applist(expected):
             response = xml.fromstring(connection.getresponse().read())
             if response.get("status_code") != "200":
                 raise RuntimeError("Sunshine refused the synthetic paired client")
+
             titles = [node.text for node in response.findall("./App/AppTitle")]
             if titles == [expected]:
                 return
@@ -85,7 +86,9 @@ def applist(expected):
             pass
         finally:
             connection.close()
+
         time.sleep(1)
+
     raise RuntimeError(f"Sunshine advertised {titles!r}, expected {[expected]!r}")
 
 

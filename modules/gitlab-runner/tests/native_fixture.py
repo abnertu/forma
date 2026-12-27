@@ -62,6 +62,7 @@ def withdraw_nixos_podman():
                 path.unlink(missing_ok=True)
             else:
                 shutil.rmtree(path)
+
     units.unlink()
     units.symlink_to(target)
 
@@ -78,6 +79,7 @@ def setup(paths, executable):
         "bin",
     ):
         (STATE / directory).mkdir(parents=True)
+
     (STATE / "root/etc/arch-release").touch()
     subprocess.run(["chown", "fixture", str(STATE / "home-activations")], check=True)
     subprocess.run(["chown", "fixture", str(STATE / "root/run/user/1000")], check=True)
@@ -91,12 +93,14 @@ def setup(paths, executable):
         "makepkg": executable,
     }.items():
         (STATE / "bin" / name).symlink_to(source)
+
     # Never let NixOS-generated symlinks stand in for native writable files.
     for file in (Path("/etc/subuid"), Path("/etc/subgid")):
         content = file.read_bytes() if file.exists() else b""
         file.unlink(missing_ok=True)
         file.write_bytes(content)
         file.chmod(0o644)
+
     # Shadow's automatic allocation would race the controller's explicit policy.
     Path("/etc/login.defs").unlink()
     Path("/etc/login.defs").write_text("SUB_UID_COUNT 0\nSUB_GID_COUNT 0\n")

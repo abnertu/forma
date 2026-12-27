@@ -52,6 +52,7 @@ def atomic_write(path: Path, raw: bytes, mode: int = 0o600) -> None:
         and stat.S_IMODE(path.stat().st_mode) == mode
     ):
         return
+
     fd, name = tempfile.mkstemp(prefix=".noctalia-", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as stream:
@@ -59,6 +60,7 @@ def atomic_write(path: Path, raw: bytes, mode: int = 0o600) -> None:
             stream.flush()
             os.fchmod(stream.fileno(), mode)
             os.fsync(stream.fileno())
+
         os.replace(name, path)
         directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
         try:
@@ -85,6 +87,7 @@ def environment_for(argv: list[str], env: dict[str, str] | None) -> dict[str, st
     environment = dict(os.environ)
     if env:
         environment.update(env)
+
     if Path(argv[0]).name == "activate":
         for name in (
             "HOME_MANAGER_BACKUP_EXT",
@@ -93,6 +96,7 @@ def environment_for(argv: list[str], env: dict[str, str] | None) -> dict[str, st
             "DRY_RUN",
         ):
             environment.pop(name, None)
+
     return environment
 
 
@@ -117,6 +121,7 @@ def execute(
         # Do not recover overrides after an activation timeout: keep the receipt.
         with contextlib.suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
+
         try:
             process.communicate(timeout=COMMAND_TIMEOUTS["kill"])
         except subprocess.TimeoutExpired:
@@ -125,18 +130,23 @@ def execute(
             process.stdout.close()
             process.stderr.close()
             process.wait(timeout=COMMAND_TIMEOUTS["kill"])
+
             raise CommandTimeout(
                 "Command termination is uncertain; preserve the receipt and inspect the operation before recovery."
             ) from None
+
         if isinstance(error, subprocess.TimeoutExpired):
             raise CommandTimeout(
                 "External command timed out; output withheld. Preserve any pending receipt and use deploy --recover before retrying."
             ) from None
+
         raise
+
     require(
         process.returncode == 0,
         "External command failed; output withheld to protect settings",
     )
+
     return stdout + stderr if argv[1:3] == ["config", "validate"] else stdout
 
 
@@ -154,12 +164,15 @@ def shown(argv: list[str]) -> None:
     except BaseException as error:
         with contextlib.suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
+
         process.wait()
         if isinstance(error, subprocess.TimeoutExpired):
             raise CommandTimeout(
                 "External command timed out. Preserve any pending receipt and use deploy --recover before retrying."
             ) from None
+
         raise
+
     require(process.returncode == 0, "External command failed; see its output above")
 
 
@@ -349,9 +362,11 @@ class Sync:
         )
         if not selection["enabled"]:
             return None
+
         defaults = validated(Path(selection["baseline"]).read_bytes())
         if selection["snapshot"] is None:
             return Preferences(defaults, defaults, None, b"")
+
         origin = Path(selection["snapshot"])
         snapshot = Path(selection["snapshotFile"])
         root = Path(
@@ -385,6 +400,7 @@ class Sync:
                 target.is_file() and target.read_bytes() == raw,
                 "Selected Noctalia snapshot changed during evaluation; retry",
             )
+
         return Preferences(
             defaults,
             merge(defaults, validated(raw)),
@@ -401,6 +417,7 @@ class Sync:
             raise RuntimeError(
                 "Capture needs a selected snapshot tracked in this checkout"
             )
+
         self.run(
             [
                 "git",
@@ -425,6 +442,7 @@ class Sync:
 
         if dry_run:
             return
+
         with self.locked():
             self.preflight()
             require(
@@ -443,6 +461,7 @@ class Sync:
                 ]
             )
             atomic_write(target, encode(changes), 0o644)
+
         print(
             "Preferences captured. Review locally before committing; no Git index changes made."
         )
@@ -453,6 +472,7 @@ class Sync:
         policy = self.preferences()
         if policy is None:
             return None
+
         live, _ = select(self.export())
         changed = sorted(
             name
@@ -466,7 +486,9 @@ class Sync:
                 + "; run nacre noctalia capture"
             )
             return False
+
         print("Noctalia preferences match the declaration")
+
         return True
 
     def plan(self, replace: bool) -> DeployPlan:
@@ -474,12 +496,14 @@ class Sync:
         policy = self.preferences()
         if policy is None:
             raise RuntimeError("Noctalia preferences are disabled in this home")
+
         wanted = policy.wanted
         self.validate(wanted)
         # Other handwritten files remain unowned. Never overwrite their policy.
         for path in self.config.glob("*.toml"):
             if path.name == "config.toml":
                 continue
+
             data = parse(read(path))
             require(
                 not data.get("include"),
@@ -489,6 +513,7 @@ class Sync:
                 not (set(data) & set(wanted)),
                 "Another TOML owns the same preference sections",
             )
+
         current = self.config / "config.toml"
         require(
             not current.exists()
@@ -509,6 +534,7 @@ class Sync:
             "GUI override conflicts in sections: " + ", ".join(conflicts),
         )
         replacement = encode(cleared) if conflicts else original
+
         return DeployPlan(policy, original, replacement)
 
     def recover(self) -> None:
@@ -557,7 +583,9 @@ class Sync:
             require(not dry_run, "Recovery cannot be combined with dry-run")
             with self.locked():
                 self.recover()
+
             return
+
         before = self.plan(replace)
         print("Deploy sections: " + ", ".join(sorted(before.preferences.wanted)))
         if dry_run:
@@ -566,7 +594,9 @@ class Sync:
                 print(
                     "Deploy switches the system; nacre plan lists its other pending changes."
                 )
+
             return
+
         with (
             self.locked(),
             tempfile.TemporaryDirectory(prefix="noctalia-deploy-") as build_directory,
@@ -581,6 +611,7 @@ class Sync:
             changed = planned.original != planned.replacement
             if changed:
                 self.replace_settings(planned.original, planned.replacement)
+
             try:
                 self.activate(artifact, planned.preferences.wanted)
             except CommandTimeout:
@@ -588,9 +619,12 @@ class Sync:
             except Exception:
                 if changed:
                     self.recover()
+
                 raise
+
             if changed:
                 self.pending.unlink()
+
             print(
                 "System switch and effective preference verification completed."
                 if self.nixos
@@ -635,6 +669,7 @@ class Sync:
             )
         else:
             self.show([*command[:2], *verbose, *command[2:]])
+
         require(
             self.preferences() == planned.preferences,
             "Selected Noctalia preferences changed during build; retry",
@@ -696,6 +731,7 @@ class Sync:
         else:
             verbose = ["--verbose"] if self.verbose else []
             self.show([str(artifact / "activate"), "--driver-version", "0", *verbose])
+
         effective = self.export()
         require(
             not difference(effective, wanted),
@@ -744,6 +780,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar=("INPUT", "REF"),
         help="pass a flake input override to preference evaluation and the home build",
     )
+
     return parser
 
 
@@ -760,6 +797,7 @@ class Roots:
         """The roots that NOCTALIA_*_HOME and XDG_*_HOME select."""
         home = Path.home()
         xdg_state = Path(os.environ.get("XDG_STATE_HOME") or home / ".local/state")
+
         return cls(
             config=Path(
                 os.environ.get("NOCTALIA_CONFIG_HOME")
@@ -773,6 +811,7 @@ class Roots:
     def standard(self) -> bool:
         """Whether these are the default roots that Home Manager owns."""
         home = Path.home()
+
         return (
             not os.environ.get("NOCTALIA_CONFIG_HOME")
             and not os.environ.get("NOCTALIA_STATE_HOME")
@@ -833,13 +872,17 @@ def run(args: argparse.Namespace, sync: Sync, roots: Roots) -> int:
         if args.check:
             result = sync.check()
             return DISABLED if result is None else 0 if result else UNCAPTURED
+
         sync.capture(args.dry_run)
+
         return 0
+
     require(
         roots.standard(),
         "Custom Noctalia roots are capture-only until Home Manager ownership is configured",
     )
     sync.deploy(args.dry_run, args.replace_overrides, args.recover)
+
     return 0
 
 

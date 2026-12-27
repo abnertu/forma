@@ -49,6 +49,7 @@ class ProjectionTests(unittest.TestCase):
             zsh = shutil.which("zsh")
             if zsh is None:
                 raise RuntimeError("required zsh is unavailable")
+
             for deny in (0, 1):
                 with self.subTest(deny_start=deny):
                     process = subprocess.Popen(
@@ -91,6 +92,7 @@ class ProjectionTests(unittest.TestCase):
                     path = root / obstruction
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.touch()
+
                 before = sorted(str(path.relative_to(root)) for path in root.rglob("*"))
                 result = check(directory)
                 self.assertEqual(result.returncode, 1 if obstruction else 0)

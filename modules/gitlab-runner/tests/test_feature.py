@@ -48,6 +48,7 @@ class FeatureTests(unittest.TestCase):
             "tar",
         ):
             self.config[key] = synthetic[key]
+
         self.config["adapters"] = {
             name: (
                 {
@@ -99,6 +100,7 @@ class FeatureTests(unittest.TestCase):
             contextlib.redirect_stdout(stdout),
         ):
             self.assertEqual(packaged.main(), 0)
+
         self.assertIn("= dotnet: synthetic configured controller", stdout.getvalue())
         self.assertIn("= frontend: synthetic configured controller", stdout.getvalue())
 

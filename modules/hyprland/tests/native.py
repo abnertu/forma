@@ -27,17 +27,21 @@ def repeated_reply(program, operation, replies):
         and [value for value in row["args"] if value != "-j"][:1] == [operation]
         for row in history
     )
+
     return replies[min(count, len(replies) - 1)]
 
 
 def default_reply(operation, arguments, scenario):
     if operation in ("eval", "reload"):
         return {"stdout": "ok\n"}
+
     if operation == "configerrors":
         return {"stdout": '[""]'}
+
     if operation == "devices":
         state_path = ROOT / "device-state"
         enabled = state_path.read_text() == "true" if state_path.exists() else True
+
         return {
             "stdout": json.dumps(
                 {
@@ -47,6 +51,7 @@ def default_reply(operation, arguments, scenario):
                 }
             )
         }
+
     if operation == "getoption" and "stdout" not in scenario:
         defaults = {
             "animations:enabled": 1,
@@ -58,6 +63,7 @@ def default_reply(operation, arguments, scenario):
             "general:border_size": 1,
         }
         return {"stdout": json.dumps({"int": defaults.get(arguments[1], 0)})}
+
     return {}
 
 
@@ -68,6 +74,7 @@ def apply_device_reply(operation, arguments, scenario):
         or "hl.device" not in arguments[1]
     ):
         return
+
     value = re.search(r"enabled\s*=\s*(true|false)", arguments[1])
     if value:
         (ROOT / "device-state").write_text(value.group(1))
@@ -82,12 +89,14 @@ def compositor_reply(program, scenario):
     overrides = scenario.get("operations", {}).get(key, {})
     if isinstance(overrides, list):
         overrides = repeated_reply(program, operation, overrides)
+
     scenario = {
         **scenario,
         **default_reply(operation, arguments, scenario),
         **overrides,
     }
     apply_device_reply(operation, arguments, scenario)
+
     return scenario
 
 
@@ -96,16 +105,20 @@ def main():
     scenario = json.loads((ROOT / "scenario.json").read_text()).get(program, {})
     if program == "hyprctl":
         scenario = compositor_reply(program, scenario)
+
     with (ROOT / "calls.jsonl").open("a") as log:
         log.write(json.dumps({"program": program, "args": sys.argv[1:]}) + "\n")
+
     if program == "grim" and "stdout" not in scenario:
         sys.stdout.buffer.write(base64.b64decode(PNG))
     else:
         sys.stdout.write(scenario.get("stdout", ""))
+
     sys.stderr.write(scenario.get("stderr", ""))
     sys.stdout.flush()
     sys.stderr.flush()
     time.sleep(scenario.get("delay", 0))
+
     return scenario.get("code", 0)
 
 

@@ -23,6 +23,7 @@ def run(machine: Any, setup: str, fixture: str, image: str, controller: str):
             arguments
         )
         command += " 2>&1"
+
         return machine.succeed(command) if success else machine.fail(command)
 
     def activations():
@@ -44,6 +45,7 @@ def run(machine: Any, setup: str, fixture: str, image: str, controller: str):
                 "-printf '%p %i %T@ %m %U %G\\n' | sort"
             )
             states.append((state, files))
+
         return states
 
     # Preview must not create Runner state before native prerequisites exist.
@@ -158,7 +160,9 @@ def check_instances(machine, user, controller):
                     assert max(start, other_start) >= min(
                         start + count, other_start + other_count
                     ), "rootless instances share host subordinate IDs"
+
             previous.extend(ranges)
+
         for unit in (f"gitlab-runner-{name}.service", "podman.socket"):
             assert (
                 machine.succeed(
@@ -166,9 +170,11 @@ def check_instances(machine, user, controller):
                 ).strip()
                 == "active"
             )
+
         status = machine.succeed(f"{controller} status {name}")
         assert "registration=absent" in status
         assert "container=matches-declaration" in status
+
     assert sockets[0] != sockets[1]
 
 
@@ -192,6 +198,7 @@ def purge(machine, user, deploy, activations):
         machine.succeed(
             f"printf fixture-cache >/home/gitlab-runner-{name}/gitlab-runner/cache/fixture-data && chown {uid}:$(id -g gitlab-runner-{name}) /home/gitlab-runner-{name}/gitlab-runner/cache/fixture-data"
         )
+
     # Hash only controlled guest config and data, including synthetic registration.
     machine.succeed(
         "sha256sum /etc/subuid /etc/subgid /home/gitlab-runner-*/gitlab-runner/config/config.toml /home/gitlab-runner-*/gitlab-runner/cache/fixture-data >/run/nacre-native/preserved.sha256"
@@ -202,6 +209,7 @@ def purge(machine, user, deploy, activations):
         assert container_states(machine, user) == preserved, (
             "purge changed an unrelated container"
         )
+
     assert activations() == "3"
     machine.succeed("sha256sum --check /run/nacre-native/preserved.sha256")
     for name, uid in INSTANCES:
@@ -223,6 +231,7 @@ def purge(machine, user, deploy, activations):
             user(name, uid, f"/usr/bin/podman container exists gitlab-runner-{name}")
         )
         machine.succeed(user(name, uid, f"/usr/bin/podman image exists {IMAGE}"))
+
     calls = machine.succeed("cat /run/nacre-native/controller-calls").splitlines()
     assert "register" not in calls and "verify" not in calls
     assert calls.count("reconcile") >= 6 and calls.count("purge") == 4
@@ -264,6 +273,7 @@ def remove(machine, user, controller):
     for result in ("removed", "unchanged"):
         output = machine.succeed(f"{controller} remove {name} --yes")
         assert output.splitlines()[-1] == f"{name}: {result}", output
+
     machine.fail(f"getent passwd {account}")
     machine.fail(f"getent group {account}")
     machine.succeed(f"test ! -e /home/{account} && test ! -e {linger}")
@@ -279,6 +289,7 @@ def remove(machine, user, controller):
     assert not leftover, f"removal left processes of UIDs {leftover}"
     for other, _ in kept:
         machine.succeed(f"test -d /home/gitlab-runner-{other}")
+
     kept_after = (machine.succeed(survivors), container_states(machine, user, kept))
     assert kept_after == kept_before, "removal changed another instance"
 
@@ -300,6 +311,7 @@ def container_states(machine, user, instances=INSTANCES):
             ).strip()
             assert output.split()[1] == running
             states.append(output)
+
     return states
 
 

@@ -26,12 +26,14 @@ class CoreStore(Units[CoreRequest]):
         loaded = super().load_receipt()
         if loaded is None:
             self.lost_receipt = RECEIPT_LINE in self.files.read(NIX_CONF).splitlines()
+
         return loaded
 
     def check_host(self) -> None:
         """Refuse a host that a Nacre version without receipts deployed."""
         if super().load_receipt() is not None:
             return
+
         lines = self.files.read(NIX_CONF).splitlines()
         if (
             "# BEGIN nix-config settings" in lines
@@ -56,6 +58,7 @@ class CoreStore(Units[CoreRequest]):
     def put(self, name: str, text: str, action: str | None = None) -> None:
         if self.files.matches(name, text):
             return
+
         self.mark(action)
         self.files.write(name, text)
         self.updates += 1
@@ -68,6 +71,7 @@ class CoreStore(Units[CoreRequest]):
             fields = line.split(":")
             if len(fields) >= 3 and fields[2].isdigit():
                 entries[fields[0]] = fields
+
         return entries
 
     def nonempty(self, name: str) -> bool:
@@ -89,6 +93,7 @@ class CoreStore(Units[CoreRequest]):
             changes.append(self.plan_file(repository["path"], repository["text"]))
             if repository["include"] not in self.files.read(PACMAN_CONF).splitlines():
                 changes.append(Change("~", "/etc/pacman.conf (add repository Include)"))
+
         return changes
 
     @staticmethod
@@ -101,7 +106,9 @@ class CoreStore(Units[CoreRequest]):
         if not path.exists():
             if block["create"]:
                 return None
+
             raise Conflict(f"required configuration is missing: {block['path']}")
+
         begin, end = self.block_lines(block["name"])
         kept: list[str] = []
         inside = False
@@ -110,15 +117,19 @@ class CoreStore(Units[CoreRequest]):
             if stripped == begin:
                 if inside:
                     raise Conflict(f"nested managed block in {block['path']}")
+
                 inside = True
             elif stripped == end:
                 if not inside:
                     raise Conflict(f"unmatched managed block end in {block['path']}")
+
                 inside = False
             elif not inside:
                 kept.append(line)
+
         if inside:
             raise Conflict(f"unterminated managed block in {block['path']}")
+
         return "".join(kept)
 
     def with_block(self, block: Block) -> str:

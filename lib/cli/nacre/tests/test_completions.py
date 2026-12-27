@@ -26,6 +26,7 @@ class CompletionTests(unittest.TestCase):
         profiles.mkdir(parents=True)
         for number in (4, 7):
             (profiles / f"home-manager-{number}-link").symlink_to(self.home)
+
         self.env = {"HOME": str(self.home), "PATH": os.environ["PATH"], "TERM": "dumb"}
 
     def bash(self, line):
@@ -46,6 +47,7 @@ class CompletionTests(unittest.TestCase):
             cwd=self.home,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
         return set(result.stdout.split())
 
     def bash_readline(self, line):
@@ -76,13 +78,16 @@ class CompletionTests(unittest.TestCase):
                 readable, _, _ = select.select([master], [], [], 0.2)
                 if not readable:
                     continue
+
                 output += os.read(master, 65536)
                 if not sent and b"READY> " in output:
                     os.write(master, line.encode() + b"\t\x18\x12")
                     sent = True
+
                 match = re.search(rb"\r?\nCAPTURE:([^\r\n]*)\r?\n", output)
                 if match:
                     return shlex.split(match[1].decode())
+
             self.fail(f"Readline did not capture completion: {output!r}")
         finally:
             process.kill()
@@ -105,6 +110,7 @@ class CompletionTests(unittest.TestCase):
             timeout=60,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
         return set(result.stdout.split())
 
     def test_commands_match_help(self):

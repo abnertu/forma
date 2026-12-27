@@ -82,6 +82,7 @@ class HelperTests(unittest.TestCase):
             if path.exists()
             else []
         )
+
         return [row["args"] for row in rows if row["program"] == program]
 
     def test_quick_settings_opens_the_keybinding_source(self):
@@ -91,7 +92,9 @@ class HelperTests(unittest.TestCase):
         for _ in range(50):
             if self.calls("ghostty"):
                 break
+
             time.sleep(0.02)
+
         self.assertEqual(
             self.calls("ghostty"),
             [["-e", "nvim", str(self.config / "lua/hyprconf/input/binds.lua")]],
@@ -352,6 +355,7 @@ assert(result.stdout=='partial' and result.stderr=='diagnostic')
             (self.config / f"profiles/animation/{name}.lua").write_text(
                 f"-- profile: {name}\n"
             )
+
         selection = self.root / "state/hypr/profiles/selected/animation"
         selection.parent.mkdir(parents=True)
         selection.write_text("original\n")
@@ -384,6 +388,7 @@ assert(result.stdout=='partial' and result.stderr=='diagnostic')
         with lock.open("w") as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
             result = self.run_helper("touchpad")
+
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("in progress", result.stderr)
         self.assertEqual(self.calls("hyprctl"), [])

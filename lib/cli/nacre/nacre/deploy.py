@@ -24,16 +24,20 @@ def deploy(machine: Machine, mode: str) -> int:
     status, artifact = machine.build_deployment()
     if status != 0:
         return status
+
     if mode == "update":
         # Recorded before running: a stopped update has still upgraded packages.
         append_record("updates", now())
+
     status = run_deployment(machine, artifact, mode)
     if status == 0 and mode in ("switch", "update"):
         record_switch(revision(machine.flake), artifact)
+
     if mode == "update":
         print("\nAfter the update:", file=sys.stderr)
         sys.stderr.flush()
         checkhealth(machine)
+
     return status
 
 
@@ -49,6 +53,7 @@ def advance_snapshot(machine: Machine) -> None:
     date = newest_snapshot()
     if len(found) != 1 or found[0][1] >= date:
         return
+
     path.write_text(SNAPSHOT.sub(rf"\g<1>{date}\g<3>", text))
     stage_without_commit(machine.flake, "configuration.nix")
     print(
@@ -62,6 +67,7 @@ def forget(machine: Machine, record: str) -> int:
     status, artifact = machine.build_deployment()
     if status != 0:
         return status
+
     return run_deployment(machine, artifact, "forget", ["--forget", record])
 
 
@@ -72,4 +78,5 @@ def run_deployment(
     args = (flags or FLAGS.get(mode, [])) + (["--verbose"] if machine.verbose else [])
     # The deployment's only program is named after the machine.
     (program,) = Path(artifact, "bin").iterdir()
+
     return subprocess.run([str(program), *args], check=False).returncode

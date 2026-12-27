@@ -91,6 +91,7 @@ class SrcInfo:
         epoch = self.base.get("epoch", [""])[0]
         pkgver = self.base.get("pkgver", [""])[0]
         pkgrel = self.base.get("pkgrel", [""])[0]
+
         return f"{epoch + ':' if epoch else ''}{pkgver}-{pkgrel}"
 
     def sources(self) -> list[str]:
@@ -99,6 +100,7 @@ class SrcInfo:
             for key, values in section.items():
                 if key == "source" or key.startswith("source_"):
                     found.extend(values)
+
         return found
 
     def unverified(self) -> list[str]:
@@ -112,16 +114,19 @@ class SrcInfo:
             for key, values in section.items():
                 if key != "source" and not key.startswith("source_"):
                     continue
+
                 suffix = key.removeprefix("source")
                 for index, source in enumerate(values):
                     sums = (section.get(f"{algo}sums{suffix}", []) for algo in SUMS)
                     if not any(index < len(s) and s[index] != "SKIP" for s in sums):
                         found.append(source)
+
         return found
 
     def source_urls(self) -> list[str]:
         """Each source URL without its `NAME::` and protocol prefix; no local file."""
         urls = (PROTOCOL.sub("", s.rpartition("::")[2]) for s in self.sources())
+
         return [url for url in urls if "://" in url]
 
     def hosts(self) -> set[str]:
@@ -132,8 +137,10 @@ class SrcInfo:
                 host = host_of(url)
             except ValueError:
                 continue
+
             if host:
                 found.add(host)
+
         return found
 
     def unparsable_sources(self) -> list[str]:
@@ -144,6 +151,7 @@ class SrcInfo:
                 host_of(url)
             except ValueError:
                 found.append(url)
+
         return found
 
     def pgp_keys(self) -> set[str]:
@@ -155,6 +163,7 @@ class SrcInfo:
         values = self.packages.get(pkgname, {}).get("install") or self.base.get(
             "install"
         )
+
         return values[0] if values else None
 
     def dependency_names(self, pkgname: str) -> set[str]:
@@ -173,6 +182,7 @@ class SrcInfo:
                 # A pkgname section overrides the base's run dependencies.
                 values = own.get(name) if key == "depends" and name in own else None
                 found.extend(values if values is not None else self.base.get(name, []))
+
         return list(dict.fromkeys(found))
 
 
@@ -187,12 +197,14 @@ def is_digit(c: str) -> bool:
 def skip_separators(text: str, index: int) -> int:
     while index < len(text) and not (is_alpha(text[index]) or is_digit(text[index])):
         index += 1
+
     return index
 
 
 def run_end(text: str, index: int, kind: Callable[[str], bool]) -> int:
     while index < len(text) and kind(text[index]):
         index += 1
+
     return index
 
 
@@ -203,17 +215,21 @@ def compare_segment(
     lengths `gaps`; return the result and the two segment ends."""
     if gaps[0] != gaps[1]:
         return (-1 if gaps[0] < gaps[1] else 1), i, j
+
     kind = is_digit if is_digit(one[i]) else is_alpha
     end1, end2 = run_end(one, i, kind), run_end(two, j, kind)
     part1, part2 = one[i:end1], two[j:end2]
     if not part2:
         # A number is newer than letters.
         return (1 if kind is is_digit else -1), end1, end2
+
     if kind is is_digit:
         part1, part2 = part1.lstrip("0"), part2.lstrip("0")
+
     key1, key2 = (len(part1), part1), (len(part2), part2)
     if kind is is_alpha:
         key1, key2 = (0, part1), (0, part2)
+
     return (key1 > key2) - (key1 < key2), end1, end2
 
 
@@ -221,21 +237,27 @@ def rpmvercmp(one: str, two: str) -> int:
     """Compare two version parts as libalpm's rpmvercmp does."""
     if one == two:
         return 0
+
     i = j = start1 = start2 = 0
     while i < len(one) and j < len(two):
         i, j = skip_separators(one, i), skip_separators(two, j)
         if i >= len(one) or j >= len(two):
             break
+
         result, i, j = compare_segment(one, i, two, j, (i - start1, j - start2))
         if result:
             return result
+
         start1, start2 = i, j
+
     rest1, rest2 = one[i:], two[j:]
     if not rest1 and not rest2:
         return 0
+
     # A remaining letter segment is older than an empty one.
     if (not rest1 and not is_alpha(rest2[0])) or (rest1 and is_alpha(rest1[0])):
         return -1
+
     return 1
 
 
@@ -245,8 +267,10 @@ def split_version(version: str) -> tuple[str, str, str | None]:
     rest, dash, release = version.rpartition("-")
     if not dash:
         rest, release = version, None
+
     if version[digits : digits + 1] == ":":
         return version[:digits] or "0", rest[digits + 1 :], release
+
     return "0", rest, release
 
 
@@ -255,11 +279,13 @@ def vercmp(one: str, two: str) -> int:
     rules of pacman's vercmp: epoch, then version, then pkgrel when both have one."""
     if one == two:
         return 0
+
     epoch1, version1, release1 = split_version(one)
     epoch2, version2, release2 = split_version(two)
     result = rpmvercmp(epoch1, epoch2) or rpmvercmp(version1, version2)
     if result == 0 and release1 is not None and release2 is not None:
         result = rpmvercmp(release1, release2)
+
     return result
 
 
@@ -270,16 +296,20 @@ def parse_srcinfo(text: str) -> SrcInfo:
         key, separator, value = line.strip().partition(" = ")
         if not separator:
             continue
+
         if key == "pkgname":
             section = info.packages.setdefault(value, {})
             continue
+
         section.setdefault(key, []).append(value)
+
     return info
 
 
 def lock_path(machine: Machine) -> Path:
     """`<checkout>/aur.lock`, or `$NACRE_AUR_LOCK` for the repository fixture."""
     explicit = os.environ.get("NACRE_AUR_LOCK")
+
     return Path(explicit) if explicit else machine.flake / "aur.lock"
 
 
@@ -288,14 +318,17 @@ def load_lock(path: Path) -> tuple[dict[str, Entry], dict[str, str]]:
     file is an empty lock."""
     if not path.exists():
         return {}, {}
+
     try:
         data = cast(dict[str, object], json.loads(path.read_text()))
         if data.get("version") != LOCK_VERSION:
             raise ValueError(f"unknown lock version {data.get('version')!r}")
+
         packages = cast(dict[str, Entry], data["packages"])
         for name, entry in packages.items():
             if set(entry) != set(Entry.__annotations__):
                 raise ValueError(f"entry {name} has unknown keys")
+
         rejected: object = data.get("rejected", {})
         if not isinstance(rejected, dict) or not all(
             isinstance(key, str) and isinstance(value, str)
@@ -304,6 +337,7 @@ def load_lock(path: Path) -> tuple[dict[str, Entry], dict[str, str]]:
             raise ValueError("rejected is not an object of strings")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise Refusal(f"{path} is not a readable AUR lock: {error}") from error
+
     return packages, cast(dict[str, str], rejected)
 
 
@@ -319,6 +353,7 @@ def write_lock(
     data: dict[str, object] = {"version": LOCK_VERSION, "packages": packages}
     if rejected:
         data["rejected"] = rejected
+
     path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
 
 
@@ -328,6 +363,7 @@ def declared(machine: Machine, *, capture: bool = False) -> dict[str, bool]:
         rows = load_manifest(machine, capture=capture)
     except ManifestError as error:
         raise Refusal(str(error)) from None
+
     return {
         row["native"] or row["name"]: row["hold"]
         for row in rows
@@ -348,9 +384,11 @@ def rpc_info(names: list[str]) -> dict[str, dict[str, object]]:
             answer: object = json.load(response)
     except (OSError, ValueError) as error:
         raise Unavailable(str(error)) from None
+
     info = cast(dict[str, object], answer) if isinstance(answer, dict) else {}
     if info.get("type") != "multiinfo":
         raise Unavailable("the RPC answer is not an info result")
+
     try:
         results = cast(list[dict[str, object]], info["results"])
         return {str(result["Name"]): result for result in results}
@@ -368,6 +406,7 @@ def shown(text: str | bytes) -> str:
     except newline and tab, and bidirectional controls become visible escapes."""
     if isinstance(text, bytes):
         text = text.decode("utf-8", "backslashreplace")
+
     return text.translate(VISIBLE)
 
 
@@ -396,13 +435,16 @@ def fetch_head(base: str) -> tuple[str, str]:
         init = git(clone, "init", "--quiet", "--bare")
         if init.returncode != 0:
             raise OSError(init.stderr.strip())
+
     fetched = git(clone, "fetch", "--quiet", "--no-tags", f"{AUR}/{base}.git", "HEAD")
     if fetched.returncode != 0:
         raise OSError(fetched.stderr.strip() or "git fetch failed")
+
     commit = git(clone, "rev-parse", "FETCH_HEAD").stdout.strip()
     srcinfo = read_srcinfo(clone, commit)
     if srcinfo is None:
         raise OSError(f"commit {commit[:12]} has no .SRCINFO")
+
     return commit, srcinfo
 
 
@@ -414,6 +456,7 @@ def read_srcinfo(clone: Path, commit: str) -> str | None:
     read = git_bytes(clone, "cat-file", "blob", f"{commit}:.SRCINFO")
     if read.returncode != 0:
         return None
+
     return read.stdout.decode("utf-8", "backslashreplace")
 
 
@@ -430,6 +473,7 @@ def unsatisfied(dependencies: list[str]) -> list[str]:
 
     if not dependencies or resolves(*dependencies):
         return []
+
     return [name for name in dependencies if not resolves(name)]
 
 
@@ -440,20 +484,26 @@ def head_entry(
     base = result.get("PackageBase")
     if not isinstance(base, str):
         raise OSError("the RPC answer names no package base")
+
     if base not in heads:
         heads[base] = fetch_head(base)
+
     commit, text = heads[base]
     info = parse_srcinfo(text)
     if pkgname not in info.packages:
         raise OSError(f".SRCINFO of {base} at {commit[:12]} has no pkgname {pkgname}")
+
     # A source is `URL` or `NAME::URL`.
     vcs = [s for s in info.sources() if s.rpartition("::")[2].startswith(VCS)]
     if vcs:
         raise OSError(f"a VCS source changes the built version: {vcs[0]}")
+
     missing = unsatisfied(info.dependencies(pkgname))
     if missing:
         raise OSError(f"no repository package satisfies {', '.join(missing)}")
+
     maintainer = result.get("Maintainer")
+
     return {
         "base": base,
         "commit": commit,
@@ -476,12 +526,16 @@ def move(targets: list[str], old: dict[str, Entry], new: dict[str, Entry]) -> bo
         try:
             if result is None:
                 raise OSError("the AUR has no such package")
+
             entry = head_entry(name, result, heads)
         except OSError as error:
             failed = True
             report(f"{name} {'kept' if name in old else 'not locked'}: {error}")
+
             continue
+
         new[name] = entry
+
     return failed
 
 
@@ -496,11 +550,13 @@ def keep_bases(
     for name in packages:
         if name in new:
             commits.setdefault(new[name]["base"], set()).add(new[name]["commit"])
+
     split = False
     for name in sorted(packages):
         entry = new.get(name)
         if entry is None or len(commits[entry["base"]]) < 2 or old.get(name) == entry:
             continue
+
         split = True
         report(
             f"{name} {'kept' if name in old else 'not locked'}: another pkgname of "
@@ -510,6 +566,7 @@ def keep_bases(
             new[name] = old[name]
         else:
             del new[name]
+
     return split
 
 
@@ -522,10 +579,12 @@ def track(path: Path) -> bool:
         == 0
     ):
         return False
+
     added = git(path.parent, "add", "--intent-to-add", "--", path.name)
     if added.returncode != 0:
         report(f"the flake cannot read {path.name}: {added.stderr.strip()}")
         return True
+
     return False
 
 
@@ -554,6 +613,7 @@ def changes(
         entry = new.get(name)
         if entry is not None and entry != old.get(name):
             found.setdefault(entry["base"], []).append(name)
+
     return dict(sorted(found.items()))
 
 
@@ -568,7 +628,9 @@ def summarize(
         version = entry["version"]
         if previous is not None:
             version = f"{previous['version']} -> {version}"
+
         print(shown(f"  {name} {version} ({entry['commit'][:12]})"), file=sys.stderr)
+
     print(f"  flags: {', '.join(found) or 'none'}", file=sys.stderr)
 
 
@@ -576,6 +638,7 @@ def srcinfo_at(clone: Path, commit: str) -> SrcInfo:
     text = read_srcinfo(clone, commit)
     if text is None:
         raise GitFailed(f"git cannot read .SRCINFO of commit {commit[:12]}")
+
     return parse_srcinfo(text)
 
 
@@ -586,6 +649,7 @@ def tree(clone: Path, commit: str) -> dict[str, str]:
     for record in filter(None, listed.split(b"\0")):
         meta, _, path = record.partition(b"\t")
         found[path.decode("utf-8", "backslashreplace")] = meta.split()[2].decode()
+
     return found
 
 
@@ -608,9 +672,12 @@ def flags(
         script = info.install(name)
         if script is None:
             return False
+
         if before is None or before_files is None:
             return True
+
         previous = before.install(name)
+
         return script != previous or files.get(script) != before_files.get(script)
 
     checks = {
@@ -640,6 +707,7 @@ def flags(
             for e, p in pairs
         ),
     }
+
     return [name for name, found in checks.items() if found]
 
 
@@ -661,9 +729,11 @@ def review_base(names: list[str], old: dict[str, Entry], head: Entry) -> str | N
     commits = {entry["commit"] for entry in entries}
     if len(commits) != 1 or any(e["base"] != head["base"] for e in entries):
         return None
+
     locked = commits.pop()
     clone = cache_dir() / head["base"]
     ancestor = git(clone, "merge-base", "--is-ancestor", locked, head["commit"])
+
     return locked if ancestor.returncode == 0 else None
 
 
@@ -677,6 +747,7 @@ def git_read(clone: Path, *args: str) -> bytes:
     if result.returncode != 0:
         error = result.stderr.decode("utf-8", "backslashreplace").strip()
         raise GitFailed(f"git {args[0]} failed: {error or result.returncode}")
+
     return result.stdout
 
 
@@ -687,6 +758,7 @@ def scripts(clone: Path, *commits: str) -> set[str]:
         info = parse_srcinfo(read_srcinfo(clone, commit) or "")
         for section in (info.base, *info.packages.values()):
             found.update(section.get("install", []))
+
     return found
 
 
@@ -705,17 +777,21 @@ def whole(clone: Path, head: str) -> str:
         if kind != b"blob":
             out.append(f"==> {name} ({shown(kind)})\n")
             continue
+
         content = git_read(clone, "cat-file", "blob", obj.decode())
         if b"\0" in content and path.decode(errors="replace") not in text:
             out.append(f"==> {name}: binary, {len(content)} bytes\n")
             continue
+
         lines = shown(content).split("\n")
         if lines[-1] == "":
             lines.pop()
+
         out.append(f"==> {name}\n")
         out.extend(f"{line}\n" for line in lines[:WHOLE_LINES])
         if len(lines) > WHOLE_LINES:
             out.append(f"... {len(lines) - WHOLE_LINES} more lines\n")
+
     return "".join(out)
 
 
@@ -727,6 +803,7 @@ def diff(clone: Path, locked: str, head: str) -> str:
     excluded = [f":(exclude,literal){path}" for path in paths]
     texts = git_read(clone, *options, "--text", locked, head, "--", *literal)
     rest = git_read(clone, *options, locked, head, "--", ".", *excluded)
+
     return shown(texts + rest)
 
 
@@ -754,9 +831,11 @@ def ask(show: Callable[[], None], rejectable: bool) -> str:
         if not line:
             sys.stderr.write("\n")
             raise ReviewStopped
+
         answer = line.strip().lower()
         if answer in ("q", "quit"):
             raise ReviewStopped
+
         if answer in ("d", "diff"):
             show()
         elif ANSWERS.get(answer) == "reject" and not rejectable:
@@ -791,6 +870,7 @@ def assess(
                     new[name] = old[name]
                 else:
                     del new[name]
+
     return assessed, failed
 
 
@@ -818,6 +898,7 @@ def review(
             if yes:
                 accepted.add(base)
                 continue
+
             rejectable = all(
                 name in old
                 and old[name]["base"] == head["base"]
@@ -833,6 +914,7 @@ def review(
                 rejected.add(base)
     except (ReviewStopped, KeyboardInterrupt):
         return accepted, rejected, True
+
     return accepted, rejected, False
 
 
@@ -872,11 +954,13 @@ def keep_rejected(
         commit = new[names[0]]["commit"]
         if records.get(base) != commit:
             continue
+
         for name in names:
             if name in old:
                 new[name] = old[name]
             else:
                 del new[name]
+
         locked = [name for name in names if name in old]
         unlocked = [name for name in names if name not in old]
         kept = f"; the lock keeps {', '.join(locked)}" if locked else ""
@@ -889,6 +973,7 @@ def keep_rejected(
                 f"; {', '.join(unlocked)} {'has' if len(unlocked) == 1 else 'have'} "
                 "no entry: withdraw it, or remove that line"
             )
+
         report(line)
 
 
@@ -905,6 +990,7 @@ def report_moves(old: dict[str, Entry], lock: dict[str, Entry]) -> None:
             )
         elif previous != entry:
             report(f"{name} {entry['version']}: new maintainer")
+
     for name in sorted(set(old) - set(lock)):
         report(f"{name} removed; it is no longer declared")
 
@@ -925,6 +1011,7 @@ def upgrade_aur(
     packages = declared(machine)
     if not packages and not path.exists():
         return LockResult(failed=False)
+
     targets = [
         name
         for name, held in sorted(packages.items())
@@ -936,6 +1023,7 @@ def upgrade_aur(
     except Unavailable as error:
         report(f"unchanged; the AUR did not answer: {error}")
         return LockResult(failed=True)
+
     failed = keep_bases(packages, old, new) or failed
     keep_rejected(changes(packages, old, new), records, old, new)
     assessed, problem = assess(changes(packages, old, new), old, new)
@@ -949,6 +1037,7 @@ def upgrade_aur(
         accepted = set[str]()
         if pending:
             waiting(pending)
+
     with deferred_interrupt():
         unaccepted = {
             name: new[name]
@@ -968,12 +1057,16 @@ def upgrade_aur(
         if not add_only:
             bases = {entry["base"] for entry in lock.values()}
             kept = {base: commit for base, commit in kept.items() if base in bases}
+
         if lock != old or kept != records or not path.exists():
             write_lock(path, lock, kept)
+
         failed = track(path) or failed
+
     if stopped:
         report("review stopped; the lock keeps the changes accepted so far")
         raise ReviewStopped
+
     return LockResult(failed=failed, unaccepted=unaccepted)
 
 
@@ -1008,6 +1101,7 @@ def lock_before_upgrade(machine: Machine) -> None:
             "the upgrade keeps the entries above",
             file=sys.stderr,
         )
+
     require_locked(machine)
     lock = read_lock(lock_path(machine))
     kept = [

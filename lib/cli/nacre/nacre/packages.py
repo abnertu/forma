@@ -60,6 +60,7 @@ def load_manifest(machine: Machine, *, capture: bool) -> list[Row]:
     key = (machine.target("lib.packageManifest"), *machine.nix_args)
     if key not in _manifests:
         _manifests[key] = evaluate_manifest(machine, capture=capture)
+
     return _manifests[key]
 
 
@@ -83,21 +84,25 @@ def evaluate_manifest(machine: Machine, *, capture: bool) -> list[Row]:
             message[-1] if message else "the package manifest did not evaluate",
             result.returncode,
         )
+
     try:
         rows: object = json.loads(result.stdout)
     except json.JSONDecodeError:
         raise ManifestError("the package manifest is not JSON") from None
+
     if not isinstance(rows, list) or not all(
         isinstance(row, dict) and set(cast(dict[str, object], row)) == ROW_KEYS
         for row in cast(list[object], rows)
     ):
         raise ManifestError("the package manifest has an unknown shape")
+
     return cast(list[Row], rows)
 
 
 def lines(*argv: str) -> set[str] | None:
     """The output lines of a read-only probe, or None when it fails."""
     output = query(*argv)
+
     return None if output is None else set(output.split())
 
 
@@ -109,7 +114,9 @@ def home_names(file: str = "nacre-packages.json") -> set[str] | None:
         text = (profile().resolve() / file).read_text()
     except OSError:
         return None
+
     names: object = json.loads(text)
+
     return set(cast(list[str], names)) if isinstance(names, list) else None
 
 
@@ -119,7 +126,9 @@ def system_names() -> set[str]:
         text = (ROOT / "run/current-system/nacre-packages.json").read_text()
     except OSError:
         return set()
+
     names: object = json.loads(text)
+
     return set(cast(list[str], names)) if isinstance(names, list) else set()
 
 
@@ -156,10 +165,13 @@ class State:
         """installed or missing; for Home Manager, in this home, pending or not in this home."""
         if row["manager"] == "nixos":
             return "installed" if row["name"] in self.system else "pending"
+
         if row["manager"] != "home-manager":
             return "installed" if row["native"] in self.installed else "missing"
+
         if self.in_home(row):
             return "in this home"
+
         return "pending" if self.user in row["homes"] else "not in this home"
 
 
@@ -170,6 +182,7 @@ def duplicates(rows: list[Row], state: State) -> list[tuple[str, str]]:
         native = row["native"]
         if native is None or native not in state.explicit:
             continue
+
         if row["manager"] == "home-manager" and state.in_home(row):
             found.append(
                 (row["name"], f"Home Manager in this home and pacman {native}")
@@ -180,18 +193,21 @@ def duplicates(rows: list[Row], state: State) -> list[tuple[str, str]]:
             )
         elif row["manager"] == "pacman" and native in state.foreign:
             found.append((row["name"], f"pacman entry {native} installed as foreign"))
+
     return found
 
 
 def unmanaged(rows: list[Row], state: State) -> list[str]:
     """Explicit native packages that no entry declares."""
     declared = {row["native"] for row in rows}
+
     return sorted(state.explicit - declared)
 
 
 def table(records: list[tuple[str, ...]]) -> list[str]:
     """Rows padded to the width of each column."""
     widths = [max(len(record[i]) for record in records) for i in range(len(records[0]))]
+
     return [
         "  ".join(
             cell.ljust(width) for cell, width in zip(record, widths, strict=True)
@@ -203,6 +219,7 @@ def table(records: list[tuple[str, ...]]) -> list[str]:
 def report(rows: list[Row], state: State) -> dict[str, object]:
     """The package report as one JSON object. NixOS has no pacman state."""
     nixos = on_nixos()
+
     return {
         "packages": [
             {
@@ -235,11 +252,14 @@ def packages(machine: Machine, *, as_json: bool = False) -> int:
         if error.status != 2:
             # Nix has printed its diagnostic.
             return error.status
+
         raise Refusal(str(error)) from None
+
     state = State.probe()
     if as_json:
         print(json.dumps(report(rows, state), indent=2))
         return 0
+
     records = [COLUMNS] + [
         (
             row["name"],
@@ -257,12 +277,15 @@ def packages(machine: Machine, *, as_json: bool = False) -> int:
     # Unmanaged and duplicate packages compare pacman state, which NixOS lacks.
     if on_nixos():
         return 0
+
     extra = unmanaged(rows, state)
     print("\n" + styled(f"Unmanaged ({len(extra)})", "1;36"))
     for name in extra:
         print(f"  {name}")
+
     found = duplicates(rows, state)
     print("\n" + styled(f"Duplicates ({len(found)})", "1;36"))
     for record in table(found) if found else []:
         print(f"  {record}")
+
     return 0

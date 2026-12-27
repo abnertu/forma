@@ -18,6 +18,7 @@ def build(output: Path, ref: str, machine_input: str) -> None:
     shell = (SCRIPTS / "install.sh").read_text()
     if shell.count(MARKER) != 1:
         raise ValueError("install.sh must contain one ISO payload marker")
+
     contents = io.BytesIO()
     with zipfile.ZipFile(contents, mode="w") as archive:
         for name, path in (
@@ -29,10 +30,12 @@ def build(output: Path, ref: str, machine_input: str) -> None:
             ("installed.sh", SCRIPTS / "install.sh"),
         ):
             archive.writestr(zipfile.ZipInfo(name), path.read_bytes())
+
         archive.writestr(
             zipfile.ZipInfo("release.json"),
             json.dumps({"flake": ref, "machineInput": machine_input}),
         )
+
     payload = base64.b64encode(contents.getvalue()).decode("ascii")
     output.write_text(shell.replace(MARKER, f"iso_payload='{payload}'"))
     output.chmod(0o755)
@@ -52,6 +55,7 @@ def main() -> None:
         ref = f"{SOURCE}/{commit}"
         version = (SCRIPTS.parent / "VERSION").read_text().strip()
         machine_input = f"{SOURCE}/v{version}"
+
     output: Path = args.output
     build(output, ref, machine_input or ref)
 

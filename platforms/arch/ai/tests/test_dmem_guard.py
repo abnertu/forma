@@ -28,6 +28,7 @@ class GuardTests(unittest.TestCase):
         for ancestor in (self.hierarchy, self.slice):
             (ancestor / "cgroup.controllers").write_text("cpu memory dmem\n")
             (ancestor / "cgroup.subtree_control").write_text("cpu\n")
+
         (self.group / "dmem.current").write_text(f"{REGION} 0\n")
         (self.group / "dmem.max").write_text(f"{REGION} max\n")
         self.policy = self.root / "policy.json"
@@ -65,6 +66,7 @@ class GuardTests(unittest.TestCase):
                 self.assertEqual(
                     (self.group / "dmem.max").read_text(), f"{REGION} max\n"
                 )
+
             path.write_text(original)
 
     def test_guard_cannot_modify_another_service_or_escape_the_hierarchy(self):

@@ -26,6 +26,7 @@ class Accounts(CoreStore):
             fields = line.split()
             if len(fields) == 2 and fields[0] in limits and fields[1].isdigit():
                 limits[fields[0]] = int(fields[1])
+
         return limits["SYS_UID_MAX"], limits["SYS_GID_MAX"]
 
     def check_accounts(self) -> None:
@@ -46,11 +47,13 @@ class Accounts(CoreStore):
                         f"system group {name} exists with GID {gid}, which is not a "
                         f"system ID (SYS_GID_MAX {gid_max}); rename the declaration"
                     )
+
         for user in d["systemUsers"]:
             name = user["name"]
             found = users.get(name)
             if not found:
                 continue
+
             uid = int(found[2])
             if (
                 f"account:{name}" not in self.state_records
@@ -61,12 +64,14 @@ class Accounts(CoreStore):
                     f"system account {name} exists with UID {uid}, which is not a "
                     f"system ID (SYS_UID_MAX {uid_max}); rename the declaration"
                 )
+
             primary = groups.get(user["group"])
             if primary is None or primary[2] != found[3]:
                 raise Conflict(
                     f"system account {name} has another primary group than "
                     f"{user['group']}; fix the account or the declaration"
                 )
+
             # systemd-sysusers never changes an existing account.
             declared = (user["description"], user["home"], NOLOGIN)
             fields = [*found, "", "", ""][4:7]
@@ -93,8 +98,10 @@ class Accounts(CoreStore):
                 f"u {user['name']} -:{user['group']} {description} {user['home']} "
                 f"{NOLOGIN}"
             )
+
         if not lines:
             return ""
+
         return (
             "# Managed by Nacre: system accounts and groups.\n"
             + "\n".join(lines)
@@ -107,6 +114,7 @@ class Accounts(CoreStore):
             fields = line.split(":")
             if fields[0] == name and len(fields) >= 8:
                 return fields[7]
+
         return None
 
     def withdraw_accounts(
@@ -125,7 +133,9 @@ class Accounts(CoreStore):
                 self.run("usermod", "--expiredate", DISABLED, name)
                 self.actions += 1
                 print(f"disabled system account {name}; it stays")
+
             self.drop_state(key)
+
         for key in self.state_withdrawn("system-group", groups, purge):
             self.drop_state(key)
 
@@ -149,7 +159,9 @@ class Accounts(CoreStore):
             if self.remove(SYSUSERS):
                 self.updates += 1
                 print(f"removed {SYSUSERS}")
+
             return
+
         # Again at convergence: package hooks can run after preflight.
         self.check_accounts()
         existing = {
@@ -167,14 +179,17 @@ class Accounts(CoreStore):
                 self.record_state(
                     key, {"kind": kind, "name": name, "created": created, "id": None}
                 )
+
         changed = self.files.write(SYSUSERS, text)
         if changed:
             self.updates += 1
             print(f"updated {SYSUSERS}")
+
         missing = [name for kind, name in wanted if name not in existing[kind]]
         if changed or missing:
             self.run("systemd-sysusers", SYSUSERS)
             self.actions += 1
+
         found = {
             "account": self.database("passwd"),
             "system-group": self.database("group"),
@@ -185,12 +200,14 @@ class Accounts(CoreStore):
                     f"systemd-sysusers did not create {name}; another user database "
                     "may already define it"
                 )
+
         self.check_accounts()
         for kind, name in wanted:
             key = f"{kind}:{name}"
             record = dict(self.state_records[key])
             record["id"] = int(found[kind][name][2])
             self.record_state(key, record)
+
         self.enable_accounts()
 
     def plan_accounts(self) -> list[Change]:
@@ -205,10 +222,13 @@ class Accounts(CoreStore):
             for name in names:
                 if kind == "account" and self.account_expiry(name) == DISABLED:
                     changes.append(Change("~", f"enable {label} {name}"))
+
                 if f"{kind}:{name}" in self.state_records:
                     if name not in existing:
                         changes.append(Change("+", f"{label} {name} (recreate)"))
+
                     continue
+
                 adopt = name in existing
                 changes.append(
                     Change(
@@ -216,13 +236,16 @@ class Accounts(CoreStore):
                         f"{'adopt ' if adopt else ''}{label} {name}",
                     )
                 )
+
             for key in self.state_withdrawn(kind, set(names), purge=False):
                 name = self.state_records[key]["name"]
                 action = "disable" if kind == "account" else "stop managing"
                 changes.append(Change("~", f"{action} {label} {name} (kept)"))
+
         text = self.sysusers_text()
         if text:
             changes.append(self.plan_file(SYSUSERS, text))
         elif self.files.path(SYSUSERS).exists():
             changes.append(Change("~", f"{SYSUSERS} (withdrawn, remove)"))
+
         return changes

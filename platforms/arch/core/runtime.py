@@ -60,6 +60,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         kind, _, name = record.partition(":")
         if kind not in KINDS or not name:
             raise Conflict(f"unknown record {record}; see `nacre forget` in the guide")
+
         if kind == "extension" and record in self.receipt["state"]:
             self.drop_extension(record)
         elif kind != "file" and record in self.receipt["state"]:
@@ -68,6 +69,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             self.drop(record)
         else:
             raise Conflict(f"Nacre has no record {record}")
+
         print(f"forgot {record}; the native state stays as it is, unmanaged")
 
     def required_commands(self) -> set[str]:
@@ -75,15 +77,20 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         commands = {"systemctl", "sysctl", "gpasswd", "id", "modprobe", "pacman"}
         if d["initramfsImages"]:
             commands.add("mkinitcpio")
+
         if d["fileCapabilities"]:
             commands |= {"getcap", "setcap"}
+
         if d["repository"]:
             commands.add("pacman-conf")
+
         if d["systemUsers"] or d["systemGroups"]:
             commands.add("systemd-sysusers")
+
         accounts = [r for r in self.state_records.values() if r["kind"] == "account"]
         if d["systemUsers"] or accounts:
             commands.add("usermod")
+
         return commands
 
     def preflight(self) -> bool:
@@ -95,12 +102,14 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             raise Conflict(
                 "required native core commands are missing: " + " ".join(missing)
             )
+
         self.check_etc(converging=False)
         self.check_runtime()
         self.check_grub()
         self.check_accounts()
         for block in d["blocks"]:
             self.without_block(block)
+
         repository = d["repository"]
         if repository:
             self.files.read(repository["path"])
@@ -111,6 +120,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
                 raise Conflict(
                     f"an unmanaged [{repository['name']}] repository already exists in pacman.conf"
                 )
+
         return True
 
     def converge(self) -> None:
@@ -122,15 +132,19 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             # Before any other change: an interrupted first run is then a
             # lost-receipt host, never a fresh one.
             self.save_receipt()
+
         self.withdraw_extensions()
         for record in self.withdrawn():
             self.withdraw(record)
+
         # Before the etc entries, which may name a system group.
         self.converge_accounts()
         for entry in d["etc"]:
             self.write_entry(entry)
+
         for block in d["blocks"]:
             self.put(block["path"], self.with_block(block), block["action"])
+
         self.initramfs()
         self.regenerate_grub()
         groups_changed = self.groups()
@@ -140,12 +154,14 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             self.systemd.daemon_reload()
             self.clear("units")
             self.actions += 1
+
         self.converge_modules()
         self.withdraw_units()
         self.reload_withdrawn({unit["name"] for unit in d["units"]})
         for unit in d["units"]:
             if unit["start"]:
                 self.start_unit(unit)
+
         print(
             f"Core converged: {self.updates} files updated, {self.actions} runtime actions."
         )
@@ -157,9 +173,11 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         for restart in d["restarts"]:
             if not self.pending(restart["action"]):
                 continue
+
             self.systemd.restart(restart["unit"])
             self.clear(restart["action"])
             self.actions += 1
+
         # Compare runtime values too: unchanged files must not conceal drift.
         self.converge_sysctl()
         self.converge_capabilities()
@@ -173,6 +191,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
     def plan(self) -> list[Change]:
         """What converge and finish would change; nothing is changed."""
         self.preflight()
+
         return (
             self.plan_files()
             + self.plan_accounts()
@@ -189,8 +208,10 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             self.pending("initramfs") or not all(map(self.nonempty, images))
         ):
             changes.append(Change("~", "rebuild initramfs images"))
+
         if self.pending("grub"):
             changes.append(Change("~", "regenerate the GRUB menu (pending)"))
+
         current = set(self.run("id", "-nG", d["user"]).stdout.split())
         changes += [
             Change("~", f"add {d['user']} to group {g}")
@@ -199,13 +220,16 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         ]
         if self.pending("units"):
             changes.append(Change("~", "reload systemd units"))
+
         for unit in d["units"]:
             changes += self.plan_restart(unit)
+
         changes += [
             Change("~", f"restart {restart['unit']} (pending)")
             for restart in d["restarts"]
             if self.pending(restart["action"])
         ]
+
         return (
             changes
             + self.plan_kernel()
@@ -221,32 +245,38 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             group = self.state_records[key]["name"]
             if group != "wheel":
                 changes.append(Change("~", f"remove {d['user']} from group {group}"))
+
         declared = {entry["path"] for entry in d["fileCapabilities"]}
         for key in self.state_withdrawn("capability", declared, purge=False):
             record = self.state_records[key]
             note = f"clear {record['capability']} on {record['target']}"
             changes.append(Change("~", note))
+
         for key in self.state_withdrawn("sysctl", set(d["sysctl"]), purge=False):
             record = self.state_records[key]
             value = self.boot_value(record["name"]) or record["previous"]
             if value is not None and value != record["applied"]:
                 note = f"sysctl {record['name']}: {record['applied']} -> {value}"
                 changes.append(Change("~", note))
+
         for key in self.state_withdrawn("module", set(d["kernelModules"]), purge=False):
             changes.append(
                 Change("~", f"unload kernel module {self.state_records[key]['name']}")
             )
+
         changes += self.plan_withdrawn_units()
         declared_extensions = {extension["name"] for extension in d["extensions"]}
         for key in self.state_withdrawn("extension", declared_extensions, purge=False):
             record = self.state_records[key]
             action = "run the purge phase of" if record["purge"] else "forget"
             changes.append(Change("~", f"{action} removed extension {record['name']}"))
+
         if d["repository"] is None:
             changes += [
                 Change("~", f"remove repository {self.state_records[key]['name']}")
                 for key in self.state_withdrawn("repository", set(), purge=True)
             ]
+
         return changes
 
     def purge(self) -> None:
@@ -272,14 +302,17 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         self.withdraw_repository()
         for record in self.withdrawn(purge=True):
             self.withdraw(record)
+
         self.withdraw_groups(purge=True)
         self.withdraw_runtime(purge=True)
         # Uninstall removes the initramfs block too, then rebuilds the images.
         for block in self.desired["blocks"]:
             self.purge_block(block)
+
         self.regenerate_grub()
         if self.pending("units"):
             self.systemd.daemon_reload()
+
         self.reload_withdrawn(set())
         self.purge_units(network=True)
         # Last: removing a package can remove the network that a session uses.
@@ -287,14 +320,17 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         self.withdraw_accounts(set(), set(), purge=True)
         if self.remove(SYSUSERS):
             print(f"removed {SYSUSERS}; system accounts are disabled and stay")
+
         # The system generations are Nacre's too; their GC roots go with them.
         profiles = self.root / "nix/var/nix/profiles"
         for link in profiles.glob(f"{SYSTEM_PROFILE}*"):
             if link.is_symlink():
                 link.unlink()
+
         state = self.files.path(STATE)
         if state.exists():
             shutil.rmtree(state)
+
         print(
             "Nacre is uninstalled; packages from before Nacre, accounts and user data stay."
         )

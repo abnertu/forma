@@ -19,6 +19,7 @@ with tempfile.TemporaryDirectory() as directory:
     subject.mkdir()
     for name in ("HyprlandQuery.qml", "Refresh.js"):
         shutil.copyfile(source / name, subject / name)
+
     (subject / "qmldir").write_text("HyprlandQuery 1.0 HyprlandQuery.qml\n")
     runtime = root / "runtime"
     runtime.mkdir(mode=0o700)

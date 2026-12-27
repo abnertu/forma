@@ -28,6 +28,7 @@ class FakeModelHandler(http.server.BaseHTTPRequestHandler):
         if self.path != "/health":
             self.send_error(404)
             return
+
         self.send_response(200)
         self.end_headers()
         self.wfile.write(b"ok")
@@ -40,6 +41,7 @@ class FakeModelHandler(http.server.BaseHTTPRequestHandler):
         ):
             self.send_error(404)
             return
+
         request = json.loads(
             self.rfile.read(int(self.headers.get("Content-Length", "0")))
         )
@@ -78,6 +80,7 @@ class FakeModelHandler(http.server.BaseHTTPRequestHandler):
                     "arguments": json.dumps({"cmd": "pwd", "max_output_tokens": 128}),
                     "status": "completed",
                 }
+
             response = {
                 "id": "resp_fixture",
                 "object": "response",
@@ -121,8 +124,10 @@ class FakeModelHandler(http.server.BaseHTTPRequestHandler):
                     },
                     events[-1],
                 ]
+
             with cast(FakeModelServer, self.server).request_file.open("a") as output:
                 output.write(json.dumps(request) + "\n")
+
             for event in events:
                 self.wfile.write(
                     (
@@ -134,7 +139,9 @@ class FakeModelHandler(http.server.BaseHTTPRequestHandler):
                     ).encode()
                 )
                 self.wfile.flush()
+
             return
+
         started = time.monotonic()
         time.sleep(float(request.get("fixture_delay", 0)))
         response = json.dumps(
@@ -197,12 +204,14 @@ def unused_port_range(count):
                 listener = socket.socket()
                 listener.bind(("127.0.0.1", port))
                 sockets.append(listener)
+
             return candidate
         except OSError:
             pass
         finally:
             for listener in sockets:
                 listener.close()
+
     raise RuntimeError("could not find free consecutive model ports")
 
 
@@ -234,6 +243,7 @@ class RouterIntegrationTests(unittest.TestCase):
         self.router_port = unused_port()
         while self.model_port <= self.router_port < self.model_port + 2:
             self.router_port = unused_port()
+
         self.router_log = (self.root / "router.log").open("w+b")
         self.child_pids = set()
         self.router = None
@@ -263,7 +273,9 @@ class RouterIntegrationTests(unittest.TestCase):
                 model_config["filters"] = {
                     "setParamsByID": {"model-a-chat": {"temperature": 0.23}}
                 }
+
             models[model] = model_config
+
         self.config = {
             "listen": f"127.0.0.1:{self.router_port}",
             "startPort": self.model_port,
@@ -290,6 +302,7 @@ class RouterIntegrationTests(unittest.TestCase):
             raise RuntimeError(
                 "router integration must run with the pinned binary path argument"
             )
+
         self.router = subprocess.Popen(
             [
                 str(binary),
@@ -307,13 +320,16 @@ class RouterIntegrationTests(unittest.TestCase):
         while time.monotonic() < deadline:
             if self.router.poll() is not None:
                 break
+
             try:
                 with urllib.request.urlopen(url, timeout=0.25):
                     return
             except (urllib.error.URLError, TimeoutError):
                 time.sleep(0.05)
+
         self.router_log.flush()
         self.router_log.seek(0)
+
         raise AssertionError(
             f"llama-swap failed to start (status={self.router.poll()}):\n{self.router_log.read().decode(errors='replace')}"
         )
@@ -322,11 +338,13 @@ class RouterIntegrationTests(unittest.TestCase):
         if self.router is not None and self.router.poll() is None:
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(self.router.pid, signal.SIGTERM)
+
             try:
                 self.router.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 os.killpg(self.router.pid, signal.SIGKILL)
                 self.router.wait(timeout=5)
+
         self.stop_children()
         if self.router_log:
             self.router_log.close()
@@ -336,11 +354,13 @@ class RouterIntegrationTests(unittest.TestCase):
         for pid in self.living(self.child_pids):
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGTERM)
+
         deadline = time.monotonic() + 2
         alive = self.living(self.child_pids)
         while alive and time.monotonic() < deadline:
             time.sleep(0.05)
             alive = self.living(alive)
+
         for pid in alive:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
@@ -353,7 +373,9 @@ class RouterIntegrationTests(unittest.TestCase):
                 os.kill(pid, 0)
             except ProcessLookupError:
                 continue
+
             alive.append(pid)
+
         return alive
 
     def test_models_stay_loaded_route_concurrently_and_apply_chat_alias(self):
@@ -364,9 +386,11 @@ class RouterIntegrationTests(unittest.TestCase):
         except AssertionError as error:
             self.router_log.flush()
             self.router_log.seek(0)
+
             raise AssertionError(
                 f"{error}\nrouter log:\n{self.router_log.read().decode(errors='replace')}"
             ) from error
+
         first_b = post(base, {"model": "model-b", "prompt": "first B"})
         second_a = post(base, {"model": "model-a", "prompt": "second A"})
         self.child_pids.update((first_a["pid"], first_b["pid"]))
@@ -394,6 +418,7 @@ class RouterIntegrationTests(unittest.TestCase):
                 executor.submit(slow_request, model) for model in ("model-a", "model-b")
             ]
             overlap_a, overlap_b = [future.result(timeout=8) for future in pending]
+
         self.child_pids.update((overlap_a["pid"], overlap_b["pid"]))
         self.assertEqual(overlap_a["pid"], first_a["pid"])
         self.assertEqual(overlap_b["pid"], first_b["pid"])
@@ -438,6 +463,7 @@ class RouterIntegrationTests(unittest.TestCase):
         )
         with urllib.request.urlopen(request, timeout=10) as response:
             events = response.read().decode()
+
         self.assertIn("response.completed", events)
         self.assertIn("LOCAL_PROFILE_OK", events)
 

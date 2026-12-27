@@ -51,15 +51,18 @@ def read_sysctl(key: str) -> str | None:
 def load_state() -> State:
     if not STATE.exists():
         return {"sysctl": {}, "modules": []}
+
     try:
         value = json.loads(STATE.read_text())
     except ValueError:
         sys.exit(f"{STATE} is corrupt; inspect it, then restore it or remove it")
+
     if not isinstance(value, dict) or set(cast("dict[str, object]", value)) != {
         "sysctl",
         "modules",
     }:
         sys.exit(f"{STATE} has an unknown format")
+
     return cast(State, value)
 
 
@@ -75,7 +78,9 @@ def module_users(name: str) -> str | None:
     directory = MODULES / name
     if not directory.is_dir():
         return None
+
     refcnt = directory / "refcnt"
+
     return refcnt.read_text().strip() if refcnt.is_file() else "0"
 
 
@@ -84,10 +89,12 @@ def withdraw_sysctl(state: State, declared: dict[str, str], dry_run: bool) -> No
     for key, record in list(state["sysctl"].items()):
         if key in declared:
             continue
+
         if read_sysctl(key) == record["applied"]:
             print(f"sysctl {key}: {record['applied']} -> {record['previous']}")
             if not dry_run:
                 sysctl_path(key).write_text(record["previous"] + "\n")
+
         del state["sysctl"][key]
 
 
@@ -107,14 +114,17 @@ def withdraw_modules(state: State, declared: list[str], dry_run: bool) -> None:
     for module in list(state["modules"]):
         if module in declared:
             continue
+
         users = module_users(module)
         if users not in (None, "0"):
             print(f"kernel module {module} is in use; it stays loaded until reboot")
             continue
+
         if users == "0":
             print(f"unload kernel module {module}")
             if not dry_run:
                 subprocess.run(["modprobe", "-r", module], check=True)
+
         state["modules"].remove(module)
 
 
@@ -124,6 +134,7 @@ def reconcile(manifest: Manifest, dry_run: bool) -> None:
     withdraw_modules(state, manifest["kernelModules"], dry_run)
     if dry_run:
         return
+
     record_sysctl(state, manifest["sysctl"])
     state["modules"] += [
         module
@@ -136,6 +147,7 @@ def reconcile(manifest: Manifest, dry_run: bool) -> None:
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit("usage: runtime.py MANIFEST")
+
     manifest = cast(Manifest, json.loads(Path(sys.argv[1]).read_text()))
     reconcile(manifest, os.environ.get("NIXOS_ACTION") == "dry-activate")
 

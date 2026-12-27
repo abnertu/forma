@@ -40,6 +40,7 @@ def main() -> None:
             expected = ["--platform", "arch"]
             for file in selected:
                 expected.extend(["--config", file])
+
             assert observed["argv"] == expected + arguments
             assert observed["environment"] == environment["NACRE_RUNNER_TEST"]
             assert observed["cwd"] == directory

@@ -34,6 +34,7 @@ def decorated(stream: TextIO) -> bool:
 def styled(text: str, code: str, *, stream: TextIO | None = None) -> str:
     """Use native terminal colors while keeping redirected output plain."""
     enabled = decorated(sys.stdout if stream is None else stream)
+
     return f"\033[{code}m{text}\033[0m" if enabled else text
 
 
@@ -63,6 +64,7 @@ def stage_without_commit(flake: Path, name: str) -> None:
         or git("rev-parse", "--verify", "--quiet", "HEAD").returncode == 0
     ):
         return
+
     added = git("add", "--", name)
     if added.returncode != 0:
         reason = (added.stderr.strip().splitlines() or [f"exit {added.returncode}"])[0]
@@ -87,6 +89,7 @@ def revision(flake: Path) -> str:
         text=True,
         check=False,
     )
+
     return result.stdout.strip() if result.returncode == 0 else "unknown"
 
 
@@ -101,6 +104,7 @@ def query(*argv: str) -> str | None:
         result = subprocess.run(argv, capture_output=True, text=True, check=False)
     except OSError:
         return None
+
     return result.stdout.strip() if result.returncode == 0 else None
 
 
@@ -110,6 +114,7 @@ def parse_time(text: str) -> datetime.datetime:
         when = datetime.datetime.fromisoformat(text)
     except ValueError:
         raise Refusal(f"not an ISO date or time: {text}") from None
+
     return when if when.tzinfo else when.astimezone()
 
 

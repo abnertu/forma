@@ -25,7 +25,9 @@ def version(tag: str) -> tuple[int, int, int]:
     match = TAG.fullmatch(tag)
     if match is None:
         raise ValueError(tag)
+
     major, minor, patch = match.groups()
+
     return int(major), int(minor), int(patch)
 
 
@@ -41,6 +43,7 @@ def tags() -> dict[str, str]:
         raise Refusal(
             f"cannot read the Nacre releases from {REMOTE}: {result.stderr.strip()}"
         )
+
     found: dict[str, str] = {}
     peeled: dict[str, str] = {}
     for line in result.stdout.splitlines():
@@ -50,6 +53,7 @@ def tags() -> dict[str, str]:
             peeled[name[:-3]] = commit
         elif TAG.fullmatch(name):
             found[name] = commit
+
     # An annotated tag names a tag object; its peeled line names the commit.
     return {name: peeled.get(name, commit) for name, commit in found.items()}
 
@@ -58,5 +62,7 @@ def newest(available: dict[str, str]) -> tuple[str, str]:
     """The highest release tag and its commit."""
     if not available:
         raise Refusal(f"no Nacre release tag found at {REMOTE}")
+
     tag = max(available, key=version)
+
     return tag, available[tag]

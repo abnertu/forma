@@ -104,10 +104,12 @@ def parse_options(argv: list[str]) -> Options:
         if option == "--dir":
             if not argv:
                 raise Usage
+
             options.flake = argv.pop(0)
         elif option == "--override-input":
             if len(argv) < 2:
                 raise Usage
+
             options.overrides += [option, argv.pop(0), argv.pop(0)]
         elif option == "--verbose":
             options.verbose = True
@@ -117,6 +119,7 @@ def parse_options(argv: list[str]) -> Options:
             options.version = True
         else:
             raise Usage
+
     return options
 
 
@@ -127,26 +130,34 @@ def run(argv: list[str]) -> int:
     except HelpRequested:
         print(USAGE, end="")
         return 0
+
     flake = find_flake(options.flake)
     if options.version:
         print(styled(f"nacre {VERSION}", "1;36") + f" ({revision(flake or Path('.'))})")
         return 0
+
     if not argv:
         raise Usage
+
     command, args = argv[0], argv[1:]
     if command == "install":
         if on_nixos():
             raise Refusal("install is not supported on NixOS")
+
         machine = Machine(
             flake or config_home() / "nacre", options.verbose, options.overrides
         )
+
         return Installer(machine, args).run()
+
     if flake is None or not (flake / "flake.nix").is_file():
         raise Refusal("no checkout found; pass --dir PATH or set NACRE_DIR")
+
     machine = Machine(flake, options.verbose, options.overrides)
     handler = COMMANDS.get(command)
     if handler is None:
         raise Usage
+
     return handler(machine, args)
 
 
@@ -158,6 +169,7 @@ def no_arguments(
     def handler(machine: Machine, args: list[str]) -> int:
         if args:
             raise Usage
+
         return action(machine)
 
     return handler
@@ -167,6 +179,7 @@ def packages_command(machine: Machine, args: list[str]) -> int:
     """packages [--json]."""
     if args not in ([], ["--json"]):
         raise Usage
+
     return packages(machine, as_json=bool(args))
 
 
@@ -185,9 +198,12 @@ def build(machine: Machine) -> int:
     result, artifact = machine.build_deployment()
     if result:
         return result
+
     if not artifact:
         raise Refusal("build returned no deployment path")
+
     print(styled("Built deployment", "1;32") + f"\n{artifact}")
+
     return 0
 
 
@@ -195,6 +211,7 @@ def changes_command(_: Machine, args: list[str]) -> int:
     """changes [--since TIME]."""
     if args and (len(args) != 2 or args[0] != "--since"):
         raise Usage
+
     return changes(args[1] if args else None)
 
 
@@ -202,6 +219,7 @@ def rollback_command(_: Machine, args: list[str]) -> int:
     """rollback [GENERATION]."""
     if len(args) > 1:
         raise Usage
+
     return rollback(args[0] if args else None)
 
 
@@ -209,9 +227,11 @@ def ai_command(machine: Machine, args: list[str]) -> int:
     """ai prepare [build|model]: prepare the pinned llama.cpp build and models."""
     if args[:1] != ["prepare"] or len(args) > 2:
         raise Usage
+
     mode = args[1] if len(args) == 2 else ""
     if mode not in PREPARE_MODES:
         raise Usage
+
     machine.nix_root(
         "NO_COLOR", "run", machine.target("llama-prepare"), *PREPARE_MODES[mode]
     )
@@ -221,6 +241,7 @@ def hotspot_command(machine: Machine, args: list[str]) -> int:
     """hotspot prepare: create the declared hotspot connection."""
     if args != ["prepare"]:
         raise Usage
+
     machine.nix_root("NO_COLOR", "run", machine.target("hotspot-prepare"))
 
 
@@ -228,6 +249,7 @@ def noctalia_command(machine: Machine, args: list[str]) -> int:
     """noctalia capture|deploy [ARGS]: the reviewed Noctalia snapshot."""
     if not args or args[0] not in NOCTALIA_ACTIONS:
         raise Usage
+
     # Preference evaluation and the home build use the same input overrides.
     repo = [] if "--repo" in args else ["--repo", str(machine.flake)]
     verbose = ["--verbose"] if machine.verbose else []
@@ -235,6 +257,7 @@ def noctalia_command(machine: Machine, args: list[str]) -> int:
     app = [machine.target("noctalia-config"), "--"]
     if args[0] != "deploy" or not on_nixos():
         machine.nix("run", *app, *command)
+
     # On NixOS, deploy switches the system: record the switch as `nacre
     # switch` does, from the tool's report, whatever the tool's status.
     with tempfile.TemporaryDirectory(prefix="nacre-noctalia-") as directory:
@@ -243,11 +266,13 @@ def noctalia_command(machine: Machine, args: list[str]) -> int:
             "run", *app, command[0], "--switch-report", str(report), *command[1:]
         )
         switched = report.read_text().strip() if report.is_file() else ""
+
     if switched:
         built = (
             Path(args[args.index("--repo") + 1]) if "--repo" in args else machine.flake
         )
         record_switch(revision(built), switched)
+
     return status
 
 
@@ -255,6 +280,7 @@ def forget_command(machine: Machine, args: list[str]) -> int:
     """forget KIND:NAME: drop one receipt record."""
     if len(args) != 1:
         raise Usage
+
     return forget(machine, args[0])
 
 
@@ -262,12 +288,16 @@ def upgrade_command(machine: Machine, args: list[str]) -> int:
     """upgrade system | upgrade self [--yes] | upgrade aur [--yes]."""
     if args == ["system"]:
         return upgrade_system(machine)
+
     if args in (["aur"], ["aur", "--yes"]):
         if on_nixos():
             raise Refusal("upgrade aur is not supported on NixOS")
+
         return 1 if upgrade_aur(machine, yes=args == ["aur", "--yes"]).failed else 0
+
     if args[:1] == ["self"]:
         return upgrade_self(machine, args[1:])
+
     raise Usage
 
 
@@ -279,6 +309,7 @@ def arch_only(
     def guarded(machine: Machine, args: list[str]) -> int:
         if on_nixos():
             raise Refusal(f"{name} is not supported on NixOS")
+
         return handler(machine, args)
 
     return guarded

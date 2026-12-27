@@ -73,7 +73,9 @@ def runs_of(commit: str) -> dict[str, Run]:
     # A failed request counts as no answer yet. The deadline ends the wait.
     if result.returncode != 0:
         return {}
+
     runs = cast(list[Run], json.loads(result.stdout)["workflow_runs"])
+
     # The path can end with the branch, as in `.github/workflows/x.yml@main`.
     return {
         run["path"].split("@")[0].split("/")[-1]: run
@@ -102,14 +104,17 @@ def wait(commit: str, deadline: float, poll: float) -> None:
                     rerun.add(run["id"])
                     if not succeeds("gh", "run", "rerun", str(run["id"]), "--failed"):
                         raise Stop(f"{workflow} failed: {run['html_url']}")
+
         if not waiting:
             return
+
         if time.monotonic() > deadline:
             late = [
                 f"{name} ({runs[name]['html_url'] if name in runs else 'no run'})"
                 for name in waiting
             ]
             raise Stop(f"No result before the deadline: {', '.join(late)}")
+
         time.sleep(poll)
 
 
@@ -121,21 +126,28 @@ def land(target: str, branch: str, deadline: float, poll: float) -> None:
         # create the branch again.
         if output("git", "ls-remote", "origin", f"refs/heads/{branch}"):
             succeeds("git", "push", "origin", "--delete", branch)
+
         if not succeeds("git", "push", "origin", f"HEAD:refs/heads/{branch}"):
             raise Stop(f"GitHub refused the push to `{branch}`.")
+
         for workflow in WORKFLOWS:
             if not succeeds("gh", "workflow", "run", workflow, "--ref", branch):
                 raise Stop(f"GitHub did not start {workflow}.")
+
         wait(commit, deadline, poll)
         if succeeds("git", "push", "origin", f"{commit}:refs/heads/{target}"):
             succeeds("git", "push", "origin", "--delete", branch)
             print(f"{commit} is on {target}")
+
             return
+
         output("git", "fetch", "origin", target)
         if succeeds("git", "merge-base", "--is-ancestor", "FETCH_HEAD", commit):
             raise Stop(f"GitHub refused the push to `{target}`.")
+
         if not succeeds("git", "rebase", "FETCH_HEAD"):
             raise Stop(f"The update conflicts with a new commit on `{target}`.")
+
     raise Stop(f"`{target}` moved during each of {PUSHES} test runs.")
 
 
@@ -149,6 +161,7 @@ def open_issues(update: str) -> dict[str, str]:
     query = "creator=github-actions%5Bbot%5D&state=open&per_page=100"
     listed = output("gh", "api", f"repos/{{owner}}/{{repo}}/issues?{query}")
     issues = cast(list[dict[str, str | int]], json.loads(listed))
+
     return {
         str(i["number"]): str(i["body"]) for i in issues if i["title"] == title(update)
     }
@@ -202,8 +215,11 @@ def main() -> None:
         if options.once and known(options.update, options.reason):
             print("An open issue has this failure.")
             return
+
         report(options.update, options.reason)
+
         raise SystemExit(1)
+
     if options.command == "resolve":
         resolve(options.update)
     else:
@@ -214,6 +230,7 @@ def main() -> None:
             if known(options.update, content):
                 print("This update failed before. Start the workflow to test it again.")
                 return
+
         deadline = time.monotonic() + options.deadline
         try:
             land(options.target, options.branch, deadline, options.poll)
@@ -221,8 +238,11 @@ def main() -> None:
             reason = f"{stop}\n\nThe update stays on the branch `{options.branch}`."
             if isinstance(stop, Failed):
                 reason += f"\n{content}"
+
             report(options.update, reason)
+
             raise SystemExit(str(stop)) from None
+
         resolve(options.update)
 
 

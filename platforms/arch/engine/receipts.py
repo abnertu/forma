@@ -94,6 +94,7 @@ def load_json(files: Files, name: str, what: str) -> object | None:
     """
     if not files.path(name).exists():
         return None
+
     try:
         return json.loads(files.read(name))
     except ValueError:
@@ -107,6 +108,7 @@ def load_receipt(files: Files, name: str) -> Receipt | None:
     value = load_json(files, name, "receipt")
     if value is None:
         return None
+
     if (
         not isinstance(value, dict)
         or cast("dict[str, object]", value).get("version") != VERSION
@@ -116,6 +118,7 @@ def load_receipt(files: Files, name: str) -> Receipt | None:
         )
     ):
         raise Conflict(f"receipt {name} has an unknown format")
+
     return cast(Receipt, value)
 
 

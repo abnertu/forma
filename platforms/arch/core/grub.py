@@ -31,22 +31,29 @@ def check_menu(menu: Path, desired: list[str]) -> None:
             text = line.strip()
             if text == "### BEGIN /etc/grub.d/10_linux ###":
                 native = True
+
             if text == "### END /etc/grub.d/10_linux ###":
                 break
+
             if not native:
                 continue
+
             if text.startswith("menuentry "):
                 if normal and not entry_has_kernel:
                     raise Conflict("a normal GRUB entry has no Linux command")
+
                 entry = NATIVE_ENTRY.search(text)
                 normal = entry is not None and "-recovery-" not in entry[1]
                 entry_has_kernel = False
+
             words = line.split()
             if normal and len(words) >= 2 and words[0] in {"linux", "linuxefi"}:
                 found = entry_has_kernel = True
                 check_parameters(words[2:], desired)
+
     if normal and not entry_has_kernel:
         raise Conflict("a normal GRUB entry has no Linux command")
+
     if not found:
         raise Conflict("GRUB did not generate a normal Linux entry")
 
@@ -64,9 +71,11 @@ def check_arguments(files: Files, desired: list[str]) -> None:
     """Reject a conflicting value before changing the shared menu."""
     if not desired:
         return
+
     for argument in desired:
         if not ARGUMENT.fullmatch(argument):
             raise Conflict("invalid GRUB kernel argument in the manifest")
+
     sources = [files.path(DEFAULTS)]
     sources.extend(sorted(files.path(str(Path(DROPIN).parent)).glob("*.cfg")))
     variables: dict[str, list[str]] = {}
@@ -74,6 +83,7 @@ def check_arguments(files: Files, desired: list[str]) -> None:
         name = files.system_name(path)
         if name != DROPIN:
             read_assignments(files, name, variables)
+
     current = [argument for arguments in variables.values() for argument in arguments]
     for argument in desired:
         key = argument.partition("=")[0]
@@ -92,16 +102,20 @@ def read_assignments(files: Files, name: str, variables: dict[str, list[str]]) -
             or not REFERENCE.search(statement)
         ):
             continue
+
         assignment = ASSIGNMENT.fullmatch(statement)
         if not assignment or name > DROPIN:
             raise Conflict(f"GRUB policy cannot read kernel arguments in {name}")
+
         variable, literal = assignment.groups()
         try:
             words = shlex.split(literal, comments=True)
         except ValueError:
             words = []
+
         if len(words) != 1 or any(character in literal for character in "$`\\"):
             raise Conflict(
                 f"GRUB policy needs a literal {variable} assignment in {name}"
             )
+
         variables[variable] = words[0].split()

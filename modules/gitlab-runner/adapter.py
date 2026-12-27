@@ -36,6 +36,7 @@ def changes(output: str, instance: str) -> list[Change]:
     document: object = json.loads(output)
     if not isinstance(document, list):
         raise Conflict("Runner plan must be a JSON list")
+
     result: list[Change] = []
     for item in cast("list[object]", document):
         validate(PlanItem, item, "Runner plan item")
@@ -43,9 +44,12 @@ def changes(output: str, instance: str) -> list[Change]:
         kind, text = entry["kind"], entry["text"]
         if not isinstance(kind, str) or kind not in ("=", "~", "+", "!", "-"):
             raise Conflict("Runner plan has an invalid change kind")
+
         if not isinstance(text, str) or not text:
             raise Conflict("Runner plan has invalid change text")
+
         result.append(Change(kind, f"{instance}: {text}"))
+
     return result
 
 
@@ -55,17 +59,21 @@ class Runner:
         executable, instances = desired["executable"], desired["instances"]
         if not isinstance(executable, str) or not Path(executable).is_absolute():
             raise Conflict("Runner executable must be an absolute path")
+
         if not isinstance(instances, list) or not instances:
             raise Conflict("Runner manifest requires instance names")
+
         names = cast("list[object]", instances)
         if not all(
             isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9-]{0,17}", name)
             for name in names
         ):
             raise Conflict("Runner manifest has invalid instance names")
+
         checked = cast("list[str]", names)
         if len(checked) != len(set(checked)):
             raise Conflict("Runner manifest has duplicate instance names")
+
         self.instances = sorted(checked)
         self.command = [executable, *(["--verbose"] if context.verbose else [])]
         self.native = context.native(timeout=COMMAND_TIMEOUT)
@@ -83,6 +91,7 @@ class Runner:
         result: list[Change] = []
         for instance in self.instances:
             result.extend(changes(self.invoke("plan", instance, "--json"), instance))
+
         return result
 
     def converge(self) -> None:

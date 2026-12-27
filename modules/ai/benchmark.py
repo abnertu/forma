@@ -24,8 +24,10 @@ def comma_values[Value](value: str, cast: Callable[[str], Value] = str) -> list[
         values = [cast(part.strip()) for part in value.split(",") if part.strip()]
     except ValueError as error:
         raise argparse.ArgumentTypeError(str(error)) from error
+
     if not values:
         raise argparse.ArgumentTypeError("provide at least one comma-separated value")
+
     return values
 
 
@@ -35,6 +37,7 @@ def parse_metrics(output: str) -> dict[str, Any]:
         parsed: object = json.loads(output)
     except json.JSONDecodeError:
         return {"parse_error": "llama-bench did not emit valid JSON"}
+
     records: object
     metadata: dict[str, Any]
     if isinstance(parsed, dict):
@@ -45,6 +48,7 @@ def parse_metrics(output: str) -> dict[str, Any]:
         records, metadata = cast("list[Any]", parsed), {}
     else:
         return {"parse_error": "llama-bench JSON must be an object or array"}
+
     if (
         not isinstance(records, list)
         or not records
@@ -56,6 +60,7 @@ def parse_metrics(output: str) -> dict[str, Any]:
         )
     ):
         return {"parse_error": "llama-bench JSON has no valid throughput records"}
+
     return {"metadata": metadata, "records": records}
 
 
@@ -64,6 +69,7 @@ def read_vram(device_path: Path) -> tuple[int, int]:
     root = Path(device_path)
     total = int((root / "mem_info_vram_total").read_text().strip())
     used = int((root / "mem_info_vram_used").read_text().strip())
+
     return total // (1024 * 1024), used // (1024 * 1024)
 
 
@@ -71,11 +77,13 @@ def terminate(process: subprocess.Popen[bytes]) -> None:
     # The session belongs to this invocation, including any surviving children.
     with suppress(ProcessLookupError):
         os.killpg(process.pid, signal.SIGTERM)
+
     try:
         process.wait(timeout=2)
     except subprocess.TimeoutExpired:
         with suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
+
         process.wait()
     finally:
         with suppress(ProcessLookupError):
@@ -89,7 +97,9 @@ def region_bytes(path: Path, region: str) -> int:
             number = int(value)
             if number < 0:
                 raise ValueError(f"negative device memory counter in {path}")
+
             return number
+
     raise ValueError(f"missing device memory region {region} in {path}")
 
 
@@ -97,6 +107,7 @@ def drm_bytes(value: str) -> int:
     matched = re.fullmatch(r"(\d+)\s*(B|KiB|kB|MiB)", value)
     if matched is None:
         raise ValueError("unknown DRM memory counter unit")
+
     return (
         int(matched[1])
         * {"B": 1, "KiB": 1024, "kB": 1024, "MiB": 1024 * 1024}[matched[2]]
@@ -116,17 +127,20 @@ def read_drm_clients(
         for fields in drm_descriptors(proc_root / str(pid) / "fdinfo"):
             if fields.get("drm-pdev") != pci or "drm-client-id" not in fields:
                 continue
+
             previous = clients.setdefault(
                 (fields["drm-pdev"], fields["drm-client-id"]), {}
             )
             for key, amount in client_counters(fields).items():
                 previous[key] = max(previous.get(key, 0), amount)
+
     return combine_clients(list(clients.values()))
 
 
 def group_pids(group: Path) -> set[int]:
     """The processes in `group` and its descendant cgroups."""
     memberships = [group / "cgroup.procs", *group.glob("**/cgroup.procs")]
+
     return {
         int(line)
         for membership in memberships
@@ -140,14 +154,17 @@ def drm_descriptors(fdinfo: Path) -> list[dict[str, str]]:
         descriptors = list(fdinfo.iterdir())
     except FileNotFoundError:
         return []
+
     found: list[dict[str, str]] = []
     for descriptor in descriptors:
         try:
             lines = descriptor.read_text().splitlines()
         except (FileNotFoundError, ProcessLookupError):
             continue
+
         pairs = (line.split(":", 1) for line in lines if line.startswith("drm-"))
         found.append({key: value.strip() for key, value in pairs})
+
     return found
 
 
@@ -159,8 +176,10 @@ def client_counters(fields: dict[str, str]) -> dict[str, int]:
         total = fields.get(f"drm-total-{kind}")
         if resident is not None:
             counters[f"drm_resident_{kind}_bytes"] = drm_bytes(resident)
+
         if total is not None:
             counters[f"drm_requested_{kind}_bytes"] = drm_bytes(total)
+
     return counters
 
 
@@ -170,6 +189,7 @@ def combine_clients(clients: list[dict[str, int]]) -> dict[str, int]:
     for counters in clients:
         for key, amount in counters.items():
             combined[key] = combined.get(key, 0) + amount
+
     combined["drm_nonresident_vram_bytes"] = sum(
         max(
             0,
@@ -178,6 +198,7 @@ def combine_clients(clients: list[dict[str, int]]) -> dict[str, int]:
         )
         for counters in clients
     )
+
     return combined
 
 
@@ -191,23 +212,29 @@ class DmemGroup:
     def prepare(self) -> None:
         if (self.path / "cgroup.procs").read_text().strip():
             raise RuntimeError("experiment cgroup already contains processes")
+
         events = dict(
             line.split()
             for line in (self.path / "cgroup.events").read_text().splitlines()
         )
         if events.get("populated") != "0":
             raise RuntimeError("experiment cgroup has populated descendants")
+
         if region_bytes(self.path / "dmem.current", self.region) != 0:
             raise RuntimeError("experiment cgroup still owns device memory")
+
         # Missing controller files must fail, rather than become ordinary files.
         for name in ("dmem.max",):
             if not (self.path / name).is_file():
                 raise RuntimeError(f"missing cgroup controller interface: {name}")
+
         with (self.path / "dmem.max").open("r+") as control:
             control.write(f"{self.region} {self.limit}\n")
+
         swap_limit = self.path / "memory.swap.max"
         if swap_limit.is_file():
             swap_limit.write_text("0\n")
+
         self.sample()
 
     def command(self, command: list[str]) -> list[str]:
@@ -223,6 +250,7 @@ class DmemGroup:
     def sample(self) -> dict[str, int]:
         if region_bytes(self.path / "dmem.max", self.region) != self.limit:
             raise RuntimeError("experiment device memory limit changed")
+
         current = region_bytes(self.path / "dmem.current", self.region)
         peak_path = self.path / "dmem.peak"
         peak = region_bytes(peak_path, self.region) if peak_path.is_file() else None
@@ -230,9 +258,11 @@ class DmemGroup:
             raise RuntimeError(
                 f"experiment device memory ceiling breached: current={current}, peak={peak}, limit={self.limit}"
             )
+
         counters = {"current_vram_bytes": current}
         if peak is not None:
             counters["group_peak_vram_bytes"] = peak
+
         for filename, key in (
             ("memory.current", "group_memory_bytes"),
             ("memory.peak", "group_peak_memory_bytes"),
@@ -241,9 +271,12 @@ class DmemGroup:
             path = self.path / filename
             if path.is_file():
                 counters[key] = int(path.read_text())
+
         if counters.get("group_swap_bytes", 0):
             raise RuntimeError("experiment group used swap")
+
         counters.update(read_drm_clients(self.path, self.region.split("/")[1]))
+
         return counters
 
 
@@ -253,7 +286,9 @@ def host_available(path: Path) -> int:
             _, value, unit = line.split()
             if unit != "kB":
                 raise ValueError("unexpected MemAvailable unit")
+
             return int(value) * 1024
+
     raise ValueError("missing MemAvailable counter")
 
 
@@ -284,8 +319,10 @@ class Monitor:
             raise RuntimeError(
                 f"VRAM reserve breach before launch: {total - used} MiB free, {self.min_free_mib} MiB required"
             )
+
         if self.group is not None:
             self.group.prepare()
+
         self.peak = used
         self.minimum_host = host_available(self.meminfo_path)
         if self.minimum_host < self.min_host_bytes:
@@ -297,19 +334,23 @@ class Monitor:
             total, used = self.sample_host()
             if self.minimum_host < self.min_host_bytes:
                 return "host memory reserve breach during run"
+
             if self.group is not None:
                 self.sample_group()
                 for key, amount in self.group_metrics.items():
                     if key.startswith("drm_"):
                         self.drm_peaks[key] = max(self.drm_peaks.get(key, 0), amount)
+
                 if self.reject_vram_spill and self.group_metrics.get(
                     "drm_nonresident_vram_bytes", 0
                 ):
                     return "requested VRAM became nonresident; reject driver spill"
+
             if total - used < self.min_free_mib:
                 return f"VRAM reserve breach during run: {total - used} MiB free, {self.min_free_mib} MiB required"
         except (OSError, ValueError, RuntimeError) as error:
             return f"resource monitor failed during run: {error}"
+
         return None
 
     def final_sample(self) -> str | None:
@@ -318,10 +359,12 @@ class Monitor:
             self.sample_host()
             if self.group is not None:
                 self.sample_group()
+
             if self.minimum_host < self.min_host_bytes:
                 return "host memory reserve breach after run"
         except (OSError, ValueError, RuntimeError) as error:
             return f"resource monitor failed after run: {error}"
+
         return None
 
     def sample_host(self) -> tuple[int, int]:
@@ -329,6 +372,7 @@ class Monitor:
         total, used = read_vram(self.device_path)
         self.peak = max(self.peak, used)
         self.minimum_host = min(self.minimum_host, host_available(self.meminfo_path))
+
         return total, used
 
     def sample_group(self) -> None:
@@ -382,12 +426,14 @@ def run_command(
         finally:
             # Also reap our child if the operator interrupts the matrix.
             terminate(process)
+
         final_failure = monitor.final_sample()
         failure = failure or final_failure
         stdout_file.seek(0)
         stderr_file.seek(0)
         stdout = stdout_file.read().decode(errors="replace")
         stderr = stderr_file.read().decode(errors="replace")
+
     return {
         "returncode": process.returncode,
         "stdout": stdout,
@@ -409,9 +455,12 @@ def watch(
     while process.poll() is None:
         if failure := monitor.sample():
             return failure
+
         if time.monotonic() - started >= timeout:
             return f"timed out after {timeout:g} seconds"
+
         time.sleep(min(0.1, max(0.01, timeout / 100)))
+
     return None
 
 
@@ -420,6 +469,7 @@ def sha256(path: Path) -> str:
     with open(path, "rb") as model:
         for chunk in iter(lambda: model.read(1024 * 1024), b""):
             digest.update(chunk)
+
     return digest.hexdigest()
 
 
@@ -452,9 +502,11 @@ def main(argv: list[str] | None = None) -> int:
     binary = (args.binary_prefix / "bin/llama-bench").resolve(strict=True)
     if not model.is_file() or not binary.is_file() or not os.access(binary, os.X_OK):
         parser.error("model must be a file and bin/llama-bench must be executable")
+
     server = (args.binary_prefix / "bin/llama-server").resolve(strict=True)
     if not server.is_file() or not os.access(server, os.X_OK):
         parser.error("bin/llama-server must be executable to record build version")
+
     env = child_environment(args.binary_prefix)
     version, group = read_version(server, args, env)
     rows: list[dict[str, Any]] = []
@@ -466,9 +518,12 @@ def main(argv: list[str] | None = None) -> int:
         data["error"] = str(error)
     except KeyboardInterrupt:
         data["interrupted"] = True
+
     if not rows and not data.get("error") and not data.get("interrupted"):
         data["error"] = "no runnable benchmark configurations"
+
     args.output.write_text(json.dumps(data, indent=2) + "\n")
+
     return exit_status(data, rows)
 
 
@@ -539,6 +594,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="explicit GPU DRM device directory with VRAM sysfs counters",
     )
+
     return parser
 
 
@@ -546,14 +602,17 @@ def validate(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """Reject inconsistent options; argparse exits with status 2."""
     if args.timeout <= 0 or args.min_free_mib < 0 or args.min_host_available_mib < 0:
         parser.error("timeout must be positive and memory reserves nonnegative")
+
     if (
         args.repetitions <= 0
         or args.generation_tokens < 0
         or any(value < 0 for value in args.prompt_tokens)
     ):
         parser.error("repetitions must be positive and token counts nonnegative")
+
     if not any(args.prompt_tokens) and not args.generation_tokens:
         parser.error("at least one prompt or generation test is required")
+
     validate_cgroup(parser, args)
     if (
         any(number <= 0 for number in args.batches + args.ubatches + args.threads)
@@ -573,10 +632,13 @@ def validate_cgroup(parser: argparse.ArgumentParser, args: argparse.Namespace) -
             parser.error(
                 "cgroup, dmem-region and positive max-vram-mib must be provided together"
             )
+
         if any(character.isspace() for character in args.dmem_region):
             parser.error("dmem-region must not contain whitespace")
+
         if not re.fullmatch(r"drm/[^/\s]+/vram\d*", args.dmem_region):
             parser.error("dmem-region must identify a DRM VRAM region")
+
     if args.reject_vram_spill and args.cgroup is None:
         parser.error("reject-vram-spill requires a monitored cgroup")
 
@@ -588,6 +650,7 @@ def child_environment(prefix: Path) -> dict[str, str]:
     ]
     env = {key: os.environ[key] for key in INHERITED_ENVIRONMENT if key in os.environ}
     env["LD_LIBRARY_PATH"] = ":".join(lib_dirs)
+
     return env
 
 
@@ -615,6 +678,7 @@ def read_version(
                 args.cgroup, args.dmem_region, args.max_vram_mib * 1024 * 1024
             )
             group.prepare()
+
         command = [str(server), "--version"]
         result = subprocess.run(
             group.command(command) if group is not None else command,
@@ -631,6 +695,7 @@ def read_version(
     except (OSError, ValueError, RuntimeError) as error:
         message = f"could not read llama-server version: {error}"
         return Version(None, "", "", message), group
+
     return Version(result.returncode, result.stdout, result.stderr, None), group
 
 
@@ -638,6 +703,7 @@ def decoded(value: str | bytes | None) -> str:
     """Partial output of a timed-out process as text."""
     if isinstance(value, bytes):
         return value.decode(errors="replace")
+
     return value or ""
 
 
@@ -673,6 +739,7 @@ def result_document(
         data["error"] = (
             f"llama-server --version failed with status {version.returncode}"
         )
+
     return data
 
 
@@ -699,6 +766,7 @@ def run_matrix(
         device, batch, ubatch, cache, threads, layers, cpu_moe_layers = configuration
         if ubatch > batch:
             continue
+
         for depth in args.depths or [None]:
             command = bench_command(args, binary, model, configuration, depth)
             print(
@@ -779,8 +847,10 @@ def bench_command(
     ]
     if depth is not None:
         command += ["-d", str(depth)]
+
     if cpu_moe_layers:
         command += ["--n-cpu-moe", str(cpu_moe_layers)]
+
     return command
 
 
@@ -788,12 +858,14 @@ def exit_status(data: dict[str, Any], rows: list[dict[str, Any]]) -> int:
     """130 when interrupted; 1 on any error, failed run or unparsed output."""
     if data.get("interrupted"):
         return INTERRUPTED
+
     failed = any(
         row.get("error")
         or row["returncode"] != 0
         or row["parsed_metrics"].get("parse_error")
         for row in rows
     )
+
     return 1 if data.get("error") or failed else 0
 
 
@@ -808,5 +880,7 @@ if __name__ == "__main__":
     if len(sys.argv) >= 5 and sys.argv[1] == "--enter-cgroup" and sys.argv[3] == "--":
         with (Path(sys.argv[2]) / "cgroup.procs").open("w") as membership:
             membership.write(str(os.getpid()))
+
         os.execv(sys.argv[4], sys.argv[4:])
+
     sys.exit(main())

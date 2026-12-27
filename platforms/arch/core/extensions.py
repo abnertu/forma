@@ -26,6 +26,7 @@ class Extensions(CoreStore):
                 link, target = self.gc_root(name, part), extension[part]
                 if link.is_symlink() and os.readlink(link) == target:
                     continue
+
                 link.parent.mkdir(parents=True, exist_ok=True)
                 link.unlink(missing_ok=True)
                 link.symlink_to(target)
@@ -34,6 +35,7 @@ class Extensions(CoreStore):
         name = self.state_records[key]["name"]
         for part in ("adapter", "manifest", "python"):
             self.gc_root(name, part).unlink(missing_ok=True)
+
         self.drop_state(key)
 
     def withdraw_extensions(self, purge: bool = False) -> None:
@@ -57,5 +59,7 @@ class Extensions(CoreStore):
                         f"the purge phase of extension {name} failed; fix its cause, "
                         f"or run `nacre forget {key}` to drop it without its purge phase"
                     )
+
                 self.actions += 1
+
             self.drop_extension(key)

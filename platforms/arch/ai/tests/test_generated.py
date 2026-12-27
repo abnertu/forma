@@ -34,6 +34,7 @@ def running(pid):
         state = Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1]
     except FileNotFoundError:
         return False
+
     return state.split()[0] != "Z"
 
 
@@ -55,6 +56,7 @@ class GeneratedRoutingTests(unittest.TestCase):
             for ancestor in (hierarchy, group.parent):
                 (ancestor / "cgroup.controllers").write_text("dmem\n")
                 (ancestor / "cgroup.subtree_control").write_text("dmem\n")
+
             region = "drm/0000:03:00.0/vram"
             (group / "dmem.current").write_text(f"{region} 0\n")
             (group / "dmem.max").write_text(f"{region} max\n")
@@ -89,6 +91,7 @@ class GeneratedRoutingTests(unittest.TestCase):
         config["startPort"] = fixture.unused_port_range(count)
         while config["startPort"] <= harness.router_port < config["startPort"] + count:
             config["startPort"] = fixture.unused_port_range(count)
+
         for model_id, model in config["models"].items():
             # Replace only the unavailable native inference binary. Retain its
             # generated arguments, aliases, filters and model concurrency policy.
@@ -109,8 +112,10 @@ class GeneratedRoutingTests(unittest.TestCase):
                 + " ${PORT} "
                 + shlex.join(native[1:]).replace("'${PORT}'", "${PORT}")
             )
+
         harness.config_path.write_text(json.dumps(config))
         harness.start_router(BINARY)
+
         return harness, config
 
     def test_aliases_share_backends_and_force_declared_sampling(self):
@@ -133,10 +138,12 @@ class GeneratedRoutingTests(unittest.TestCase):
                 if initial_pid is None:
                     initial_pid = response["pid"]
                     initial_pids[model_id] = initial_pid
+
                 self.assertEqual(response["pid"], initial_pid)
                 self.assertEqual(response["fixture_model"], model_id)
                 for parameter, value in expected.items():
                     self.assertEqual(response["request"][parameter], value)
+
                 if model_id == EXPECTED["baselineId"]:
                     arguments = response["native_arguments"]
                     self.assertEqual(arguments[arguments.index("--cache-ram") + 1], "0")
@@ -154,6 +161,7 @@ class GeneratedRoutingTests(unittest.TestCase):
                     self.assertEqual(
                         int(arguments[arguments.index("--threads-batch") + 1]), 5
                     )
+
         preserved = fixture.post(
             f"http://127.0.0.1:{harness.router_port}/v1/chat/completions",
             {
@@ -187,8 +195,10 @@ class GeneratedRoutingTests(unittest.TestCase):
 
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
                 responses = list(pool.map(delayed, models))
+
             for model, response in zip(models, responses, strict=True):
                 self.assertEqual(response["pid"], initial_pids[model])
+
             self.assertLess(
                 max(r["started"] for r in responses), min(r["ended"] for r in responses)
             )
@@ -230,6 +240,7 @@ class GeneratedRoutingTests(unittest.TestCase):
                 },
             )
             harness.child_pids.add(response["pid"])
+
             return response
 
         first = request()
@@ -240,6 +251,7 @@ class GeneratedRoutingTests(unittest.TestCase):
         deadline = time.monotonic() + 15
         while running(first["pid"]) and time.monotonic() < deadline:
             time.sleep(0.1)
+
         self.assertFalse(running(first["pid"]))
         self.assertNotEqual(request()["pid"], first["pid"])
 
@@ -252,6 +264,7 @@ class GeneratedRoutingTests(unittest.TestCase):
                 {"model": model, "messages": [{"role": "user", "content": "fixture"}]},
             )
             harness.child_pids.add(response["pid"])
+
             return response
 
         first = request(EXPECTED["exclusiveDefaultId"])

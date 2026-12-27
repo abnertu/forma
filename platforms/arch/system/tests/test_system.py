@@ -39,6 +39,7 @@ def load_program(variable: str, name: str, root: Path):
         assert spec is not None and spec.loader is not None
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
+
     return module
 
 
@@ -96,6 +97,7 @@ class Fake(FakeNative):
         self.calls.append(args)
         if self.fail and args[: len(self.fail)] == self.fail:
             raise Conflict("injected native failure")
+
         cmd, *rest = args
         handler = {
             "systemctl": self.systemctl,
@@ -112,15 +114,18 @@ class Fake(FakeNative):
         }.get(cmd)
         if handler is None:
             raise AssertionError(args)
+
         code, out = handler(rest)
         if code and check:
             raise Conflict("fake native failed")
+
         return FakeProcess(stdout=out, returncode=code)
 
     def systemctl(self, rest):
         verb = rest[0]
         if verb == "show":
             return 0, "\n".join(f"{k}={v}" for k, v in self.unit(rest[1]).items())
+
         if verb == "enable":
             self.unit(rest[1])["UnitFileState"] = "enabled"
         elif verb in ("start", "restart"):
@@ -129,6 +134,7 @@ class Fake(FakeNative):
             return 0, json.dumps(self.timers)
         elif verb not in ("daemon-reload", "try-restart"):
             raise AssertionError(rest)
+
         return 0, ""
 
     def timedatectl(self, rest):
@@ -140,17 +146,22 @@ class Fake(FakeNative):
                 path = self.files.path("/etc/localtime", symlink_leaf=True)
                 path.unlink(missing_ok=True)
                 path.symlink_to("/usr/share/zoneinfo/" + self.zone)
+
             return 0, ""
+
         if "--value" in rest:
             return 0, "no\n"
+
         return 0, f"Timezone={self.zone}\nLocalRTC={self.local_rtc}\n"
 
     def hostnamectl(self, rest):
         if len(rest) == 1:
             return 0, self.host[rest[0]]
+
         self.host[rest[0]] = rest[-1]
         if rest[0] == "--static":
             self.files.write("/etc/hostname", rest[-1] + "\n")
+
         return 0, ""
 
     def locale_gen(self, _):
@@ -160,25 +171,33 @@ class Fake(FakeNative):
     def iw(self, _):
         if not self.radio:
             return 0, ""
+
         return 0, f"\tssid {self.radio[0]}\n\tchannel {self.radio[1]} (2412 MHz)\n"
 
     def ip(self, rest):
         if rest[:3] == ["-j", "link", "show"]:
             return 0, json.dumps([{"ifname": name} for name in self.links])
+
         info = [{"local": self.radio[2], "prefixlen": 24}] if self.radio else []
+
         return 0, json.dumps([{"addr_info": info}])
 
     def nmcli(self, rest):
         if "UUID,NAME" in rest:
             return f"{self.uuid}:hotspot\n" if self.listed else ""
+
         if rest[:3] == ["-g", "GENERAL.CON-UUID", "device"]:
             return self.device_uuid
+
         if rest[:3] == ["--escape", "no", "-g"]:
             return self.connection[rest[3]] + "\n"
+
         if rest[-1] == "--active":
             return "".join(uuid + "\n" for uuid in self.up)
+
         if rest[:2] in (["connection", "modify"], ["connection", "down"]):
             return self.nmcli_change(rest)
+
         if rest[:2] == ["connection", "up"]:
             self.up.add(self.uuid)
             if self.radio_follows:
@@ -188,7 +207,9 @@ class Fake(FakeNative):
                     c["802-11-wireless.channel"],
                     c["ipv4.addresses"].split("/")[0],
                 )
+
             return ""
+
         raise AssertionError(rest)
 
     def nmcli_change(self, rest):
@@ -197,6 +218,7 @@ class Fake(FakeNative):
         else:
             pairs = rest[4:]
             self.connection.update(zip(pairs[::2], pairs[1::2], strict=True))
+
         return ""
 
 
@@ -251,6 +273,7 @@ class SystemTests(unittest.TestCase):
             modules = sorted(path.name for path in RUNTIME_PATH.parent.glob("*.py"))
             for name in modules:
                 shutil.copy(RUNTIME_PATH.with_name(name), directory)
+
             env = {
                 k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"
             }
@@ -276,6 +299,7 @@ class SystemTests(unittest.TestCase):
             # The real factory and context; only the root is the test's.
             system = System(desired, self.files, context=context)
             built.append(system)
+
             return system
 
         def no_native_command(*args, **kwargs):
@@ -291,6 +315,7 @@ class SystemTests(unittest.TestCase):
                     sys, "argv", ["adapter", str(manifest), "plan", *flags]
                 ):
                     self.assertEqual(adapter.main(), 0)
+
                 self.assertIs(built[-1].native.verbose, verbose)
 
     def receipt(self):
@@ -323,6 +348,7 @@ class SystemTests(unittest.TestCase):
             self.assertFalse(
                 (self.root / f"etc/systemd/{name}.conf.d/60-nix-config.conf").exists()
             )
+
         self.assertIn(("systemctl", "daemon-reload"), self.native.calls)
         self.assertIn(
             ("systemctl", "try-restart", "systemd-journald.service"), self.native.calls
@@ -356,6 +382,7 @@ class SystemTests(unittest.TestCase):
         self.d["files"] = {}
         with self.assertRaisesRegex(Conflict, "nacre forget dropin:journald"):
             System(self.d, self.files, self.native).preflight()
+
         self.assertTrue(self.files.path(dropin).exists())
 
     def test_forget_drops_one_system_record(self):
@@ -415,6 +442,7 @@ class SystemTests(unittest.TestCase):
         self.native.fail = ("hostnamectl", "--static", "set-hostname")
         with self.assertRaises(Conflict):
             self.converge()
+
         self.native.fail = None
         self.d["hostname"] = None
         self.converge()
@@ -475,6 +503,7 @@ class SystemTests(unittest.TestCase):
             Conflict, "nacre forget (timezone:zone|hostname:static)"
         ):
             System(self.d, self.files, self.native).preflight()
+
         System(dict(self.d, forget="hostname:static"), self.files, self.native).forget()
         System(dict(self.d, forget="timezone:zone"), self.files, self.native).forget()
         self.converge()
@@ -497,6 +526,7 @@ class SystemTests(unittest.TestCase):
             self.assertFalse(
                 (self.root / f"etc/systemd/{name}.conf.d/60-nix-config.conf").exists()
             )
+
         self.assertFalse(
             (
                 self.root / "etc/systemd/system/fstrim.timer.d/60-nix-config.conf"
@@ -541,6 +571,7 @@ class SystemTests(unittest.TestCase):
         locale_conf = self.files.read("/etc/locale.conf")
         with self.assertRaises(Conflict) as raised:
             self.system.converge()
+
         self.assertIn("zz_ZZ.UTF-8", str(raised.exception))
         self.assertNotIn("en_US.UTF-8", str(raised.exception))
         self.assertEqual(self.files.read("/etc/locale.gen"), locale_gen)
@@ -574,6 +605,7 @@ class SystemTests(unittest.TestCase):
         self.native.fail = ("locale-gen",)
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.assertIn("LANG=old", self.files.read("/etc/locale.conf"))
         self.assertTrue(self.files.pending("locale"))
         self.native.fail = None
@@ -602,6 +634,7 @@ class SystemTests(unittest.TestCase):
         original = self.files.read("/etc/locale.gen")
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.assertEqual(self.files.read("/etc/locale.gen"), original)
         self.assertFalse(self.files.pending("locale"))
 
@@ -611,6 +644,7 @@ class SystemTests(unittest.TestCase):
         self.files.path("/etc/locale.conf").symlink_to("/dev/null")
         with self.assertRaises(Conflict):
             self.system.converge()
+
         (self.root / "var").symlink_to("/tmp")
         with self.assertRaises(Conflict):
             self.files.mark("locale")
@@ -641,10 +675,12 @@ class SystemTests(unittest.TestCase):
         self.write("/etc/localtime", "unowned")
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.files.path("/etc/localtime").unlink()
         self.native.local_rtc = "yes"
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.native.local_rtc = "no"
         self.files.path("/usr/share/zoneinfo/Asia/Taipei").unlink()
         with self.assertRaises(Conflict):
@@ -668,6 +704,7 @@ class SystemTests(unittest.TestCase):
         self.native.fail = ("timedatectl", "set-timezone")
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.assertTrue(self.files.pending("timezone"))
         self.native.fail = None
         self.system.converge()
@@ -701,10 +738,12 @@ class SystemTests(unittest.TestCase):
         self.native.unit("chronyd.service")["ActiveState"] = "active"
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.native.unit("chronyd.service")["ActiveState"] = "inactive"
         self.native.fail = ("systemctl", "restart")
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.assertTrue(self.files.pending("timesyncd"))
         self.native.fail = None
         self.system.converge()
@@ -716,6 +755,7 @@ class SystemTests(unittest.TestCase):
         self.native.fail = ("journalctl", "--flush")
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.assertTrue(self.files.pending("journald"))
         self.native.fail = None
         self.system.converge()
@@ -753,6 +793,7 @@ class SystemTests(unittest.TestCase):
         self.native.disks[0]["type"] = "crypt"
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.native.disks[0]["type"] = "disk"
         self.system.converge()
         self.assertIn(("systemctl", "restart", "fstrim.timer"), self.native.calls)
@@ -792,6 +833,7 @@ class SystemTests(unittest.TestCase):
             "connection.interface-name",
         ):
             self.assertEqual(self.native.connection[field], before[field], field)
+
         self.assertNotIn(self.native.uuid, self.native.up)
         self.assertEqual(self.receipt(), {})
 
@@ -825,6 +867,7 @@ class SystemTests(unittest.TestCase):
         self.d["hotspot"] = None
         with self.assertRaisesRegex(Conflict, "nacre forget hotspot:hotspot"):
             self.converge()
+
         self.assertEqual(self.native.connection["802-11-wireless.ssid"], "renamed")
 
     def test_hotspot_adopts_changed_properties_and_repeat_is_quiet(self):
@@ -853,11 +896,14 @@ class SystemTests(unittest.TestCase):
                 setattr(self.native, field, value)
                 with self.assertRaises(Conflict):
                     self.system.converge()
+
                 self.assertEqual(self.nmcli_writes(), [])
                 setattr(self.native, field, saved)
+
         self.native.connection["802-11-wireless.mode"] = "infrastructure"
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.assertEqual(self.nmcli_writes(), [])
 
     def test_missing_hotspot_connection_names_the_prepare_command(self):
@@ -865,6 +911,7 @@ class SystemTests(unittest.TestCase):
         self.native.listed = False
         with self.assertRaisesRegex(Conflict, "run `nacre hotspot prepare`"):
             self.system.converge()
+
         self.assertEqual(self.nmcli_writes(), [])
 
     def test_hotspot_activation_failure_keeps_marker_and_retries(self):
@@ -872,6 +919,7 @@ class SystemTests(unittest.TestCase):
         self.native.radio_follows = False
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.assertTrue(self.files.pending("hotspot"))
         self.native.radio_follows = True
         self.native.calls.clear()
@@ -889,8 +937,10 @@ class SystemTests(unittest.TestCase):
                 unit.update(state)
                 with self.assertRaisesRegex(Conflict, "nftables.service"):
                     self.system.converge()
+
                 unit.clear()
                 unit.update(saved)
+
         self.d["firewall"] = False
         self.native.unit("nftables.service")["ActiveState"] = "active"
         self.system.converge()
@@ -928,6 +978,7 @@ class SystemTests(unittest.TestCase):
             "~ activate hotspot hotspot",
         ):
             self.assertIn(expected, lines)
+
         after = sorted(
             (str(p), p.read_bytes()) for p in self.root.rglob("*") if p.is_file()
         )
@@ -951,6 +1002,7 @@ class SystemTests(unittest.TestCase):
         self.native.available = lambda command: command != "locale-gen"
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.assertFalse(self.files.pending("locale"))
         self.assertIn("LANG=old", self.files.read("/etc/locale.conf"))
 
@@ -961,6 +1013,7 @@ class SystemTests(unittest.TestCase):
         def replace(source, target):
             if str(target).endswith("/etc/locale.gen"):
                 raise OSError("fixture failure")
+
             return original(source, target)
 
         with (
@@ -968,6 +1021,7 @@ class SystemTests(unittest.TestCase):
             self.assertRaises(OSError),
         ):
             self.system.converge()
+
         self.assertTrue(self.files.pending("locale"))
         self.assertEqual(list((self.root / "etc").glob(".nix-adapter.*")), [])
         self.assertEqual(
@@ -981,6 +1035,7 @@ class SystemTests(unittest.TestCase):
         self.files.path("/etc").chmod(0o777)
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.files.path("/etc").chmod(0o755)
         self.files.path("/etc/locale.conf").unlink()
         os.mkfifo(self.root / "etc/locale.conf")
@@ -1009,6 +1064,7 @@ class SystemTests(unittest.TestCase):
         )
         with self.assertRaises(Conflict) as caught:
             self.files.dropin("journald", text, file_name="60-nix-config.conf")
+
         self.assertIn(
             "/etc/systemd/journald.conf.d/conflict.conf", str(caught.exception)
         )
@@ -1029,11 +1085,13 @@ class SystemTests(unittest.TestCase):
         self.write(override, "[Timer]\nOnCalendar=daily\n")
         with self.assertRaisesRegex(Conflict, f"custom TRIM timing in {override}"):
             self.system.preflight()
+
         self.write(override, "[Timer]\nPersistent=true\n")
         with self.assertRaisesRegex(
             Conflict, r"persistence override .*Persistent=true"
         ):
             self.system.preflight()
+
         self.write(override, "[Timer]\nPersistent=false\n")
         self.system.preflight()
 
@@ -1051,6 +1109,7 @@ class SystemTests(unittest.TestCase):
         self.native.fail = ("systemctl", "restart")
         with self.assertRaises(Conflict):
             self.system.converge()
+
         self.assertTrue(self.files.pending("trim"))
         self.assertEqual(
             self.files.read("/etc/systemd/system/fstrim.timer.d/60-nix-config.conf"),

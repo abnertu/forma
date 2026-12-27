@@ -82,12 +82,14 @@ class GroupAdapter(Routes, AssetChecks[Group]):
                     raise Conflict(
                         f"prepared selector {assets['selector']['path']} is missing"
                     )
+
                 return False
 
             self.check_assets(assets)
 
         self.check_etc(converging=False)
         self.check_routes()
+
         return True
 
     def check_native(self) -> None:
@@ -95,6 +97,7 @@ class GroupAdapter(Routes, AssetChecks[Group]):
         commands = {"systemctl"}
         if self.desired["checks"]:
             commands.add("curl")
+
         if self.desired["serve"]:
             commands.add("tailscale")
 
@@ -200,6 +203,7 @@ class GroupAdapter(Routes, AssetChecks[Group]):
         changes = self.plan_etc()
         if self.pending("units"):
             changes.append(Change("~", "reload systemd units"))
+
         for unit in self.desired["units"]:
             changes += self.plan_restart(unit)
 

@@ -68,6 +68,7 @@ class RecipeTests(unittest.TestCase):
         command = ["just", "--justfile", str(self.project / "Justfile"), *args]
         if not terminal:
             return subprocess.run(command, env=env, capture_output=True, text=True)
+
         master, slave = pty.openpty()
         try:
             process = subprocess.Popen(
@@ -83,10 +84,14 @@ class RecipeTests(unittest.TestCase):
                 except OSError as error:
                     if error.errno == errno.EIO:
                         break
+
                     raise
+
                 if not chunk:
                     break
+
                 chunks.append(chunk)
+
             return subprocess.CompletedProcess(
                 command, process.returncode, stdout.decode(), b"".join(chunks).decode()
             )

@@ -27,6 +27,7 @@ def locked(lock: Path) -> tuple[str, str]:
     """The locked revision of the nacre input, and its original ref."""
     if not lock.is_file():
         return "", ""
+
     try:
         data: dict[str, Any] = json.loads(lock.read_text())
         nodes: dict[str, Any] = data["nodes"]
@@ -36,6 +37,7 @@ def locked(lock: Path) -> tuple[str, str]:
         ref: str = node.get("original", {}).get("ref", "")
     except (ValueError, KeyError, AttributeError, TypeError) as error:
         raise Refusal(f"{lock} is not a readable flake lock: {error}") from error
+
     return rev, ref
 
 
@@ -51,12 +53,16 @@ def target(text: str, match: re.Match[str], ref: str, old_rev: str) -> str | Non
     """
     if not releases.TAG.fullmatch(ref):
         return text
+
     tag, commit = releases.newest(releases.tags())
     if releases.version(ref) > releases.version(tag):
         raise Refusal(f"the pinned {ref} is newer than the newest release {tag}")
+
     if ref == tag and old_rev == commit:
         return None
+
     url = f"{releases.URL}/{tag}"
+
     return text[: match.start(2)] + url + text[match.end(2) :]
 
 
@@ -70,6 +76,7 @@ def upgrade_system(machine: Machine) -> int:
         else:
             lock_before_upgrade(machine)
             advance_snapshot(machine)
+
     return deploy(machine, "update")
 
 
@@ -77,11 +84,13 @@ def upgrade_self(machine: Machine, args: list[str]) -> int:
     """Pin the newest Nacre, plan, ask, and switch."""
     if args not in ([], ["--yes"]):
         raise Usage
+
     yes = args == ["--yes"]
     pin_newest(machine)
     status = deploy(machine, "plan")
     if status != 0:
         return status
+
     interactive = sys.stdin.isatty()
     if not yes and not (
         interactive
@@ -89,9 +98,11 @@ def upgrade_self(machine: Machine, args: list[str]) -> int:
     ):
         print("Not applied. Run nacre switch when ready.", file=sys.stderr)
         return 0
+
     status = deploy(machine, "switch")
     if status != MISSING_PACKAGES:
         return status
+
     # The switch stopped before any change. --yes agrees to the switch only,
     # not to a full system upgrade, which can need a reboot.
     if (
@@ -100,10 +111,12 @@ def upgrade_self(machine: Machine, args: list[str]) -> int:
         and input("Run nacre upgrade system now? [y/N] ").lower().startswith("y")
     ):
         return upgrade_system(machine)
+
     print(
         "Declared packages are missing; run nacre upgrade system to install them.",
         file=sys.stderr,
     )
+
     return status
 
 
@@ -118,6 +131,7 @@ def pin_newest(machine: Machine) -> None:
         raise Refusal(
             f"{flake_file} must set the nacre input URL exactly once; found {len(matches)}"
         )
+
     (match,) = matches
     source = SOURCE.fullmatch(match[2])
     if source is None:
@@ -125,6 +139,7 @@ def pin_newest(machine: Machine) -> None:
             f"the nacre input is {match[2]!r}, not {releases.URL}[/<ref>]; "
             "update it yourself"
         )
+
     ref = source[1] or ""
     old_rev, old_ref = locked(lock_file)
     new_text = target(text, match, ref, old_rev)
@@ -169,4 +184,5 @@ def refresh(
             lock_file.unlink(missing_ok=True)
         else:
             lock_file.write_bytes(lock_bytes)
+
         raise

@@ -24,7 +24,9 @@ def live_mirrors(mirrorlist: Path, limit: int = 5) -> list[str]:
         lines = mirrorlist.read_text().splitlines()
     except FileNotFoundError:
         return []
+
     found = [match[1] for line in lines if (match := MIRROR.fullmatch(line))]
+
     return [
         url
         for url in found

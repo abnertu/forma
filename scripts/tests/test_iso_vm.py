@@ -82,9 +82,11 @@ def diagnose_download(guest, transcript, finished=False):
     It sends no credential, and its own failure prints one line."""
     if not finished and FINISHED not in transcript:
         return
+
     urls = DOWNLOAD_ERROR.findall(ESCAPE.sub(b"", transcript))
     if not urls:
         return
+
     url = urls[-1].decode(errors="replace")
     try:
         host = urlsplit(url).hostname or ""
@@ -111,6 +113,7 @@ def diagnose_download(guest, transcript, finished=False):
         for line in log_tail(ESCAPE.sub(b"", report)).splitlines():
             if line.strip():
                 print(f"guest: {line.strip()}", flush=True)
+
         runner = subprocess.run(
             [*curl, url],
             capture_output=True,
@@ -134,6 +137,7 @@ def prefetch_command(archive, tries, wait):
         "import json, sys, zipfile; "
         'print(json.loads(zipfile.ZipFile(sys.argv[1]).read("release.json"))["flake"])'
     )
+
     return (
         f"ref=$(python3 -c {shlex.quote(read)} {shlex.quote(str(archive))}) && try=1 && "
         f'until nix flake prefetch "$ref"; do '
@@ -151,9 +155,11 @@ def prefetch_launcher(guest):
     except CommandFailed as error:
         diagnose_download(guest, error.transcript, finished=True)
         raise
+
     tries = re.findall(rb"NACRE_PREFETCH_TRY:([0-9]+)", transcript)
     if not tries:
         raise RuntimeError(f"Expected the prefetch try\n{log_tail(transcript)}")
+
     print(
         f"Fetched the launcher source on try {tries[-1].decode()} of {PREFETCH_TRIES}",
         flush=True,
@@ -187,7 +193,9 @@ class QuietServer(http.server.SimpleHTTPRequestHandler):
                 "WWW-Authenticate", 'Basic realm="Disposable machine fixture"'
             )
             self.end_headers()
+
             return
+
         size = int(self.headers.get("Content-Length", "0"))
         env = {
             **os.environ,
@@ -212,6 +220,7 @@ class QuietServer(http.server.SimpleHTTPRequestHandler):
         self.send_response(int(fields.pop("Status", "200").split()[0]))
         for name, value in fields.items():
             self.send_header(name, value)
+
         self.end_headers()
         self.wfile.write(body)
 
@@ -249,6 +258,7 @@ def git(tree, *args):
 def commit_fixture(tree):
     git(tree, "add", "--all")
     git(tree, "commit", "--quiet", "--message", "Synthetic ISO fixture")
+
     return git(tree, "rev-parse", "HEAD")
 
 
@@ -316,6 +326,7 @@ def release_fixture(repo, public, port, release_asset=None):
         adapter = core / "checks/fixtures/iso-prerequisite.py"
         if adapter.is_file():
             shutil.copyfile(adapter, machine / adapter.name)
+
         flake = machine / "flake.nix"
         flake.write_text(
             '{ inputs.nacre.url = "' + host_ref + '"; '
@@ -326,6 +337,7 @@ def release_fixture(repo, public, port, release_asset=None):
         lock = machine / "flake.lock"
         for file in (flake, lock):
             file.write_text(file.read_text().replace("127.0.0.1", "10.0.2.2"))
+
         lock_hash = hashlib.sha256(lock.read_bytes()).hexdigest()
         selected = commit_fixture(machine)
         original_flake = flake.read_text()
@@ -354,6 +366,7 @@ def release_fixture(repo, public, port, release_asset=None):
         }
         for revision in (selected, *failures.values()):
             git(machine, "update-ref", f"refs/nacre-fixture/{revision}", revision)
+
         git(machine, "add", "--all")
         other = git(
             machine,
@@ -364,6 +377,7 @@ def release_fixture(repo, public, port, release_asset=None):
         )
         git(machine, "update-ref", "refs/heads/main", other)
         expose(machine, public / "machine.git")
+
     return selected, lock_hash, failures
 
 
@@ -376,6 +390,7 @@ class Guest:
             )
         finally:
             os.close(slave)
+
         self.pending = b""
         self.step = 0
 
@@ -404,24 +419,31 @@ class Guest:
                         f"Guest command finished before {message!r}\n{self.tail()}"
                     )
                     diagnose_download(self, self.pending)
+
                     raise error
+
                 remaining = deadline - time.monotonic()
                 if remaining <= 0 or not selector.select(remaining):
                     raise RuntimeError(
                         f"Timed out waiting for {message!r}\n{self.tail()}"
                     )
+
                 try:
                     block = os.read(self.fd, 32768)
                 except OSError as error:
                     raise RuntimeError(
                         f"Guest stopped waiting for {message!r}\n{self.tail()}"
                     ) from error
+
                 if not block:
                     raise RuntimeError(
                         f"Guest stopped waiting for {message!r}\n{self.tail()}"
                     )
+
                 self.pending = (self.pending + block)[-262144:]
+
         before, self.pending = self.pending.split(token, 1)
+
         return before
 
     def tail(self):
@@ -437,6 +459,7 @@ class Guest:
         transcript = self.expect(token + ":", timeout=timeout)
         if self.expect("\n").strip() != b"0":
             raise CommandFailed(transcript)
+
         return transcript
 
 
@@ -476,6 +499,7 @@ def guest_command(case, code, iso=None, memory=MEMORY[False]):
     token = case.parent / "github-token"
     if token.exists():
         command += ["-fw_cfg", f"name={TOKEN_NAME},file={token}"]
+
     if iso:
         command += [
             "-cdrom",
@@ -487,6 +511,7 @@ def guest_command(case, code, iso=None, memory=MEMORY[False]):
             "-append",
             ISO_OPTIONS + " console=ttyS0,115200",
         ]
+
     return command
 
 
@@ -499,6 +524,7 @@ def install(guest, port, revision, public):
     options = f"--disk /dev/vda --user {USER} --hostname {hostname}"
     if revision:
         options += f" --repo http://10.0.2.2:{port}/machine.git --revision {revision}"
+
     guest.send(f"bash <(curl -fsSL http://10.0.2.2:{port}/install.sh) {options}")
     guest.expect("Type ERASE /dev/vda nacre-fixture")
     next_asset = public / "next-install.sh"
@@ -552,6 +578,7 @@ def version_check(patched_noctalia, log):
     if patched_noctalia:
         # The space and parenthesis keep noctalia-qs and similar names out.
         command += " | grep -Ev '\\[ALPM\\] (up|down)graded noctalia \\('"
+
     return f"if {command}; then exit 1; fi"
 
 
@@ -579,6 +606,7 @@ def prepare_first_plan(guest, patched_noctalia):
             "sed -i '0,/^{$/s//{\\n  desktop.noctalia.patch = false;/' ~/.config/nacre/configuration.nix && "
             "grep -Fqx '  desktop.noctalia.patch = false;' ~/.config/nacre/configuration.nix"
         )
+
     begin_resume(guest)
 
 
@@ -592,6 +620,7 @@ def verify_patched_noctalia(guest):
     for line in changes.decode(errors="replace").splitlines():
         if "[ALPM]" in line:
             print(line[line.index("[ALPM]") :].strip(), flush=True)
+
     print("Built and installed the patched Noctalia", flush=True)
 
 
@@ -604,9 +633,11 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
         guest.shell(
             'test "$(uname -r)" != "$(cat ~/.local/state/nix-config/fixture-original-kernel)"'
         )
+
     begin_resume(guest)
     if not revision:
         prepare_first_plan(guest, patched_noctalia)
+
     guest.send("CONTINUE")
     guest.expect(
         "Apply this workstation deployment?", timeout=1800, exited="NACRE_RESUME_EXIT"
@@ -626,7 +657,9 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
             f"Expected resume exit 0, got {status.decode()}\n{log_tail(transcript)}"
         )
         diagnose_download(guest, transcript, finished=True)
+
         raise error
+
     guest.shell(
         "test -f /var/lib/nix-config/bootstrap/completed && test -x ~/.nix-profile/bin/nacre && "
         'generation=$(readlink -e "$HOME/.local/state/nix/profiles/home-manager") && '
@@ -635,6 +668,7 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
     print("Completed the Arch and embedded home deployment", flush=True)
     if patched_noctalia:
         verify_patched_noctalia(guest)
+
     if not revision:
         # The mirrors cache package files; the archive date serves the databases.
         guest.shell(
@@ -642,10 +676,12 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
             "grep -Eq '^Server = https://archive\\.archlinux\\.org/repos/' /etc/pacman.d/mirrorlist"
         )
         print("Deployed the mirrors as cache servers", flush=True)
+
     if revision:
         # Only the arch.snapshot line moved, to the date that the base used.
         if b"Commit configuration.nix on a branch" not in transcript:
             raise RuntimeError(f"Expected the commit hint\n{log_tail(transcript)}")
+
         guest.shell(
             'test "$(git -C ~/.config/nacre diff --name-only HEAD)" = configuration.nix && '
             "git -C ~/.config/nacre diff --unified=0 HEAD | grep -Ev '^(---|\\+\\+\\+) ' | grep -E '^[-+]' > /tmp/fixture-diff && "
@@ -667,6 +703,7 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
             "pacman -Q nano && grep -Fx 'restored native policy' /etc/nacre-iso-fixture && "
             "grep -Fx 'restored home policy' ~/.config/nacre-iso-fixture"
         )
+
     guest.send("sudo poweroff")
     guest.process.wait(timeout=120)
 
@@ -687,6 +724,7 @@ def finish_resume(guest, status, timeout=120):
     if guest.expect("\n").strip() != str(status).encode():
         error = RuntimeError(f"Expected resume exit {status}\n{log_tail(transcript)}")
         diagnose_download(guest, transcript, finished=True)
+
         raise error
 
 
@@ -715,9 +753,11 @@ def reject_revisions(guest, revision, failures):
             guest.send(USER)
             guest.expect("Password for 'http", exited="NACRE_RESUME_EXIT")
             guest.send(PASSWORD)
+
         guest.expect(reason, timeout=900, exited="NACRE_RESUME_EXIT")
         finish_resume(guest, status=1)
         guest.shell("test ! -e ~/.config/nacre")
+
     guest.shell(f"sudo cp /tmp/fixture-request.json {request}")
 
 
@@ -826,6 +866,7 @@ def verify_reboot(guest, revision):
         guest.shell(
             "lsblk --noheadings --raw --output PTUUID,PARTUUID /dev/vda | cmp - ~/.local/state/nix-config/fixture-partitions"
         )
+
     guest.send("sudo poweroff")
     guest.process.wait(timeout=120)
 
@@ -833,14 +874,17 @@ def verify_reboot(guest, revision):
 def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=False):
     if not os.access("/dev/kvm", os.R_OK | os.W_OK):
         raise RuntimeError("The installer VM needs access to /dev/kvm")
+
     with iso.open("rb") as image:
         if hashlib.file_digest(image, "sha256").hexdigest() != ISO_SHA256:
             raise RuntimeError("The Arch ISO does not match the pinned SHA-256")
+
     with tempfile.TemporaryDirectory(prefix="nacre-iso-test-") as directory:
         work = Path(directory)
         if token := os.environ.get(TOKEN_ENV):
             (work / "github-token").write_text(token)
             (work / "github-token").chmod(0o600)
+
         public = work / "release"
         public.mkdir()
         for member, name in (
@@ -849,6 +893,7 @@ def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=Fa
         ):
             with (work / name).open("wb") as file:
                 call("bsdtar", "-xOf", iso, f"{ISO_BOOT}/{member}", stdout=file)
+
         with serve(public) as port:
             selected, lock_hash, failures = release_fixture(
                 repo, public, port, release_asset
@@ -857,6 +902,7 @@ def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=Fa
             cases = {"fresh": None, "restore": selected}
             if mode:
                 cases = {mode: cases[mode]}
+
             for name, revision in cases.items():
                 # The restore case ignores --patched-noctalia.
                 patched = patched_noctalia and not revision
@@ -881,13 +927,17 @@ def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=Fa
                 (public / "install.sh").write_bytes(install_asset)
                 with Guest(guest_command(case, firmware, iso, memory)) as guest:
                     install(guest, port, revision, public)
+
                 if revision:
                     with Guest(guest_command(case, firmware, memory=memory)) as guest:
                         verify_recovery(guest, revision, lock_hash, failures)
+
                 with Guest(guest_command(case, firmware, memory=memory)) as guest:
                     resume(guest, revision, lock_hash, patched)
+
                 with Guest(guest_command(case, firmware, memory=memory)) as guest:
                     verify_reboot(guest, revision)
+
                 (case / "disk.qcow2").unlink()
                 print(f"Verified {name} workstation", flush=True)
 

@@ -79,6 +79,7 @@ def core_kinds() -> tuple[str, ...]:
     assert spec is not None and spec.loader is not None
     receipts = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(receipts)
+
     return receipts.KINDS
 
 
@@ -100,6 +101,7 @@ def aur_commit(base, version, names=None, depends=()):
     srcinfo = f"pkgbase = {base}\n\tpkgver = {pkgver}\n\tpkgrel = {pkgrel}\n"
     srcinfo += "".join(f"\tmakedepends = {name}\n" for name in depends)
     srcinfo += "".join(f"\npkgname = {name}\n" for name in names)
+
     return {"srcinfo": srcinfo, "names": names, "version": version}
 
 
@@ -119,6 +121,7 @@ def render_agents(root, program):
             check=True,
         ).stdout
     )
+
     return lines
 
 
@@ -128,6 +131,7 @@ def load_switch():
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+
     return module
 
 
@@ -143,6 +147,7 @@ class SudoRefreshTests(unittest.TestCase):
         process = subprocess.Popen(["sleep", "60"])
         self.addCleanup(process.wait)
         self.addCleanup(os.kill, process.pid, signal.SIGKILL)
+
         return process
 
     def test_renewal_that_cannot_be_killed_is_a_refusal(self):
@@ -169,7 +174,9 @@ class SudoRefreshTests(unittest.TestCase):
             while time.monotonic() < end:
                 if renewals.exists() and len(renewals.read_text().split()) >= count:
                     return True
+
                 time.sleep(0.01)
+
             return False
 
         refresh = self.switch.SudoRefresh(str(sudo), 0.01)
@@ -193,12 +200,15 @@ class SudoRefreshTests(unittest.TestCase):
             end = time.monotonic() + 5
             while refresh.stopping is not None and time.monotonic() < end:
                 time.sleep(0.01)
+
             refresh.sudo = str(sudo)
             refresh.start()
             end = time.monotonic() + 5
             while not renewals.exists() and time.monotonic() < end:
                 time.sleep(0.01)
+
             refresh.stop()
+
         self.assertEqual(errors, [])
         self.assertEqual(
             renewals.read_text().splitlines() if renewals.exists() else [], ["renewal"]
@@ -214,6 +224,7 @@ class ArchSwitchTests(unittest.TestCase):
         self.root = Path(self.directory.name)
         for name in ("usr/lib/modules/" + os.uname().release, "run/user/1000", "bin"):
             (self.root / name).mkdir(parents=True)
+
         (self.root / "etc").mkdir()
         (self.root / "etc/arch-release").touch()
         self.state = {"groups": ["wheel"]}
@@ -235,6 +246,7 @@ class ArchSwitchTests(unittest.TestCase):
                 f"#!{sys.executable}\n" + FAKE.read_text().split("\n", 1)[1]
             )
             executable.chmod(0o755)
+
         self.config = {
             "fsRoot": str(self.root),
             "nativeBin": str(self.root / "bin"),
@@ -328,6 +340,7 @@ class ArchSwitchTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         self.state = json.loads((self.root / "state.json").read_text())
+
         return result
 
     def commands(self):
@@ -482,6 +495,7 @@ class ArchSwitchTests(unittest.TestCase):
         (pkgbuild / "makepkg.conf").write_text("PKGEXT='.pkg.tar.zst'\n")
         for entry in pkgbuild.iterdir():
             entry.chmod(0o444)
+
         self.config["pacman"] = ["base", "noctalia"]
         self.config["patched"] = [
             {
@@ -511,6 +525,7 @@ class ArchSwitchTests(unittest.TestCase):
             if call[0] == "pacman" and "--sysupgrade" in call:
                 self.assertIn("noctalia", call[call.index("--ignore") + 1].split(","))
                 self.assertNotIn("noctalia", call[call.index("--") :])
+
         build = self.index(lambda call: call[0] == "makepkg")
         work = Path(self.state["makepkg_cwd"])
         self.assertEqual(work.parent, self.root / "home/.cache/nacre")
@@ -573,6 +588,7 @@ class ArchSwitchTests(unittest.TestCase):
     def sudo_events(self, name):
         """The lines of the fake sudo's event file `name`."""
         path = self.root / name
+
         return path.read_text().splitlines() if path.exists() else []
 
     def ask_for_a_password(self, policy, **state):
@@ -824,6 +840,7 @@ class ArchSwitchTests(unittest.TestCase):
             program.parent.mkdir(parents=True, exist_ok=True)
             program.write_text(f"#!{sys.executable}\n{FAKE_HOST}")
             program.chmod(0o755)
+
         (self.root / "etc/makepkg.conf").write_text(
             "DLAGENTS=("
             + " ".join(f"'{agent.format(root=self.root)}'" for agent in agents)
@@ -855,6 +872,7 @@ class ArchSwitchTests(unittest.TestCase):
         ).stdout.split("\0")[:-1]
         partial = self.root / "download/source.tar.part"
         partial.parent.mkdir(exist_ok=True)
+
         return [
             word.replace("%o", str(partial)).replace("%u", url) for word in words
         ], partial
@@ -863,12 +881,14 @@ class ArchSwitchTests(unittest.TestCase):
         """Run the `protocol` agent; return its result and the partial file."""
         command, partial = self.download_command(protocol)
         result = subprocess.run(command, capture_output=True, text=True)
+
         return result, partial
 
     def requests(self):
         path = self.root / "requests.jsonl"
         if not path.exists():
             return []
+
         return [json.loads(line) for line in path.read_text().splitlines()]
 
     def test_slow_source_download_resumes_on_a_new_connection(self):
@@ -879,6 +899,7 @@ class ArchSwitchTests(unittest.TestCase):
         for program in (odd, escaped):
             program.parent.mkdir()
             program.write_text(DOWNLOAD.read_text())
+
         for program in (DOWNLOAD, odd, escaped):
             with self.subTest(program=program):
                 render_agents(self.root, program)
@@ -912,8 +933,10 @@ class ArchSwitchTests(unittest.TestCase):
                 if not host.get("ranges", True):
                     # Each refused resume repeats its run from zero.
                     runs = [r for r in runs if r["offset"] == 0]
+
                 self.assertEqual([r["limited"] for r in runs], [True] * 5 + [False])
                 partial.unlink()
+
         # Another failure of a limited run goes to the run without the limit.
         (self.root / "requests.jsonl").unlink()
         (self.root / "host.json").write_text(json.dumps({"fail": {"0": 22}}))
@@ -960,7 +983,9 @@ class ArchSwitchTests(unittest.TestCase):
         for _ in range(500):
             if self.requests():
                 break
+
             time.sleep(0.02)
+
         os.killpg(process.pid, signal.SIGINT)
         _, stderr = process.communicate(timeout=30)
         self.assertEqual(process.returncode, 130, stderr)
@@ -1101,6 +1126,7 @@ class ArchSwitchTests(unittest.TestCase):
             text=True,
             check=True,
         ).stdout
+
         return Path(environment.get("SRCDEST", configured))
 
     def test_update_keeps_aur_sources_for_a_retry(self):
@@ -1229,6 +1255,7 @@ class ArchSwitchTests(unittest.TestCase):
             self.assertEqual(
                 (self.source_dir("d" * 40) / "font.zip").read_bytes(), font
             )
+
         with self.subTest("a bad file in the new directory"):
             shutil.rmtree(self.source_dir("d" * 40), ignore_errors=True)
             self.cache_files(
@@ -1318,11 +1345,13 @@ class ArchSwitchTests(unittest.TestCase):
                 if witness is not None:
                     witness.parent.mkdir(parents=True, exist_ok=True)
                     witness.write_bytes(b"witness")
+
                 result = self.invoke("--update", code=1)
                 self.srcinfo_stop(result, "extra", f'"{name}"')
                 self.assertNotIn("Traceback", result.stdout + result.stderr)
                 if witness is not None:
                     self.assertEqual(witness.read_bytes(), b"witness")
+
         with self.subTest("a SKIP source without a name"):
             self.write_sources(
                 "c" * 40,
@@ -1330,6 +1359,7 @@ class ArchSwitchTests(unittest.TestCase):
                 [("source", "https://host.example/dir/"), ("sha256sums", "SKIP")],
             )
             self.invoke("--update")
+
         with self.subTest("a VCS source with a checksum"):
             # makepkg reads the protocol before the first "+": git, not https.
             self.write_sources(
@@ -1385,6 +1415,7 @@ class ArchSwitchTests(unittest.TestCase):
             self.assertNotIn("Traceback", result.stdout + result.stderr)
             self.assertFalse(self.built())
             unreadable.chmod(0o644)
+
         with self.subTest("a directory that takes no file"):
             (self.root / "commands.jsonl").unlink(missing_ok=True)
             self.config["aurLock"]["extra"] = lock_entry("extra", "d" * 40, "1.1-1")
@@ -1513,6 +1544,7 @@ class ArchSwitchTests(unittest.TestCase):
         """Assert a stop before the transaction that names `texts`."""
         for text in texts:
             self.assertIn(text, result.stderr)
+
         self.assertEqual(self.transactions(download=False), [])
         self.assertFalse(
             any(
@@ -1708,6 +1740,7 @@ class ArchSwitchTests(unittest.TestCase):
         ):
             with self.subTest(args=args):
                 self.invoke(*args, code=2)
+
         self.assertEqual(self.commands(), [])
 
     def test_wrong_user_or_missing_admin_group_stops_after_identity(self):
@@ -1724,6 +1757,7 @@ class ArchSwitchTests(unittest.TestCase):
         with (self.root / "run/user/1000/nacre-arch.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.invoke(code=75)
+
         self.assertEqual(self.adapter_phases(CORE), [])
 
     def test_forget_sends_the_record_to_core_under_the_lock(self):
@@ -1744,6 +1778,7 @@ class ArchSwitchTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.invoke("--forget", f"{kind}:fixture")
                 self.assertEqual(self.state["forget_adapter"], "/fixture/core-adapter")
+
         ai = self.root / "ai-manifest.json"
         ai.write_text(json.dumps({"group": "ai"}))
         self.config["adapters"]["ai"]["manifest"] = str(ai)
@@ -1765,6 +1800,7 @@ class ArchSwitchTests(unittest.TestCase):
         with (self.root / "run/user/1000/nacre-arch.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.invoke("--forget", "file:hosts", code=75)
+
         for args in (["--forget"], ["--forget", "file:hosts", "--uninstall"]):
             with self.subTest(args):
                 self.invoke(*args, code=2)

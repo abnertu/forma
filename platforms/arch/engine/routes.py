@@ -58,11 +58,13 @@ class Routes(Store[Group]):
             return None
 
         query = self.run("tailscale", "serve", "status", "--json", check=False)
+
         return parse_routes(query.stdout) if query.returncode == 0 else None
 
     def withdrawn_routes(self, *, purge: bool = False) -> list[str]:
         """The keys of the recorded routes that the group no longer declares."""
         declared = [] if purge else self.desired["serve"]
+
         return [
             key
             for key, record in self.state_records.items()
@@ -152,6 +154,7 @@ class Routes(Store[Group]):
         missing = (
             self.desired["serve"] if served is None else self.missing_routes(served)
         )
+
         return changes + [
             Change("+", f"Tailscale Serve route on port {route['port']}")
             for route in missing

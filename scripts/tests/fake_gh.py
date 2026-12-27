@@ -65,6 +65,7 @@ match sys.argv[1:]:
         commit = git("ls-remote", state["remote"], f"refs/heads/{branch}").split()[0]
         if workflow not in state["missing"]:
             start(workflow, commit, "workflow_dispatch")
+
         # A run of another event on the same commit, which never succeeds.
         done = {"status": "completed", "conclusion": "action_required"}
         start(workflow, commit, "pull_request", **done)
@@ -72,6 +73,7 @@ match sys.argv[1:]:
         query = {key: value for key, (value,) in parse_qs(urlparse(path).query).items()}
         if query["creator"] != "github-actions[bot]":
             sys.exit("the update reads the issues of other people")
+
         print(json.dumps([i for i in issues if i["state"] == query["state"]]))
     case ["api", path]:
         query = parse_qs(urlparse(path).query)
@@ -84,6 +86,7 @@ match sys.argv[1:]:
             git("add", "--all", cwd=clone)
             git("commit", "--quiet", "--message", "other", cwd=clone)
             git("push", "--quiet", "origin", "main", cwd=clone)
+
         state["read"].append(commit)
         selected = [
             run

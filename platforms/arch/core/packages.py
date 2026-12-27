@@ -43,6 +43,7 @@ class Packages(CoreStore):
             key, _, value = line.partition(":")
             if key.strip() == "Required By":
                 return set() if value.strip() == "None" else set(value.split())
+
         return set()
 
     def removal(self, names: set[str]) -> tuple[set[str], set[str]]:
@@ -54,6 +55,7 @@ class Packages(CoreStore):
         remove = set(names)
         while kept := {n for n in remove if required[n] - remove}:
             remove -= kept
+
         return remove, names - remove
 
     def record_packages(self) -> None:
@@ -70,12 +72,14 @@ class Packages(CoreStore):
                 self.record_state(
                     key, {"kind": "package", "name": name, "created": created}
                 )
+
             # A declared package that pacman holds as a dependency would go
             # with its last requirer in a -Rs; mark it explicit while declared.
             key = f"dependency:{name}"
             if key not in self.state_records and self.package_dependency(name):
                 self.record_state(key, {"kind": "dependency", "name": name})
                 self.run("pacman", "-D", "--asexplicit", name)
+
         for unit in self.desired["units"]:
             action = upgrade_action(unit["name"])
             if (
@@ -98,6 +102,7 @@ class Packages(CoreStore):
             owner = self.run("pacman", "-Qqo", shell, check=False)
             if owner.returncode == 0:
                 owners.add(owner.stdout.strip())
+
         return owners
 
     def withdrawn_packages(
@@ -116,6 +121,7 @@ class Packages(CoreStore):
                     print(f"kept package {name}: it owns the login shell of an account")
             elif record["created"] and self.package_installed(name):
                 created.add(name)
+
         return keys, created
 
     def withdraw_packages(self, purge: bool = False) -> None:
@@ -129,12 +135,15 @@ class Packages(CoreStore):
         if keep:
             self.run("pacman", "-D", "--asdeps", *sorted(keep))
             print("kept as dependencies: " + " ".join(sorted(keep)))
+
         if remove:
             self.run("pacman", "-Rs", "--noconfirm", *sorted(remove))
             print("removed packages: " + " ".join(sorted(remove)))
+
         self.actions += bool(keep) + bool(remove)
         for key in keys:
             self.drop_state(key)
+
         # A package that was a dependency before Nacre becomes one again.
         dependencies = self.withdrawn_dependencies(purge)
         restore = sorted(
@@ -145,8 +154,10 @@ class Packages(CoreStore):
             self.run("pacman", "-D", "--asdeps", *restore)
             print("marked as dependencies: " + " ".join(restore))
             self.actions += 1
+
         for key in dependencies:
             self.drop_state(key)
+
         self.withdraw_aur(purge)
 
     # AUR builds: arch-switch builds each queued package from its locked
@@ -160,6 +171,7 @@ class Packages(CoreStore):
             # A held package keeps its installed build.
             if entry["hold"] and installed is not None:
                 continue
+
             record = self.state_records.get(f"aurbuild:{name}")
             if (
                 record is None
@@ -167,6 +179,7 @@ class Packages(CoreStore):
                 or installed != entry["version"]
             ):
                 queue.append(name)
+
         return queue
 
     def queue_aur(self) -> None:
@@ -183,11 +196,13 @@ class Packages(CoreStore):
         for name, entry in sorted(self.desired["aurLock"].items()):
             if not self.pending(aur_action(name)):
                 continue
+
             installed = self.run("pacman", "-Q", name).stdout.split()[1]
             if installed != entry["version"]:
                 raise Conflict(
                     f"AUR package {name} is {installed}, not the locked {entry['version']}"
                 )
+
             self.record_state(
                 f"aurbuild:{name}",
                 {
@@ -206,6 +221,7 @@ class Packages(CoreStore):
         ):
             self.clear(aur_action(self.state_records[key]["name"]))
             self.drop_state(key)
+
         # A first build that failed left a marker and no record.
         for marker in self.files.path(STATE).glob(f"{AUR_ACTION}*.pending"):
             name = marker.name.removeprefix(AUR_ACTION).removesuffix(".pending")
@@ -241,6 +257,7 @@ class Packages(CoreStore):
         for key, record in list(self.state_records.items()):
             if record["kind"] != "patchedpackage":
                 continue
+
             marker = self.root / "usr/share" / record["name"] / "nacre-source"
             if not marker.exists():
                 self.drop_state(key)
@@ -266,6 +283,7 @@ class Packages(CoreStore):
             stays = name in declared or not created or name in kept
             if self.package_installed(name) and stays:
                 restore.append(name)
+
         return keys, restore
 
     def withdraw_patched(self, purge: bool = False) -> None:
@@ -275,6 +293,7 @@ class Packages(CoreStore):
             self.run("pacman", "-S", "--noconfirm", *restore)
             print("restored repository packages: " + " ".join(restore))
             self.actions += 1
+
         for key in keys:
             self.drop_state(key)
 
@@ -282,6 +301,7 @@ class Packages(CoreStore):
         _, restore = self.patched_restores(purge=False)
         _, created = self.withdrawn_packages(purge=False)
         remove, keep = self.removal(created)
+
         return (
             self.plan_aur()
             + [

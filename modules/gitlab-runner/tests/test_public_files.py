@@ -15,6 +15,7 @@ def certificate(document: dict, path: Path) -> bytes | None:
     reference = document.get("gitlab", {}).get("ca_certificate")
     if reference is None:
         return None
+
     # Do not resolve lexically: the kernel must walk every directory in the
     # original reference, including a directory before a parent component.
     return (path.parent / reference).read_bytes()
@@ -34,6 +35,7 @@ def main() -> None:
             overridden = True
         else:
             inherited = True
+
     assert inherited and overridden, "exercise inherited and overridden certificates"
     for path in source.rglob("*"):
         assert not path.is_symlink(), "the capture retained a symlink"

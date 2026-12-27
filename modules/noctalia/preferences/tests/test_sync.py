@@ -77,16 +77,23 @@ class Fixture(unittest.TestCase):
         if argv[0] == "git":
             if "rev-parse" in argv:
                 return str(self.repo).encode()
+
             sync.require(self.tracked, "snapshot is not tracked")
+
             return b"tracked"
+
         if Path(argv[0]).name == "noctalia":
             if len(argv) > 2 and argv[2] == "validate":
                 sync.parse(Path(argv[3]).read_bytes())
                 fallback = b"WARN fixture" if self.validation_warning else b"valid"
+
                 return self.validation_output or fallback
+
             return sync.encode(self.exported)
+
         if Path(argv[0]).name == "nix":
             return self.run_fake_nix(argv)
+
         if Path(argv[0]).name == "activate":
             self.assertTrue(Path(argv[0]).exists())
             self.assertEqual(argv[1:], ["--driver-version", "0"])
@@ -99,7 +106,9 @@ class Fixture(unittest.TestCase):
                     sync.parse(sync.read(self.settings)),
                 )
             )
+
             return b""
+
         raise AssertionError("Unexpected command")
 
     def run_fake_nix(self, argv):
@@ -114,11 +123,14 @@ class Fixture(unittest.TestCase):
                     "snapshotFile": str(self.selected) if self.selected else None,
                 }
             ).encode()
+
         if argv[1:3] == ["flake", "metadata"]:
             return json.dumps({"path": str(self.reported_root)}).encode()
+
         if argv[1] == "path-info":
             # The fake NixOS build lists the deployment's closure in a file.
             return (Path(argv[-1]) / "closure").read_bytes()
+
         if argv[1] == "build":
             sync.require(not self.fail_build, "fake build failure")
             self.built = sync.merge(
@@ -127,6 +139,7 @@ class Fixture(unittest.TestCase):
             )
             if self.built_mismatch:
                 self.built["theme"] = {"mode": "light"}
+
             output = Path(argv[argv.index("--out-link") + 1])
             output.mkdir()
             (output / "activate").write_text("fixture")
@@ -136,10 +149,13 @@ class Fixture(unittest.TestCase):
             if self.change_snapshot_after_build:
                 self.selected = self.repo / "redirected.toml"
                 self.selected.write_bytes(self.target.read_bytes())
+
             if self.mutate_after_build:
                 (self.repo / "flake.nix").write_text("different composition")
                 (self.repo / "flake.lock").write_text("different lock")
+
             return b""
+
         raise AssertionError("Unexpected Nix command")
 
 
@@ -170,6 +186,7 @@ class SyncTests(Fixture):
         self.tracked = False
         with self.assertRaisesRegex(RuntimeError, "tracked"):
             self.instance.capture()
+
         self.tracked = True
         self.instance.capture()
         self.assertEqual(
@@ -189,6 +206,7 @@ class SyncTests(Fixture):
         self.assertFalse(self.instance.check())
         with self.assertRaisesRegex(RuntimeError, "selected"):
             self.instance.capture()
+
         self.exported = {"theme": {"mode": "dark"}}
         self.assertTrue(self.instance.check())
         self.assertEqual(self.target.read_text(), '[theme]\nmode="dark"\n')
@@ -199,6 +217,7 @@ class SyncTests(Fixture):
         self.settings.write_text('[bar.default]\nposition="bottom"\nthickness=42\n')
         with self.assertRaisesRegex(RuntimeError, "override conflicts"):
             self.instance.deploy(dry_run=True)
+
         self.instance.deploy(replace=True)
         self.assertEqual(
             sync.parse(self.settings.read_bytes()),
@@ -214,6 +233,7 @@ class SyncTests(Fixture):
         self.built_mismatch = True
         with self.assertRaisesRegex(RuntimeError, "Built Noctalia preferences"):
             self.instance.deploy(replace=True)
+
         self.assertEqual(self.settings.read_text(), original)
         self.assertFalse(self.instance.pending.exists())
 
@@ -221,6 +241,7 @@ class SyncTests(Fixture):
         self.change_snapshot_after_build = True
         with self.assertRaisesRegex(RuntimeError, "preferences changed during build"):
             self.instance.deploy()
+
         self.assertFalse(
             any(Path(argv[0]).name == "activate" for argv in self.commands)
         )
@@ -233,11 +254,13 @@ class SyncTests(Fixture):
             result = original(arguments)
             if arguments[:2] == ["/usr/bin/nix", "build"]:
                 self.selected = EXTERNAL_SECOND
+
             return result
 
         self.instance.show = redirect
         with self.assertRaisesRegex(RuntimeError, "preferences changed during build"):
             self.instance.deploy()
+
         self.assertFalse(
             any(Path(argv[0]).name == "activate" for argv in self.commands)
         )
@@ -250,11 +273,13 @@ class SyncTests(Fixture):
         def edit(arguments):
             if self.built is not None and arguments[:2] == ["/usr/bin/nix", "eval"]:
                 self.settings.write_text(updated)
+
             return original(arguments)
 
         self.instance.run = edit
         with self.assertRaisesRegex(RuntimeError, "GUI settings changed"):
             self.instance.deploy(replace=True)
+
         self.assertEqual(self.settings.read_text(), updated)
         self.assertFalse(self.instance.pending.exists())
         self.assertFalse(tuple(self.control.glob("settings-*.toml")))
@@ -271,6 +296,7 @@ class SyncTests(Fixture):
         self.instance.stopped = finish_writing
         with self.assertRaisesRegex(RuntimeError, "GUI settings changed"):
             self.instance.deploy(replace=True)
+
         self.assertEqual(self.settings.read_text(), updated)
         self.assertFalse(self.instance.pending.exists())
         self.assertFalse(tuple(self.control.glob("settings-*.toml")))
@@ -336,6 +362,7 @@ class SyncTests(Fixture):
         )
         with self.assertRaisesRegex(RuntimeError, "override conflicts"):
             self.instance.deploy()
+
         self.instance.deploy(replace=True)
         self.assertEqual(
             sync.parse(self.settings.read_bytes()), {"weather": {"city": "fixture"}}
@@ -380,6 +407,7 @@ class SyncTests(Fixture):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.assertFalse(self.instance.check())
+
         self.assertIn("in: theme;", output.getvalue())
         self.assertNotIn("light", output.getvalue())
         self.assertNotIn("storage", output.getvalue())
@@ -402,6 +430,7 @@ class SyncTests(Fixture):
         self.settings.write_text('[theme]\nmode="light"\n')
         with self.assertRaisesRegex(RuntimeError, "override conflicts"):
             self.instance.deploy()
+
         self.assertFalse(self.control.exists())
 
     def test_replace_preserves_unowned_settings_and_backup(self):
@@ -425,6 +454,7 @@ class SyncTests(Fixture):
         self.running = True
         with self.assertRaisesRegex(RuntimeError, "Exit Noctalia"):
             self.instance.deploy(replace=True)
+
         self.assertEqual(original, self.settings.read_bytes())
 
     def test_build_failure_does_not_touch_overrides(self):
@@ -433,6 +463,7 @@ class SyncTests(Fixture):
         self.fail_build = True
         with self.assertRaisesRegex(RuntimeError, "build failure"):
             self.instance.deploy(replace=True)
+
         self.assertEqual(original, self.settings.read_bytes())
         self.assertFalse(self.instance.pending.exists())
 
@@ -442,6 +473,7 @@ class SyncTests(Fixture):
         self.fail_switch = True
         with self.assertRaisesRegex(RuntimeError, "activation failure"):
             self.instance.deploy(replace=True)
+
         self.assertEqual(original, self.settings.read_bytes())
         self.assertFalse(self.instance.pending.exists())
 
@@ -458,16 +490,19 @@ class SyncTests(Fixture):
         def interrupt(argv):
             if Path(argv[0]).name == "activate":
                 raise KeyboardInterrupt()
+
             return run(argv)
 
         self.instance.show = interrupt
         with self.assertRaises(KeyboardInterrupt):
             self.instance.deploy(replace=True)
+
         self.assertTrue(self.instance.pending.exists())
         after = self.settings.read_bytes()
         self.settings.write_text('[theme]\nmode="changed"\n')
         with self.assertRaisesRegex(RuntimeError, "changed after interruption"):
             self.instance.deploy(recover=True)
+
         self.settings.write_bytes(after)
         self.instance.deploy(recover=True)
         self.assertEqual(original, self.settings.read_bytes())
@@ -476,6 +511,7 @@ class SyncTests(Fixture):
         (self.config / "config.toml").write_text("# unowned")
         with self.assertRaisesRegex(RuntimeError, "Home Manager link"):
             self.instance.deploy()
+
         self.target.unlink()
         self.target.symlink_to(self.config / "config.toml")
         with self.assertRaisesRegex(RuntimeError, "symlink"):
@@ -486,6 +522,7 @@ class SyncTests(Fixture):
         original = self.target.read_bytes()
         with self.assertRaisesRegex(RuntimeError, "warnings"):
             self.instance.capture()
+
         self.assertEqual(original, self.target.read_bytes())
 
     def test_warning_reports_only_known_section_and_local_review_command(self):
@@ -497,6 +534,7 @@ class SyncTests(Fixture):
         original = self.target.read_bytes()
         with self.assertRaises(RuntimeError) as error:
             self.instance.capture()
+
         message = str(error.exception)
         self.assertIn("sections: widget", message)
         self.assertIn("/usr/bin/noctalia config validate", message)
@@ -530,6 +568,7 @@ class SyncTests(Fixture):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.instance.capture()
+
         self.assertNotIn("private-account-name", output.getvalue())
         self.assertIn("1 unsupported sections", output.getvalue())
 
@@ -541,11 +580,13 @@ class SyncTests(Fixture):
         def timeout(argv):
             if Path(argv[0]).name == "activate":
                 raise sync.CommandTimeout("fixture timeout")
+
             return show(argv)
 
         self.instance.show = timeout
         with self.assertRaises(sync.CommandTimeout):
             self.instance.deploy(replace=True)
+
         self.assertTrue(self.instance.pending.exists())
         self.instance.deploy(recover=True)
         self.assertEqual(self.settings.read_bytes(), original)
@@ -559,6 +600,7 @@ class SyncTests(Fixture):
             self.assertRaises(sync.CommandTimeout) as raised,
         ):
             sync.execute([sys.executable, "-c", script, child])
+
         self.assertNotIn("private", str(raised.exception))
         time.sleep(0.4)
         self.assertFalse(marker.exists())
@@ -570,11 +612,13 @@ class SyncTests(Fixture):
         def interrupt(argv):
             if Path(argv[0]).name == "activate":
                 raise KeyboardInterrupt()
+
             return run(argv)
 
         self.instance.show = interrupt
         with self.assertRaises(KeyboardInterrupt):
             self.instance.deploy(replace=True)
+
         receipt = json.loads(self.instance.pending.read_text())
         self.assertNotIn("light", json.dumps(receipt))
 
@@ -674,7 +718,9 @@ class ArchTerminalTests(Fixture):
                 sync.os.dup2(saved[1], 2)
                 for fd in saved:
                     sync.os.close(fd)
+
             capture.seek(0)
+
             return capture.read().decode()
 
     def test_verbose_reaches_the_build_and_the_activation_output(self):
@@ -685,6 +731,7 @@ class ArchTerminalTests(Fixture):
         self.assertIn("--print-build-logs", arguments)
         for line in ("build-out", "build-err", "activate-err"):
             self.assertIn(line, output)
+
         self.assertIn("activate-out --driver-version 0 --verbose", output)
 
     def test_activation_timeout_kills_its_process_group(self):
@@ -696,6 +743,7 @@ class ArchTerminalTests(Fixture):
             self.assertRaisesRegex(sync.CommandTimeout, "timed out"),
         ):
             self.terminal(lambda: self.instance.deploy(replace=True))
+
         child = int((self.fake / "child").read_text())
         # The orphaned child stays a zombie until its new parent reaps it.
         deadline = time.monotonic() + 5
@@ -705,12 +753,15 @@ class ArchTerminalTests(Fixture):
                 stat = Path(f"/proc/{child}/stat").read_text()
             except FileNotFoundError:
                 break
+
             state = stat.rsplit(")", 1)[1].split()[0]
             if state in ("Z", "X"):
                 break
+
             time.sleep(0.05)
         else:
             self.fail(f"timed-out child {child} survived in state {state}")
+
         self.assertTrue(self.instance.pending.exists())
         self.instance.deploy(recover=True)
         self.assertEqual(self.settings.read_bytes(), original)
@@ -808,6 +859,7 @@ class NixosDeployTests(Fixture):
                 sync.parse(effective.read_bytes()),
                 sync.parse(sync.read(self.settings)),
             )
+
         return super().run_fake(argv, env, cwd)
 
     def switched(self):
@@ -859,6 +911,7 @@ class NixosDeployTests(Fixture):
         # The report follows the switch, not the verification after it.
         with self.assertRaisesRegex(RuntimeError, "Effective preferences"):
             self.instance.deploy()
+
         build = self.attached[0]
         self.assertEqual(
             report.read_text(),
@@ -877,7 +930,9 @@ class NixosDeployTests(Fixture):
                     (self.fake / case).touch()
                     with self.assertRaises(RuntimeError):
                         self.instance.deploy()
+
                     (self.fake / case).unlink()
+
                 self.assertFalse(report.exists())
 
     def test_foreign_home_in_the_system_stops_before_overrides(self):
@@ -886,6 +941,7 @@ class NixosDeployTests(Fixture):
         (self.fake / "foreign-home").touch()
         with self.assertRaisesRegex(RuntimeError, "does not hold the built home"):
             self.instance.deploy(replace=True)
+
         self.assertEqual(original, self.settings.read_bytes())
         self.assertIsNone(self.switched())
 
@@ -895,6 +951,7 @@ class NixosDeployTests(Fixture):
         (self.fake / "fail-switch").touch()
         with self.assertRaisesRegex(RuntimeError, "System switch failed"):
             self.instance.deploy(replace=True)
+
         self.assertEqual(original, self.settings.read_bytes())
         self.assertFalse(self.instance.pending.exists())
 
@@ -904,6 +961,7 @@ class NixosDeployTests(Fixture):
         (self.fake / "fail-build").touch()
         with self.assertRaisesRegex(RuntimeError, "System build failed"):
             self.instance.deploy(replace=True)
+
         self.assertEqual(original, self.settings.read_bytes())
         self.assertIsNone(self.switched())
 
@@ -911,6 +969,7 @@ class NixosDeployTests(Fixture):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.instance.deploy(dry_run=True)
+
         self.assertIn("nacre plan", output.getvalue())
         self.assertFalse((self.fake / "installables").exists())
 

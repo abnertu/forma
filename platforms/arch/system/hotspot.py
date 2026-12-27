@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 def connection_names(output: str) -> list[tuple[str, str]]:
     """The UUID and name of each connection that `nmcli -t -f UUID,NAME` lists."""
     pairs = [line.partition(":") for line in output.splitlines()]
+
     return [(uuid, name) for uuid, separator, name in pairs if separator and uuid]
 
 
@@ -41,6 +42,7 @@ def normalized(field: str, value: str) -> str:
     value = value.strip()
     if field == "ipv4.shared-dhcp-lease-time":
         value = value.split()[0] if value else value
+
     return "" if value == "--" else value
 
 
@@ -57,12 +59,14 @@ def connection_uuid(system: System, name: str) -> str | None:
         "nmcli", "--escape", "no", "-t", "-f", "UUID,NAME", "connection", "show"
     ).stdout
     matches = [uuid for uuid, found in connection_names(output) if found == name]
+
     return matches[0] if len(matches) == 1 else None
 
 
 def hotspot_drifted(system: System, record: dict[str, Any]) -> bool:
     """Whether a withdrawn hotspot changed since Nacre set its properties."""
     uuid = connection_uuid(system, record["name"])
+
     return uuid is not None and any(
         read_property(system, uuid, field) != value
         for field, value in record["applied"].items()
@@ -74,6 +78,7 @@ def withdraw_hotspot(system: System, record: dict[str, Any]) -> None:
     uuid = connection_uuid(system, record["name"])
     if uuid is None:
         return
+
     changes = [
         part
         for field, value in record["previous"].items()
@@ -83,6 +88,7 @@ def withdraw_hotspot(system: System, record: dict[str, Any]) -> None:
     if changes:
         system.run("nmcli", "connection", "modify", "uuid", uuid, *changes)
         system.actions += 1
+
     active = system.run("nmcli", "-g", "UUID", "connection", "show", "--active")
     if record["activated"] and uuid in active.stdout.splitlines():
         system.run("nmcli", "connection", "down", "uuid", uuid)
@@ -113,10 +119,12 @@ class Hotspot:
                 f"hotspot connection {self.desired['connection']} does not exist; "
                 "run `nacre hotspot prepare`, then deploy"
             )
+
         if len(matches) != 1 or not re.fullmatch(r"[0-9a-fA-F-]{36}", matches[0]):
             raise Conflict(
                 "prepare exactly one named hotspot connection and its credentials in NetworkManager before deployment"
             )
+
         return matches[0]
 
     def preflight(self) -> None:
@@ -134,7 +142,9 @@ class Hotspot:
             )
             if not isinstance(name, str):
                 raise Conflict("invalid native link inventory")
+
             available.add(name)
+
         for role, name in (("wireless", d["interface"]), ("uplink", d["uplink"])):
             if name not in available:
                 raise Conflict(f"declared hotspot {role} interface is missing: {name}")
@@ -149,15 +159,18 @@ class Hotspot:
             or read_property(self.system, self.uuid, "802-11-wireless.mode") != "ap"
         ):
             raise Conflict("prepared hotspot must be a Wi-Fi AP connection")
+
         if read_property(
             self.system, self.uuid, "802-11-wireless-security.key-mgmt"
         ) not in ("wpa-psk", "sae"):
             raise Conflict("prepared hotspot must use WPA personal security")
+
         if read_property(self.system, self.uuid, "connection.interface-name") not in (
             "",
             d["interface"],
         ):
             raise Conflict("prepared hotspot belongs to a different interface")
+
         if device_uuid not in ("", "--", self.uuid):
             raise Conflict("hotspot interface is in use by another connection")
 
@@ -170,6 +183,7 @@ class Hotspot:
         d = self.desired
         if not self.selected():
             return False
+
         wireless = self.run("iw", "dev", d["interface"], "info").stdout
         channel = re.search(r"^\s*channel (\d+) ", wireless, re.M)
         ssid = re.search(r"^\s*ssid (.*)$", wireless, re.M)
@@ -180,10 +194,12 @@ class Hotspot:
             or ssid[1] != d["ssid"]
         ):
             return False
+
         data = json.loads(
             self.run("ip", "-j", "-4", "address", "show", "dev", d["interface"]).stdout
         )
         address = ipaddress.IPv4Interface(d["address"])
+
         return any(
             a.get("local") == str(address.ip)
             and a.get("prefixlen") == address.network.prefixlen
@@ -198,11 +214,13 @@ class Hotspot:
             actual = read_property(self.system, self.uuid, field)
             if actual != expected:
                 result[field] = (actual, expected)
+
         return result
 
     def should_activate(self, pending: bool) -> bool:
         marker = self.files.marker("hotspot")
         resume = pending and self.files.read(marker) == "activate\n"
+
         return self.selected() or self.desired["autoconnect"] or resume
 
     def plan(self) -> list[Change]:
@@ -219,6 +237,7 @@ class Hotspot:
             changes.append(
                 Change("~", f"activate hotspot {self.desired['connection']}")
             )
+
         return changes or [Change("=", f"hotspot {self.desired['connection']}")]
 
     def converge(self) -> None:
@@ -239,6 +258,7 @@ class Hotspot:
                 "activated": False,
             }
             self.system.record(key, record)
+
         changes: list[str] = []
         for field, (_, expected) in self.differences().items():
             changes.extend((field, expected))
@@ -250,6 +270,7 @@ class Hotspot:
             self.files.mark("hotspot", "activate\n" if activate else "pending\n")
             self.run("nmcli", "connection", "modify", "uuid", self.uuid, *changes)
             self.system.actions += 1
+
         if activate and (changes or pending or not self.active()):
             # Record the activation first, so a withdrawal takes the AP down.
             record["activated"] = record["activated"] or not record["wasActive"]
@@ -269,6 +290,7 @@ class Hotspot:
                 raise Conflict(
                     "hotspot activation did not converge; pending action retained"
                 )
+
         record["applied"] = hotspot_properties(self.desired)
         self.system.record(key, record)
         self.files.clear("hotspot")

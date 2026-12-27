@@ -18,6 +18,7 @@ class ChatTemplateTests(unittest.TestCase):
         template = environment.from_string(
             (Path(__file__).parents[1] / "templates/qwen3.5.jinja").read_text()
         )
+
         return template.render(
             messages=messages,
             tools=kwargs.pop("tools", []),
@@ -48,6 +49,7 @@ class ChatTemplateTests(unittest.TestCase):
             position = prompt.index(marker)
             self.assertGreater(position, previous)
             previous = position
+
         self.assertIn("<|im_start|>system\nUPDATE<|im_end|>", prompt)
         self.assertTrue(prompt.endswith("<think>\n\n</think>\n\n"))
 

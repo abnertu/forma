@@ -58,6 +58,7 @@ class LandUpdateTest(unittest.TestCase):
         (self.work / file).write_text(text)
         self.git("add", "--all", cwd=self.work)
         self.git("commit", "--quiet", "--message", f"{file}: {text}", cwd=self.work)
+
         return self.git("rev-parse", "HEAD", cwd=self.work)
 
     def main(self) -> str:
@@ -103,6 +104,7 @@ class LandUpdateTest(unittest.TestCase):
         """The issues of this update."""
         other, *issues = self.result()["issues"]
         self.assertEqual((other["state"], other["comments"]), ("open", []))
+
         return issues
 
     def assert_refused(self, reason: str, deadline: float = 60) -> None:
@@ -177,6 +179,7 @@ class LandUpdateTest(unittest.TestCase):
             self.assertEqual(status_of_report, status)
             (issue,) = self.issues()
             self.assertEqual(len(issue["comments"]), comments)
+
         self.assertEqual(self.script("report", "--once", "no network"), 1)
         self.assertEqual(self.script("report", "no network", event="schedule"), 1)
 

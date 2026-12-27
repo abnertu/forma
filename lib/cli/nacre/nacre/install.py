@@ -55,6 +55,7 @@ def supported_locales(root: Path) -> list[str] | None:
     path = root / SUPPORTED_LOCALES
     if not path.is_file():
         return None
+
     return [
         fields[0]
         for line in path.read_text().splitlines()
@@ -71,12 +72,16 @@ def default_locale(lang: str, supported: list[str] | None) -> tuple[str, str]:
     """
     if not lang:
         return FALLBACK_LOCALE, ""
+
     if supported is None:
         return lang.replace(".utf8", ".UTF-8"), ""
+
     if not supported:
         return FALLBACK_LOCALE, ""
+
     if locale := locale_from_lang(lang, supported):
         return locale, ""
+
     return FALLBACK_LOCALE, lang
 
 
@@ -89,6 +94,7 @@ def locale_from_lang(lang: str, supported: list[str]) -> str | None:
     match = re.fullmatch(r"([^.@]+)(?:\.([^@]*))?(@.+)?", lang)
     if match is None:
         return None
+
     name, codeset, modifier = match[1], match[2], match[3] or ""
     if codeset is None:
         candidates = [lang]
@@ -97,6 +103,7 @@ def locale_from_lang(lang: str, supported: list[str]) -> str | None:
         candidates = [f"{name}.UTF-8{modifier}", name + modifier]
     else:
         return None
+
     return next((c for c in candidates if c in supported), None)
 
 
@@ -139,6 +146,7 @@ class Installer:
             if option in VALUE_OPTIONS:
                 if not rest:
                     raise Usage
+
                 self.option(option[2:], rest.pop(0))
             elif option == "--yes":
                 self.yes = True
@@ -150,6 +158,7 @@ class Installer:
                 self.given.add("checkout-only")
             else:
                 raise Usage
+
         # A cloned machine brings its own configuration.
         if (self.repo and self.given) or (self.input_ref and not self.checkout_only):
             raise Usage
@@ -159,12 +168,14 @@ class Installer:
         if name == "repo":
             self.repo = value
             return
+
         self.given.add(name)
         if name == "runner-config":
             self.runner_configs.append(Path(value).absolute())
         elif name == "nacre-input":
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:._+/@%?=&-]*", value):
                 raise Refusal("invalid Nacre flake input")
+
             self.input_ref = value
         else:
             self.values[name] = value
@@ -177,7 +188,9 @@ class Installer:
             # A restored machine keeps its committed lock.
             if not on_nixos():
                 require_locked(self.machine)
+
             return self.apply(interactive)
+
         # Look the release up first: a failure must stop before any write.
         url = (
             self.input_ref or self.nacre_url()
@@ -186,19 +199,23 @@ class Installer:
         )
         if not self.yes and interactive:
             self.ask()
+
         if self.unsupported_lang and "locale" not in self.given:
             print(
                 f"LANG={self.unsupported_lang} is not a supported UTF-8 locale; "
                 f"the locale is {FALLBACK_LOCALE}",
                 file=sys.stderr,
             )
+
         content = self.render()
         runner = self.capture_runner_files()
         self.write_configuration(content.replace("  # @runner@", runner), url)
         if self.checkout_only:
             return 0
+
         if not on_nixos():
             self.lock_aur(interactive)
+
         return self.apply(interactive)
 
     def lock_aur(self, interactive: bool) -> None:
@@ -211,7 +228,9 @@ class Installer:
             names = " ".join(unlocked(self.machine))
             if names:
                 print(f"nacre: {names} stay unlocked{way_on}", file=sys.stderr)
+
             raise
+
         names = " ".join(unlocked(self.machine))
         if names and not (self.yes or interactive):
             raise Refusal(
@@ -219,6 +238,7 @@ class Installer:
                 "review them on a terminal, or lock them at the AUR head with "
                 "nacre install --yes"
             )
+
         if names:
             raise Refusal(
                 f"declared AUR packages have no aur.lock entry: {names}{way_on}"
@@ -229,9 +249,11 @@ class Installer:
         status = deploy(self.machine, "plan")
         if status != 0:
             return status
+
         if not self.yes and not self.confirmed(interactive):
             print("Not applied. Run nacre upgrade system when ready.", file=sys.stderr)
             return 0
+
         return deploy(self.machine, "update")
 
     def ask(self) -> None:
@@ -249,7 +271,9 @@ class Installer:
         """Whether the operator agrees to apply the plan; never without a terminal."""
         if not interactive:
             return False
+
         answer = input("Apply this plan with nacre upgrade system? [y/N] ")
+
         return answer.lower().startswith("y")
 
     def clone(self) -> None:
@@ -259,6 +283,7 @@ class Installer:
             raise Refusal(
                 f"{flake} is not empty; --repo clones only into a new checkout"
             )
+
         flake.parent.mkdir(parents=True, exist_ok=True)
         staging = flake.with_name(f".{flake.name}.nacre-clone")
         shutil.rmtree(staging, ignore_errors=True)
@@ -268,14 +293,18 @@ class Installer:
             )
             if result.returncode != 0:
                 raise Refusal(f"git clone {self.repo} failed")
+
             if not (staging / "flake.nix").is_file():
                 raise Refusal(f"{self.repo} has no flake.nix at its root")
+
             pin_newest(Machine(staging, self.machine.verbose, self.machine.overrides))
         except BaseException:
             shutil.rmtree(staging, ignore_errors=True)
             raise
+
         if flake.exists():
             flake.rmdir()
+
         staging.rename(flake)
 
     @staticmethod
@@ -292,11 +321,13 @@ class Installer:
             and releases.tags().get(tag) == REVISION
         ):
             return f"{releases.URL}/{tag}"
+
         print(
             f"This nacre is not the {tag} release; the machine flake follows "
             f"{releases.URL} (main).",
             file=sys.stderr,
         )
+
         return releases.URL
 
     def write_configuration(self, content: str, url: str = "") -> None:
@@ -312,12 +343,14 @@ class Installer:
             raise Refusal(
                 "configuration.nix has uncommitted changes; commit them or pass --force"
             )
+
         self.check_runner_destination()
         if created:
             # A new machine flake that follows Nacre; Git tracks it so Nix sees it.
             flake.mkdir(parents=True, exist_ok=True)
             template = (TEMPLATES / "flake.nix").read_text()
             (flake / "flake.nix").write_text(template.replace("@url@", url))
+
         runner_files = self.copy_runner_files()
         target.write_text(content + "\n")
         if created:
@@ -328,6 +361,7 @@ class Installer:
                 subprocess.run(["git", "-C", str(flake), *args], check=True)
         else:
             stage_without_commit(flake, "configuration.nix")
+
         if runner_files:
             subprocess.run(
                 [
@@ -342,12 +376,14 @@ class Installer:
                 ],
                 check=True,
             )
+
         print(f"Wrote {target}:\n\n{content}\n", file=sys.stderr)
 
     def copy_runner_files(self) -> list[str]:
         """Copy absent public files and retain lookup directories in Git."""
         if self.runner_source is None:
             return []
+
         destination = self.machine.flake / "runners"
         destination.mkdir(exist_ok=True)
         files: list[Path] = []
@@ -359,17 +395,21 @@ class Installer:
             else:
                 if not target.exists():
                     shutil.copyfile(source, target)
+
                 files.append(relative)
+
         for marker in self.runner_markers:
             target = destination / marker
             if not target.exists():
                 target.touch()
+
         return [str(Path("runners") / file) for file in files + self.runner_markers]
 
     def capture_runner_files(self) -> str:
         """Capture the same public closure used by the configured controller."""
         if not self.runner_configs:
             return ""
+
         root = self.runner_configs[0].parent
         try:
             selected = [str(file.relative_to(root)) for file in self.runner_configs]
@@ -377,6 +417,7 @@ class Installer:
             raise Refusal(
                 "Runner instance files must stay under the first file's directory"
             ) from error
+
         result = subprocess.run(
             [
                 "nix",
@@ -403,6 +444,7 @@ class Installer:
             raise Refusal(
                 "invalid Runner public configuration; no machine files were written"
             )
+
         captured = json.loads(result.stdout)
         self.runner_source = Path(captured["source"])
         self.runner_markers = [
@@ -410,12 +452,14 @@ class Installer:
             for directory in self.runner_source.rglob("*")
             if directory.is_dir() and not any(directory.iterdir())
         ]
+
         return str(captured["declaration"])
 
     def check_runner_destination(self) -> None:
         """Refuse foreign destination files before changing the checkout."""
         if self.runner_source is None:
             return
+
         destination = self.machine.flake / "runners"
         pairs = [(self.runner_source, destination)] + [
             (source, destination / source.relative_to(self.runner_source))
@@ -424,18 +468,22 @@ class Installer:
         for source, target in pairs:
             if target.is_symlink():
                 raise Refusal(f"Runner destination must not be a symlink: {target}")
+
             if not target.exists():
                 continue
+
             if source.is_dir():
                 matches = target.is_dir()
             else:
                 matches = (
                     target.is_file() and source.read_bytes() == target.read_bytes()
                 )
+
             if not matches:
                 raise Refusal(
                     f"Runner destination conflicts with public configuration: {target}"
                 )
+
         for marker in self.runner_markers:
             target = destination / marker
             if target.is_symlink() or (
@@ -451,6 +499,7 @@ class Installer:
         without a commit it is the one in the index."""
         base = ["HEAD"] if self.committed() else []
         version = f"{base[0] if base else ''}:./configuration.nix"
+
         return (
             self.git("cat-file", "-e", version) != 0
             or self.git("diff", "--quiet", *base, "--", "configuration.nix") != 0
@@ -501,21 +550,26 @@ class Installer:
         for ok, message in checks:
             if not ok:
                 raise Refusal(message)
+
         entry = self.getent("passwd", v["user"])
         if entry is None:
             raise Refusal(f"create the account {v['user']} before installing")
+
         fields = entry.split(":")
         if fields[5] != f"/home/{v['user']}":
             raise Refusal(f"{v['user']} must live in /home/{v['user']}")
+
         wheel = self.getent("group", "wheel")
         if wheel is None or v["user"] not in wheel.split(":")[3].split(","):
             raise Refusal(f"{v['user']} must be in the wheel group")
+
         description = re.sub(r'[\\"$]', "", fields[4].split(",")[0]) or v["user"]
         images = hardware.initramfs_images(self.root)
         if not images:
             raise Refusal(
                 "no usable initramfs image under /boot; mount /boot and generate an image"
             )
+
         microcode = hardware.cpu_microcode(self.root)
         mirrors = live_mirrors(self.root / "etc/pacman.d/mirrorlist")
         template = (TEMPLATES / "configuration.nix").read_text()
@@ -543,6 +597,7 @@ class Installer:
         }
         for placeholder, value in replacements.items():
             template = template.replace(placeholder, value)
+
         return template.rstrip("\n")
 
     @staticmethod

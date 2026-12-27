@@ -90,14 +90,17 @@ class Request:
             raise BootstrapError(
                 "user and hostname must use lowercase letters, digits, '-' or '_'"
             )
+
         for database in ("passwd", "group"):
             with (root / "etc" / database).open() as entries:
                 if any(line.partition(":")[0] == self.user for line in entries):
                     raise BootstrapError(
                         "choose a regular login user with an unused name"
                     )
+
         if re.fullmatch(r"nixbld[0-9]*", self.user):
             raise BootstrapError("choose a regular login user with an unused name")
+
         zone = Path(self.timezone)
         if (
             zone.is_absolute()
@@ -107,9 +110,11 @@ class Request:
             raise BootstrapError(
                 "select an installed time zone such as UTC or Asia/Taipei"
             )
+
         supported = (root / "usr/share/i18n/SUPPORTED").read_text().splitlines()
         if not any(line.split() == [self.locale, "UTF-8"] for line in supported):
             raise BootstrapError("select a supported UTF-8 locale such as en_US.UTF-8")
+
         if self.repo:
             validate_repo(self.repo)
             if not REVISION.fullmatch(self.revision):
@@ -123,6 +128,7 @@ class Request:
 def validate_repo(value: str) -> None:
     if re.fullmatch(r"[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+:[A-Za-z0-9_./-]+", value):
         return
+
     parsed = urlsplit(value)
     if (
         parsed.scheme not in {"https", "http", "ssh"}
@@ -160,6 +166,7 @@ def bundled_launcher() -> Path:
         raise BootstrapError(
             "download the bundled install.sh release asset to install the OS"
         )
+
     return launcher
 
 
@@ -171,10 +178,12 @@ def target_partitions(disk: str) -> tuple[str, str]:
         fields = line.split()
         if len(fields) == 2:
             partitions[fields[1]] = fields[0]
+
     if set(partitions) != {"1", "2"} or len(set(partitions.values())) != 2:
         raise BootstrapError(
             "the target did not expose the expected two new partitions"
         )
+
     return partitions["1"], partitions["2"]
 
 
@@ -190,12 +199,14 @@ def format_device(path: str, sequence: int) -> Generator[str]:
     try:
         if disk_sequence(target) != sequence:
             raise BootstrapError("disk identity changed before opening the target")
+
         sector = fcntl.ioctl(target, BLKSSZGET, bytes(4))
         control = os.open("/dev/loop-control", os.O_RDWR)
         try:
             number = fcntl.ioctl(control, LOOP_CTL_GET_FREE)
         finally:
             os.close(control)
+
         device = f"/dev/loop{number}"
         loop = os.open(device, os.O_RDWR)
         try:
@@ -210,6 +221,7 @@ def format_device(path: str, sequence: int) -> Generator[str]:
             os.fsync(loop)
         finally:
             os.close(loop)
+
         fcntl.ioctl(target, BLKRRPART)
     finally:
         os.close(target)
@@ -223,6 +235,7 @@ def mount_partition(partition: str, root: Path, filesystem: str, sequence: int) 
         number = read("findmnt", "-nro", "MAJ:MIN", "--mountpoint", root)
         if not re.fullmatch(r"[0-9]+:[0-9]+", number):
             raise BootstrapError("cannot verify the installed partition mount")
+
         descriptor = os.open(f"/dev/block/{number}", os.O_RDONLY)
         try:
             if disk_sequence(descriptor) != sequence:
@@ -231,6 +244,7 @@ def mount_partition(partition: str, root: Path, filesystem: str, sequence: int) 
                 )
         finally:
             os.close(descriptor)
+
         run("mount", "-o", "remount,rw", root)
     except BaseException:
         run("umount", root)
@@ -243,6 +257,7 @@ def archive_mirrorlist(
     """The mirrorlist of one archive date, as `arch.snapshot` and `arch.mirrors` write it."""
     cache = "".join(f"CacheServer = {url}\n" for url in mirrors)
     path = f"{date.replace('-', '/')}/$repo/os/$arch"
+
     return cache + "".join(f"Server = {archive}/{path}\n" for archive in archives)
 
 
@@ -269,6 +284,7 @@ def pacman_config(
     replaced = [server if include.fullmatch(line) else line for line in lines]
     if replaced == lines:
         raise BootstrapError("the live pacman.conf has no mirrorlist repository")
+
     with tempfile.NamedTemporaryFile("w", suffix=".conf") as file:
         file.write("".join(replaced))
         file.flush()
@@ -302,6 +318,7 @@ def rank_mirrors() -> None:
         ).returncode
     except FileNotFoundError:
         ranked = 127
+
     if ranked != 0:
         print("warning: reflector failed; keeping the live mirrorlist", file=sys.stderr)
 
@@ -334,6 +351,7 @@ def provision(disk: str, sequence: int, request: Request, archive: Path) -> None
                 read("blkid", "-s", "PARTUUID", "-o", "value", partition)
                 for partition in (efi, system)
             ]
+
         run("udevadm", "settle")
         efi, system = (f"/dev/disk/by-partuuid/{partuuid}" for partuuid in ids)
         mount_partition(system, root, "ext4", sequence)
@@ -351,11 +369,14 @@ def provision(disk: str, sequence: int, request: Request, archive: Path) -> None
             print("A mirror failed; installing the rest from the archive date")
             with pacman_config(request.snapshot, mirrors=False) as options:
                 run("pacstrap", *options, "-K", root, *packages)
+
         configure_base(root, request, archive)
     finally:
         if mounted:
             run("umount", "--recursive", root)
+
         root.rmdir()
+
     print(f"Arch is ready. Reboot from {disk} and sign in as {request.user}.")
     print("Run nacre-continue to finish the workstation.")
 
@@ -414,6 +435,7 @@ def write_handoff(root: Path, request: Request, archive: Path) -> None:
     shutil.copyfile(archive, state / "launcher.pyz")
     with zipfile.ZipFile(archive) as bundle:
         (state / "install.sh").write_bytes(bundle.read("installed.sh"))
+
     command = root / "usr/local/bin/nacre-continue"
     command.parent.mkdir(parents=True, exist_ok=True)
     command.write_text(
@@ -456,10 +478,12 @@ def restored_configuration(machine: Path, request: Request) -> tuple[str, str] |
     )
     if shown.returncode:
         return None
+
     committed = shown.stdout.decode()
     found = SNAPSHOT.findall(committed)
     if len(found) != 1 or found[0][1] >= request.snapshot:
         return None
+
     return committed, SNAPSHOT.sub(rf"\g<1>{request.snapshot}\g<3>", committed)
 
 
@@ -470,12 +494,14 @@ def check_machine(machine: Path, request: Request, home: Path) -> None:
             raise BootstrapError(
                 "the checkout differs from the selected machine revision"
             )
+
         config = machine / "configuration.nix"
         restored = restored_configuration(machine, request)
         if restored and not config.is_symlink() and config.is_file():
             committed, expected = restored
             if config.read_bytes().decode() == committed:
                 config.write_bytes(expected.encode())
+
         changed = read(
             "git", "-C", machine, "diff", "--name-only", "HEAD", "--"
         ).splitlines()
@@ -488,6 +514,7 @@ def check_machine(machine: Path, request: Request, home: Path) -> None:
             raise BootstrapError(
                 "restore the committed machine files before continuing"
             )
+
         lock = machine / "flake.lock"
         if (
             lock.is_symlink()
@@ -497,7 +524,9 @@ def check_machine(machine: Path, request: Request, home: Path) -> None:
             ).startswith(("100644 blob ", "100755 blob "))
         ):
             raise BootstrapError("restore requires a committed flake.lock")
+
         target = f"git+{machine.as_uri()}?rev={request.revision}"
+
     read("nix", "flake", "metadata", "--no-update-lock-file", target)
     identity = cast(
         dict[str, str],
@@ -517,6 +546,7 @@ def check_machine(machine: Path, request: Request, home: Path) -> None:
         raise BootstrapError(
             "the selected machine's deployment user differs from this login"
         )
+
     if identity["home"] != str(home):
         raise BootstrapError(
             f"the selected machine must declare {home} as the login home"
@@ -528,11 +558,14 @@ def resume() -> None:
     account = pwd.getpwuid(os.getuid())
     if os.geteuid() == 0 or account.pw_name != request.user:
         raise BootstrapError(f"sign in as {request.user} to continue the installation")
+
     if not sys.stdin.isatty():
         raise BootstrapError("continue the installation in a terminal")
+
     home = Path(account.pw_dir)
     if Path.home() != home:
         raise BootstrapError("continue from the target user's login home")
+
     state = home / ".local/state/nix-config"
     state.mkdir(parents=True, exist_ok=True)
     with (state / "bootstrap.lock").open("a") as lock:
@@ -542,6 +575,7 @@ def resume() -> None:
             raise BootstrapError(
                 "another terminal is continuing this installation"
             ) from error
+
         complete_setup(request, home)
 
 
@@ -595,9 +629,11 @@ def new_machine(machine: Path, request: Request, launcher: list[str], ref: str) 
             raise BootstrapError(
                 "nacre upgrade aur failed; run nacre-continue when the AUR answers"
             ) from error
+
         tracked = ["flake.lock", "configuration.nix"]
         if (target / "aur.lock").exists():
             tracked.append("aur.lock")
+
         run("git", "-C", target, "add", "--", *tracked)
         target.rename(machine)
 
@@ -607,6 +643,7 @@ def machine_checkout(home: Path) -> Path:
     config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
     if not config.is_absolute():
         raise BootstrapError("XDG_CONFIG_HOME must be an absolute path")
+
     return config / "nacre"
 
 
@@ -615,8 +652,10 @@ def complete_setup(request: Request, home: Path) -> None:
     if complete.is_file():
         print("This installation has already completed.")
         return
+
     with zipfile.ZipFile(bundled_launcher()) as bundle:
         release = cast(Release, json.loads(bundle.read("release.json")))
+
     require_running_kernel()
     run("bash", STATE / "install.sh", "--prepare-only")
     require_running_kernel()
@@ -631,7 +670,9 @@ def complete_setup(request: Request, home: Path) -> None:
     else:
         if not (machine / "flake.nix").exists():
             new_machine(machine, request, launcher, release["machineInput"])
+
         check_machine(machine, request, home)
+
     if (
         input(
             "Prepare any external state, then type CONTINUE to plan this deployment: "
@@ -639,6 +680,7 @@ def complete_setup(request: Request, home: Path) -> None:
         != "CONTINUE"
     ):
         raise BootstrapError("setup is pending; run nacre-continue when ready")
+
     check_machine(machine, request, home)
     cli = [
         "env",
@@ -652,13 +694,16 @@ def complete_setup(request: Request, home: Path) -> None:
     run(*cli, "plan")
     if input("Apply this workstation deployment? [y/N] ").strip().lower() != "y":
         raise BootstrapError("setup is pending; run nacre-continue when ready")
+
     check_machine(machine, request, home)
     try:
         run(*cli, "upgrade", "system")
     except subprocess.CalledProcessError as error:
         if error.returncode == os.EX_TEMPFAIL:
             require_running_kernel()
+
         raise
+
     check_machine(machine, request, home)
     if request.repo and read("git", "-C", machine, "diff", "--name-only", "HEAD", "--"):
         print(
@@ -666,6 +711,8 @@ def complete_setup(request: Request, home: Path) -> None:
             "the date of the base installation. Commit configuration.nix on a "
             "branch, then run nacre switch."
         )
+
     if (home / ".zprofile").is_file():
         run("sudo", "usermod", "--shell", "/usr/bin/zsh", request.user)
+
     run("sudo", "touch", complete)

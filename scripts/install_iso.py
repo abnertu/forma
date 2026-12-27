@@ -84,6 +84,7 @@ class Disk:
             or not identity.isprintable()
         ):
             reason = "has no usable device path or stable identity"
+
         return cls(
             device["path"],
             device["maj:min"],
@@ -117,6 +118,7 @@ class Live:
         )
         if result.returncode:
             raise Refusal(f"{command} failed: {result.stderr.strip()}")
+
         return result.stdout.strip()
 
     def media(self) -> str:
@@ -129,8 +131,10 @@ class Live:
             raise Refusal(
                 "ISO installation requires the official Arch Linux x86_64 ISO"
             )
+
         if not (self.root / "sys/firmware/efi/efivars").is_dir():
             raise Refusal("boot the official Arch Linux ISO in UEFI mode")
+
         try:
             media = self.query(
                 "findmnt",
@@ -145,8 +149,10 @@ class Live:
             raise Refusal(
                 "boot the official Arch Linux ISO directly from its installation media"
             ) from error
+
         if not re.fullmatch(r"\d+:\d+", media):
             raise Refusal("cannot identify the Arch ISO installation media")
+
         return media
 
     def disks(self) -> list[Disk]:
@@ -166,6 +172,7 @@ class Live:
             for device in [top, *descendants(top)]
         ):
             raise Refusal("cannot identify a directly mounted Arch ISO medium")
+
         return [
             Disk.from_device(device, media)
             for device in devices
@@ -178,22 +185,28 @@ def select_disk(disks: list[Disk], path: str) -> Disk:
         if disk.path == path:
             if disk.refusal:
                 raise Refusal(f"{path} {disk.refusal}")
+
             return disk
+
     raise Refusal(f"{path} is not an available whole disk")
 
 
 def confirm(live: Live, disk: Disk, terminal: bool) -> Disk:
     if not terminal:
         raise Refusal("disk confirmation needs a terminal")
+
     if live.uid != 0:
         raise Refusal("run the ISO installer as root")
+
     phrase = f"ERASE {disk.path} {disk.identity}"
     if input(f"Type {phrase} to erase this disk: ") != phrase:
         raise Refusal("installation cancelled")
+
     if select_disk(live.disks(), disk.path) != disk:
         raise Refusal(
             "disk identity changed after the preview; start a new installation"
         )
+
     return disk
 
 
@@ -225,14 +238,18 @@ def main(
         if args.resume:
             resume()
             return 0
+
         disks = live.disks()
         for disk in disks:
             print(disk.describe() + (f" ({disk.refusal})" if disk.refusal else ""))
+
         print("Layout: GPT, FAT EFI system partition at /efi, and ext4 at /.")
         if args.plan and args.disk is None:
             return 0
+
         if args.disk is None and not terminal:
             raise Refusal("disk confirmation needs a terminal")
+
         disk = select_disk(
             disks, cast(str, args.disk) or input("Target disk path: ").strip()
         )
@@ -251,8 +268,10 @@ def main(
             archive = bundled_launcher()
             if live.root != Path("/") or os.geteuid() != 0:
                 raise Refusal("base installation needs the live ISO root")
+
             if select_disk(live.disks(), disk.path) != disk:
                 raise Refusal("disk identity changed after confirmation")
+
             provision(disk.path, disk.sequence, request, archive)
     except (
         Refusal,
@@ -267,6 +286,7 @@ def main(
     except KeyboardInterrupt:
         print("installation interrupted", file=sys.stderr)
         return 130
+
     return 0
 
 

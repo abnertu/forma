@@ -116,6 +116,7 @@ class PrepareTests(unittest.TestCase):
         for path in (self.model, *parts):
             self.assertEqual(path.read_bytes(), self.payload)
             self.assertTrue(Path(f"{path}.nix-config-receipt").is_file())
+
         self.assertEqual(list(self.root.rglob("*.download")), [])
 
     def test_resumes_matching_stage_from_failed_download(self):
@@ -172,6 +173,7 @@ class PrepareTests(unittest.TestCase):
     def test_failed_download_checksum_never_creates_final_target(self):
         for model in self.config["models"]:
             model["sha256"] = "f" * 64
+
         self.write_config()
         result = self.invoke()
         self.assertNotEqual(result.returncode, 0)

@@ -72,7 +72,9 @@ class AdapterTests(unittest.TestCase):
             contextlib.redirect_stderr(stderr),
         ):
             result = adapter.main()
+
         self.assertEqual(result, code, stdout.getvalue() + stderr.getvalue())
+
         return stdout.getvalue(), stderr.getvalue()
 
     def calls(self):
@@ -162,6 +164,7 @@ class AdapterTests(unittest.TestCase):
         self.scenario = {"failure": "preflight:dotnet", "timeout": True}
         with patch.object(adapter, "COMMAND_TIMEOUT", 1):
             _, stderr = self.invoke("preflight", code=1)
+
         self.assertIn("timed out", stderr)
         self.assertIn("public stdout <redacted>", stderr)
         self.assertIn("public stderr <redacted>", stderr)

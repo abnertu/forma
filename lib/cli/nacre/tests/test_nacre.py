@@ -130,6 +130,7 @@ class NacreTests(unittest.TestCase):
             )
         finally:
             os.close(slave)
+
         output = bytearray()
         try:
             while True:
@@ -138,12 +139,16 @@ class NacreTests(unittest.TestCase):
                 except OSError as error:
                     if error.errno != errno.EIO:
                         raise
+
                     break
+
                 if not chunk:
                     break
+
                 output.extend(chunk)
         finally:
             os.close(master)
+
         return result.returncode, output.decode().replace("\r\n", "\n")
 
     def test_cached_build_reports_artifact_only_after_success(self):
@@ -222,6 +227,7 @@ class NacreTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(self.recorded()[-1].rstrip(), expected)
                 self.assertEqual(state.exists(), command == "switch")
+
         state.unlink()
         result = self.run_nacre("forget", "file:hosts")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -230,6 +236,7 @@ class NacreTests(unittest.TestCase):
         for args in (["forget"], ["forget", "a", "b"]):
             with self.subTest(args):
                 self.assertEqual(self.run_nacre(*args).returncode, 2)
+
         result = self.run_nacre("--verbose", "upgrade", "system", DEPLOY_STATUS="3")
         # checkhealth reports after an update; the update's status stays the result.
         self.assertEqual(result.returncode, 3)
@@ -246,6 +253,7 @@ class NacreTests(unittest.TestCase):
         self.assertEqual(len(nix_calls), 2)
         for call in nix_calls:
             self.assertIn(" ".join(override), call)
+
         self.assertEqual(self.run_nacre("--override-input", "nacre").returncode, 2)
 
     def test_noctalia_uses_the_checkout_and_input_overrides(self):
@@ -350,7 +358,9 @@ class NacreTests(unittest.TestCase):
                 f'echo "deployment {number} $*" >> {self.calls}',
             )
             (profiles / f"{profile}-{number}-link").symlink_to(generation)
+
         (profiles / profile).symlink_to(f"{profile}-7-link")
+
         return profiles / profile
 
     def test_rollback_runs_an_earlier_arch_deployment(self):
@@ -397,6 +407,7 @@ class NacreTests(unittest.TestCase):
                 f"[{at(1)}] [ALPM] removed kvantum (1.1-1)\n"
                 f"[{at(1)}] [ALPM] upgraded hyprland (0.56.2-3 -> 0.56.2-4)\n"
             )
+
         result = self.run_nacre("changes", **env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("before", result.stdout)
@@ -591,6 +602,7 @@ class NacreTests(unittest.TestCase):
         profiles.mkdir(parents=True)
         (profiles / "home-manager-3-link").symlink_to(generation)
         (profiles / "home-manager").symlink_to("home-manager-3-link")
+
         return {"FAKE_EVAL": str(self.root / "manifest.json")}
 
     def test_packages_lists_each_package_with_its_manager_and_state(self):
@@ -689,6 +701,7 @@ class NacreTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(rows[name][2], "Home Manager")
                 self.assertEqual(rows[name][5], "in this home")
+
         # The platform installs the packages of a profile, not the home.
         self.assertEqual(rows["neovim"][1:3], ["neovim", "pacman"])
         self.assertEqual(rows["gh"][1:3], ["github-cli", "pacman"])
@@ -696,6 +709,7 @@ class NacreTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(home[name][1:4], ["-", "Home Manager", "home-manager"])
                 self.assertEqual(home[name][5], "in this home")
+
         self.assertNotIn("noctalia-config", home)
         self.assertEqual(rows["nacre"][1], "-")
         # A Home Manager package keeps its Arch name for duplicate detection.
@@ -795,6 +809,7 @@ class NacreTests(unittest.TestCase):
                     self.assertTrue(found[0].startswith("warn"), found[0])
                     if repository == "5.5.0-1":
                         self.assertNotIn("adopt a Nacre", found[0])
+
                     self.assertIn(problem, found[0])
 
     def test_checkhealth_names_an_unreachable_or_stale_mirror(self):
@@ -810,7 +825,9 @@ class NacreTests(unittest.TestCase):
             if lastsync is not None:
                 root.mkdir(parents=True)
                 (root / "lastsync").write_text(lastsync + "\n")
+
             roots[name] = f"file://{root}"
+
         declared = self.root / "mirrors.json"
         env = {"NACRE_ROOT": str(self.root), "FAKE_MIRRORS": str(declared)}
 
@@ -820,6 +837,7 @@ class NacreTests(unittest.TestCase):
             )
             result = self.run_nacre("checkhealth", **env)
             self.assertNotIn("Traceback", result.stderr)
+
             return result, [
                 line
                 for line in result.stdout.splitlines()
@@ -832,6 +850,7 @@ class NacreTests(unittest.TestCase):
         self.assertTrue(found[0].startswith("warn  mirrors"), found[0])
         for name in ("missing", "stale", "garbled"):
             self.assertIn(roots[name], found[0])
+
         self.assertIn("2 days", found[0])
         self.assertNotIn(roots["fresh"], found[0])
         self.assertTrue(found[0].endswith("in arch.mirrors"), found[0])
@@ -876,8 +895,10 @@ class NacreTests(unittest.TestCase):
         if mirrorlist is not None:
             (root / "etc/pacman.d").mkdir()
             (root / "etc/pacman.d/mirrorlist").write_text(mirrorlist)
+
         for image in ("initramfs-linux.img", "initramfs-linux-fallback.img"):
             (root / "boot" / image).write_text("image")
+
         gpu = root / "sys/bus/pci/devices/0000:03:00.0"
         gpu.mkdir(parents=True)
         (gpu / "class").write_text("0x030000\n")
@@ -897,6 +918,7 @@ class NacreTests(unittest.TestCase):
             '[[ "$1 $2 $3" == "--cpio --nocolor --verbose" ]] && '
             'printf "%s\\n" "-rwxr-xr-x 1 root root 10 Jan 1 1970 init"',
         )
+
         return {"NACRE_INSTALL_ROOT": str(root), "USER": "alice"}
 
     def test_install_writes_the_machine_then_plans_and_updates(self):
@@ -933,6 +955,7 @@ class NacreTests(unittest.TestCase):
             + "  ];\n",
         ):
             self.assertIn(expected, written)
+
         self.assertNotIn("@", written.replace("`nacre install`", ""))
         self.assertEqual(
             [call for call in self.recorded() if call.startswith("deploy")],
@@ -959,6 +982,7 @@ class NacreTests(unittest.TestCase):
             git("commit", "-q", "--allow-empty", "-m", tag)
             git("tag", "-a", tag, "-m", tag)
             commits[tag] = git("rev-parse", "HEAD")
+
         return str(repo), commits
 
     def released_tag(self):
@@ -990,6 +1014,7 @@ class NacreTests(unittest.TestCase):
                 self.assertEqual(
                     "not the" in result.stderr, url == "github:abnertu/nacre"
                 )
+
         machine = self.root / f"machine-{commits[tag]}"
         self.assertIn("nacre.lib.mkFlake", (machine / "flake.nix").read_text())
         self.assertIn("users.users.alice", (machine / "configuration.nix").read_text())
@@ -1015,10 +1040,12 @@ class NacreTests(unittest.TestCase):
         original = {"owner": "abnertu", "repo": "nacre", "type": "github"}
         if ref:
             original["ref"] = ref
+
         nodes = {
             "root": {"inputs": {"nacre": "nacre"}},
             "nacre": {"locked": {"rev": rev, "type": "github"}, "original": original},
         }
+
         return json.dumps({"nodes": nodes, "root": "root", "version": 7}) + "\n"
 
     def upgrade_machine(self, url, rev, ref=None, form="inputs.nacre.url = {};"):
@@ -1030,6 +1057,7 @@ class NacreTests(unittest.TestCase):
         (self.flake / "flake.lock").write_text(self.lock(rev, ref))
         remote, commits = self.release_remote("v0.9.0", "v0.10.0")
         env = {"NACRE_TEST_RELEASE_REMOTE": remote}
+
         return env, commits
 
     def deploys(self):
@@ -1103,6 +1131,7 @@ class NacreTests(unittest.TestCase):
         env, _ = self.upgrade_machine("github:abnertu/nacre/v0.9.0", "a" * 40, "v0.9.0")
         with (self.flake / "flake.nix").open("a") as flake:
             flake.write("# uncommitted edit\n")
+
         before = self.snapshot()
         broken = self.root / "broken.lock"
         broken.write_text("partial")
@@ -1129,6 +1158,7 @@ class NacreTests(unittest.TestCase):
                 env, _ = self.upgrade_machine(url, "a" * 40, ref, form)
                 if ref == "broken-lock":
                     (self.flake / "flake.lock").write_text("{ not json")
+
                 before = self.snapshot()
                 result = self.run_nacre("upgrade", "self", "--yes", **env)
                 self.assertEqual(result.returncode, 2, result.stderr)
@@ -1205,6 +1235,7 @@ class NacreTests(unittest.TestCase):
         }
         if not repo.exists():
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
+
         epoch, _, rest = version.rpartition(":")
         pkgver, pkgrel = rest.split("-")
         names = pkgnames or [base]
@@ -1221,6 +1252,7 @@ class NacreTests(unittest.TestCase):
                 (repo / path).write_bytes(content)
             else:
                 (repo / path).write_text(content)
+
         subprocess.run(["git", "-C", str(repo), "add", "--all"], check=True)
         subprocess.run(
             ["git", "-C", str(repo), "commit", "-q", "-m", version],
@@ -1234,7 +1266,9 @@ class NacreTests(unittest.TestCase):
                 "Maintainer": maintainer,
                 "Version": version,
             }
+
         self.write_rpc()
+
         return subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"],
             check=True,
@@ -1251,6 +1285,7 @@ class NacreTests(unittest.TestCase):
         path = self.flake / "aur.lock"
         if packages is not None:
             path.write_text(json.dumps({"version": 1, "packages": packages}))
+
         return json.loads(path.read_text())["packages"]
 
     def entry(self, base, commit, version, maintainer="alice"):
@@ -1419,6 +1454,7 @@ class NacreTests(unittest.TestCase):
         return the old and the new entry."""
         old = self.entry(base, self.aur_commit(base, "1.0-1"), "1.0-1")
         new = self.aur_commit(base, version, maintainer=maintainer)
+
         return old, self.entry(base, new, version, maintainer)
 
     def test_gate_accept_moves_the_entry(self):
@@ -1462,6 +1498,7 @@ class NacreTests(unittest.TestCase):
         self.aur_setup(dict.fromkeys(names, False))
         moves = {name: self.aur_moved(name, "1.1-1") for name in names}
         self.aur_lock({name: old for name, (old, _) in moves.items()})
+
         return moves
 
     def test_gate_stop_keeps_the_accepted_entries(self):
@@ -1530,6 +1567,7 @@ class NacreTests(unittest.TestCase):
             self.assertIn("vcs kept: a VCS source", output)
             self.assertNotIn(QUESTION, output)
             self.assertEqual(self.aur_lock(), locked)
+
         with self.subTest("held-sibling"):
             self.aur_setup({"one": True, "two": False})
             old = self.aur_commit("pair", "1.0-1", pkgnames=["one", "two"])
@@ -1619,6 +1657,7 @@ class NacreTests(unittest.TestCase):
         for text in files.values():
             for line in text.splitlines():
                 self.assertIn(f"\n{line}\n", output)
+
         self.assertEqual(self.aur_lock(), {"foo": self.entry("foo", head, "1.0-1")})
 
     def test_gate_reviews_a_head_without_the_locked_commit(self):
@@ -1632,11 +1671,13 @@ class NacreTests(unittest.TestCase):
                     locked = self.aur_commit(
                         "foo", "1.0-1", files={"PKGBUILD": "pkgver=locked\n"}
                     )
+
                 self.aur_lock({"foo": self.entry("foo", locked, "1.0-1")})
                 if case == "rewritten":
                     # Fetch the locked commit into the clone, then replace the history.
                     self.run_nacre("upgrade", "aur")
                     shutil.rmtree(self.aur / "foo.git")
+
                 head = self.aur_commit(
                     "foo", "1.1-1", files={"PKGBUILD": "pkgver=head\n"}
                 )
@@ -1695,6 +1736,7 @@ class NacreTests(unittest.TestCase):
                         "foo", "1.0-1", files={"PKGBUILD": "pkgver=1.0\n"}
                     )
                     self.aur_lock({"foo": self.entry("foo", old, "1.0-1")})
+
                 self.aur_commit(
                     "foo", "1.1-1", files={"PKGBUILD": b"# \xff\xfe MARKER\n"}
                 )
@@ -1747,18 +1789,23 @@ class NacreTests(unittest.TestCase):
                 for n in spec.get("pkgnames", [base])
                 if n in names and n not in unlocked
             }
+
         self.aur_lock(lock)
         if locked == "rewritten":
             self.run_nacre("upgrade", "aur")
             shutil.rmtree(self.aur / f"{base}.git")
+
         if head is None:
             for name in names:
                 self.aur_rpc[name]["Maintainer"] = maintainer
+
             self.write_rpc()
         else:
             self.aur_commit(base, maintainer=maintainer, **head)
+
         result = self.run_nacre("upgrade", "aur", "--yes")
         self.assertEqual(result.returncode, 0, result.stderr)
+
         return result.stderr
 
     def test_gate_flags(self):
@@ -2016,6 +2063,7 @@ class NacreTests(unittest.TestCase):
                         files={"PKGBUILD": "pkgver=1.0\n", "foo.install": "\n"},
                     )
                     self.aur_lock({"foo": self.entry("foo", old, "1.0-1")})
+
                 self.aur_commit("foo", "1.1-1", extra=extra, files=files)
                 status, output = self.run_nacre_answering(["upgrade", "aur"], "d\ns\n")
                 self.assertEqual(status, 0, output)
@@ -2223,6 +2271,7 @@ class NacreTests(unittest.TestCase):
             self.assertEqual(output.count(rule), 1, output)
             self.assertEqual(self.aur_lock(), locked)
             self.assertIsNone(self.lock_records())
+
         with self.subTest("moved-base"):
             self.aur_setup({"foo": False})
             self.aur_commit("newbase", "1.1-1", pkgnames=["foo"])
@@ -2234,6 +2283,7 @@ class NacreTests(unittest.TestCase):
             self.assertEqual(output.count(rule), 1, output)
             self.assertEqual(self.aur_lock(), locked)
             self.assertIsNone(self.lock_records())
+
         with self.subTest("first-entry"):
             self.aur_setup({"one": False, "two": False})
             old = self.aur_commit("pair", "1.0-1", pkgnames=["one", "two"])
@@ -2284,6 +2334,7 @@ class NacreTests(unittest.TestCase):
         self.assertEqual(len(named), 1, result.stderr)
         for text in ("withdraw", '"rejected"'):
             self.assertIn(text, named[0])
+
         self.assertEqual(named[0].count("two"), 1, named[0])
 
     def snapshot_date(self):
@@ -2291,6 +2342,7 @@ class NacreTests(unittest.TestCase):
         match = re.search(r'arch\.snapshot = "([^"]+)"', text)
         self.assertIsNotNone(match, text)
         assert match is not None
+
         return match.group(1)
 
     def test_upgrade_system_stops_when_the_review_stops(self):
@@ -2328,6 +2380,7 @@ class NacreTests(unittest.TestCase):
                     self.write_rpc()
                 else:
                     old, new = self.aur_moved(name, "1.1-1")
+
                 self.aur_lock({name: old})
                 args = ["upgrade", "system"]
                 env = {"NACRE_ROOT": str(self.root)}
@@ -2338,6 +2391,7 @@ class NacreTests(unittest.TestCase):
                     answer = "s\n" if case == "skip" else "a\n"
                     status, output = self.run_nacre_answering(args, answer, **env)
                     self.assertEqual(output.count(QUESTION), 1, output)
+
                 self.assertEqual(status, 0, output)
                 self.assertNotEqual(self.snapshot_date(), "2020-01-01")
                 self.assertIn("deploy --update", self.recorded())
@@ -2348,8 +2402,10 @@ class NacreTests(unittest.TestCase):
                     self.assertIn(f"{name} ({old['commit'][:12]})", warned[0])
                 else:
                     self.assertEqual(warned, [], output)
+
                 if case == "accept":
                     self.assertEqual(self.aur_lock(), {name: new})
+
                 if case == "maintainer-only":
                     self.assertEqual(self.aur_lock(), {name: old})
                     self.assertIn(f"1 change waits for a review: {name}", output)
@@ -2393,7 +2449,9 @@ class NacreTests(unittest.TestCase):
                 if case == "accept":
                     self.assertEqual(self.deploys(), ["deploy --plan"])
                     self.assertIn("Apply this plan", output)
+
                     continue
+
                 self.assertEqual(self.deploys(), [])
                 self.assertNotIn("Traceback", output)
                 # Both stops name the unlocked package and the way on.
@@ -2537,6 +2595,7 @@ class NacreTests(unittest.TestCase):
             )
         finally:
             os.close(slave)
+
         output = bytearray()
         try:
             while True:
@@ -2545,12 +2604,16 @@ class NacreTests(unittest.TestCase):
                 except OSError as error:
                     if error.errno != errno.EIO:
                         raise
+
                     break
+
                 if not chunk:
                     break
+
                 output.extend(chunk)
         finally:
             os.close(master)
+
         return result.returncode, output.decode().replace("\r\n", "\n")
 
     def run_nacre_interrupting(self, args, answers, marker, count, **env):
@@ -2574,6 +2637,7 @@ class NacreTests(unittest.TestCase):
             while True:
                 if time.monotonic() > deadline:
                     raise TimeoutError(output.decode(errors="replace"))
+
                 readable, _, _ = select.select([master], [], [], 0.2)
                 if readable:
                     try:
@@ -2581,21 +2645,29 @@ class NacreTests(unittest.TestCase):
                     except OSError as error:
                         if error.errno != errno.EIO:
                             raise
+
                         break
+
                     if not chunk:
                         break
+
                     output.extend(chunk)
+
                 if not sent and output.count(marker) >= count:
                     time.sleep(0.5)
                     process.send_signal(signal.SIGINT)
                     sent = True
+
             status = process.wait(timeout=10)
         finally:
             if process.poll() is None:
                 process.kill()
                 process.wait()
+
             os.close(master)
+
         self.assertTrue(sent, output.decode(errors="replace"))
+
         return status, output.decode().replace("\r\n", "\n")
 
     def runner_install(self):
@@ -2625,6 +2697,7 @@ class NacreTests(unittest.TestCase):
         args = ["install", "--role", "runner"]
         for file in selected:
             args += ["--runner-config", str(file)]
+
         return source, selected, args, env
 
     def test_runner_install_captures_public_files_before_building(self):
@@ -2659,6 +2732,7 @@ class NacreTests(unittest.TestCase):
                         (machine / "runners" / file).read_bytes(),
                         (source / file).read_bytes(),
                     )
+
                 evaluated = subprocess.run(
                     [
                         NIX,
@@ -2692,6 +2766,7 @@ class NacreTests(unittest.TestCase):
                 ]
                 for copied in snapshot_paths:
                     roundtrip_args += ["--runner-config", copied]
+
                 roundtrip = self.run_nacre(*roundtrip_args, **env)
                 self.assertEqual(roundtrip.returncode, 0, roundtrip.stderr)
                 for copied in snapshot_paths:
@@ -2704,6 +2779,7 @@ class NacreTests(unittest.TestCase):
                     self.assertEqual(
                         certificate.read_text(), "synthetic public certificate\n"
                     )
+
                 self.assertEqual(
                     [c for c in self.recorded() if c.startswith("deploy")],
                     ["deploy --plan", "deploy --plan"],
@@ -2791,6 +2867,7 @@ class NacreTests(unittest.TestCase):
                         target.symlink_to(source / "frontend.toml")
                     else:
                         target.write_text(conflict)
+
                     self.calls.unlink(missing_ok=True)
                     result = self.run_nacre(*args, "--force", "--yes", **env)
                     self.assertEqual(result.returncode, 2, result.stderr)
@@ -2804,6 +2881,7 @@ class NacreTests(unittest.TestCase):
                             for c in self.recorded()
                         )
                     )
+
             target.unlink()
             target.write_bytes(saved)
 
@@ -2840,6 +2918,7 @@ class NacreTests(unittest.TestCase):
         )
         written = (self.flake / "configuration.nix").read_text()
         lang = re.search(r'lang = "([^"]*)";', written)
+
         return result, lang[1] if lang else None
 
     def test_install_maps_lang_to_a_supported_locale(self):
@@ -2869,6 +2948,7 @@ class NacreTests(unittest.TestCase):
                 )
                 self.assertEqual(result.stderr.splitlines().count(line), 1)
                 self.assertNotIn(self.FALLBACK, result.stdout)
+
         result, written = self.install_locale("--locale", "sr_RS@latin", LANG="C")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(written, "sr_RS@latin")
@@ -2926,10 +3006,12 @@ class NacreTests(unittest.TestCase):
         identity = ["-c", "user.name=t", "-c", "user.email=t@t"]
         for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "machine"]):
             subprocess.run(["git", "-C", str(work), *identity, *args], check=True)
+
         bare = self.root / "machine.git"
         subprocess.run(
             ["git", "clone", "-q", "--bare", str(work), str(bare)], check=True
         )
+
         return str(bare)
 
     def test_install_from_a_repository_clones_upgrades_and_updates(self):
@@ -2971,6 +3053,7 @@ class NacreTests(unittest.TestCase):
             subprocess.run(
                 ["git", "-C", str(flakeless), *identity, *git_args], check=True
             )
+
         before = sorted(p.name for p in self.root.iterdir())
         for machine, args, extra in (
             (occupied, ("--repo", repository), {}),
@@ -3003,6 +3086,7 @@ class NacreTests(unittest.TestCase):
                     )
                 else:
                     self.assertFalse(machine.exists())
+
                 self.assertEqual(sorted(p.name for p in self.root.iterdir()), before)
 
     def test_install_keeps_uncommitted_configuration(self):
@@ -3047,6 +3131,7 @@ class NacreTests(unittest.TestCase):
         result = self.run_nacre("--dir", str(machine), "install", "--yes", **env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.calls.unlink()
+
         return machine, env
 
     def test_install_runs_again_in_a_checkout_without_a_commit(self):
@@ -3106,6 +3191,7 @@ class NacreTests(unittest.TestCase):
                 "--dir", str(machine), "install", "--snapshot", snapshot, "--yes", **env
             )
             self.assertEqual(result.returncode, 0, result.stderr)
+
         self.assertIn(
             'arch.snapshot = "2026-01-04";', (machine / "configuration.nix").read_text()
         )
@@ -3125,6 +3211,7 @@ class NacreTests(unittest.TestCase):
         ):
             with self.subTest(args):
                 self.assertEqual(self.run_nacre(*args).returncode, 2)
+
         self.assertEqual(self.recorded(), [])
 
     def nixos_machine(self):
@@ -3149,6 +3236,7 @@ class NacreTests(unittest.TestCase):
         for system in ("current-system", "booted-system"):
             (self.root / "run" / system).mkdir(parents=True)
             (self.root / "run" / system / "kernel").symlink_to(self.root / "kernel-a")
+
         bin_dir = self.root / "bin"
         self.script(bin_dir / "nixos-version", 'echo "${SYSTEM_REVISION:-}"')
         self.script(
@@ -3159,6 +3247,7 @@ class NacreTests(unittest.TestCase):
             "  *) exit 1 ;;\n"
             "esac",
         )
+
         return head, {"NACRE_ROOT": str(self.root)}
 
     def test_nixos_rollback_sets_the_system_profile_and_switches(self):
@@ -3186,6 +3275,7 @@ class NacreTests(unittest.TestCase):
                 result = self.run_nacre(*args, **env)
                 self.assertEqual(result.returncode, 2)
                 self.assertIn(f"{args[0]} is not supported on NixOS", result.stderr)
+
         self.assertFalse(
             any(call.startswith(("deploy", "sudo")) for call in self.recorded())
         )
@@ -3197,6 +3287,7 @@ class NacreTests(unittest.TestCase):
                 result = self.run_nacre("noctalia", action, NIX_STATUS="3", **env)
                 self.assertEqual(result.returncode, 3, result.stderr)
                 self.assertIn(f"#noctalia-config -- {action} ", self.recorded()[-1])
+
         self.run_nacre("--verbose", "noctalia", "deploy", **env)
         self.assertTrue(self.recorded()[-1].endswith(" --verbose"))
 

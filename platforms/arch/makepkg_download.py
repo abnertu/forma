@@ -43,7 +43,9 @@ def render(interpreter: str, program: str) -> str:
     words = [interpreter, program]
     if any(mark in word for word in words for mark in (" ", "\\", "%o", "%u")):
         return ":\n"
+
     entry = shlex.quote(f"{interpreter} -I {program} %o")
+
     return (
         f"if [[ -x {shlex.quote(interpreter)} && -r {shlex.quote(program)} ]]; then\n"
         f"  _nacre_entry={entry}\n"
@@ -83,9 +85,12 @@ def download_run(partial: Path, command: list[str]) -> int:
             raise DownloadStopped(
                 1, f"cannot remove {partial}: {error.strerror}"
             ) from None
+
         status = subprocess.run(command, check=False).returncode
+
     if status < 0:
         raise DownloadStopped(128 - status)
+
     return status
 
 
@@ -112,11 +117,14 @@ def makepkg_download(partial: Path, agent: list[str]) -> int:
             if status != CURL_TIMEOUT:
                 if status == 0:
                     return 0
+
                 break
+
         return download_run(partial, agent)
     except DownloadStopped as stopped:
         if str(stopped):
             print(str(stopped), file=sys.stderr)
+
         return stopped.code
     except KeyboardInterrupt:
         return 130
@@ -131,11 +139,16 @@ def main(argv: list[str]) -> int:
         if len(argv) != 2:
             print(USAGE, file=sys.stderr)
             return 2
+
         sys.stdout.write(render(argv[1], str(Path(__file__).resolve())))
+
         return 0
+
     if len(argv) >= 2:
         return makepkg_download(Path(argv[0]), argv[1:])
+
     print(USAGE, file=sys.stderr)
+
     return 2
 
 

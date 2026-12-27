@@ -49,6 +49,7 @@ def valid_psk(password: str) -> bool:
     """WPA-PSK: 8 to 63 printable ASCII characters, or 64 hex digits."""
     if HEX_PSK.fullmatch(password):
         return True
+
     return 8 <= len(password) <= 63 and all(" " <= char <= "~" for char in password)
 
 
@@ -117,6 +118,7 @@ class Prepare:
         )
         if result.returncode != 0:
             raise Failure("cannot list NetworkManager connections")
+
         return connection_names(result.stdout)
 
     def check(self) -> None:
@@ -126,8 +128,10 @@ class Prepare:
             raise Failure(
                 "NetworkManager is not running; start it, then run this again"
             )
+
         if any(found == name for _, found in self.connections()):
             raise Failure(f"connection {name} already exists; Nacre adopts it as it is")
+
         if os.path.lexists(self.path):
             raise Failure(
                 f"{self.files.system_name(self.path)} already exists; remove it if "
@@ -139,6 +143,7 @@ class Prepare:
             descriptor = os.open(self.config["tty"], os.O_RDWR | os.O_NOCTTY)
         except OSError:
             raise Failure("hotspot-prepare needs a terminal for the password") from None
+
         # As getpass does: a terminal is not seekable, so text mode r+ fails.
         # Bytes that are not UTF-8 become U+FFFD, which the PSK rule refuses.
         with io.TextIOWrapper(
@@ -146,15 +151,19 @@ class Prepare:
         ) as terminal:
             if not terminal.isatty():
                 raise Failure("hotspot-prepare needs a terminal for the password")
+
             first = self.ask(terminal, "Hotspot password: ")
             second = self.ask(terminal, "Repeat the password: ")
+
         if first != second:
             raise Failure("the two passwords differ; nothing was written")
+
         if not valid_psk(first):
             raise Failure(
                 "a WPA password has 8 to 63 printable ASCII characters "
                 "or 64 hex digits; nothing was written"
             )
+
         return first
 
     @staticmethod
@@ -173,8 +182,10 @@ class Prepare:
         finally:
             termios.tcsetattr(descriptor, termios.TCSADRAIN, saved)
             terminal.write("\n")
+
         if not line:
             raise Failure("no password entered; nothing was written")
+
         return line.removesuffix("\n")
 
     @staticmethod
@@ -209,6 +220,7 @@ class Prepare:
                 stream.write(text)
                 stream.flush()
                 os.fsync(stream.fileno())
+
             try:
                 os.link(temporary, self.path)
                 self.linked = True
@@ -227,10 +239,12 @@ class Prepare:
         )
         if loaded.returncode != 0:
             self.undo(identifier, "NetworkManager did not load the connection")
+
         try:
             found = [uid for uid, other in self.connections() if other == name]
         except Failure as failure:
             self.undo(identifier, str(failure))
+
         if found != [identifier]:
             self.undo(
                 identifier,
@@ -249,13 +263,16 @@ class Prepare:
             Files.sync_dir(self.directory)
         except OSError:
             failed.append(f"remove {self.files.system_name(self.path)}")
+
         listed = self.run("nmcli", "connection", "show", "uuid", identifier)
         if (
             listed.returncode == 0
             and self.run("nmcli", "connection", "delete", "uuid", identifier).returncode
         ):
             failed.append(f"nmcli connection delete uuid {identifier}")
+
         detail = f"; also failed: {', '.join(failed)}" if failed else ""
+
         raise Failure(f"{reason}; the keyfile was removed{detail}")
 
     def create(self) -> None:
@@ -268,7 +285,9 @@ class Prepare:
         except KeyboardInterrupt:
             if self.linked:
                 self.undo(identifier, "interrupted")
+
             raise
+
         print(
             f"created hotspot connection {self.hotspot['connection']}; "
             "run `nacre switch` to adopt and start it"
@@ -280,12 +299,15 @@ def arguments(argv: list[str]) -> Config | int:
     if len(argv) < 2 or argv[0] != "--config":
         print("hotspot-prepare must be started through its package", file=sys.stderr)
         return 2
+
     if argv[2:] == ["--help"]:
         print(USAGE)
         return 0
+
     if argv[2:]:
         print(USAGE, file=sys.stderr)
         return 2
+
     return cast(Config, json.loads(Path(argv[1]).read_text()))
 
 
@@ -293,6 +315,7 @@ def main(argv: list[str]) -> int:
     config = arguments(argv)
     if isinstance(config, int):
         return config
+
     signal.signal(signal.SIGTERM, interrupt)
     try:
         hotspot = config["hotspot"]
@@ -300,9 +323,12 @@ def main(argv: list[str]) -> int:
             raise Failure(
                 "this machine declares no networking.hotspot; declare it, then run this again"
             )
+
         if config["requireRoot"] and os.geteuid() != 0:
             raise Failure("run hotspot-prepare as root: nacre hotspot prepare")
+
         Prepare(config, hotspot).create()
+
         return 0
     except Failure as failure:
         print(str(failure), file=sys.stderr)

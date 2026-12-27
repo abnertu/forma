@@ -20,6 +20,7 @@ def cpio_member(name, mode, contents):
     filename = name.encode() + b"\0"
     fields = (1, mode, 0, 0, 1, 0, len(contents), 0, 0, 0, 0, len(filename), 0)
     header = b"070701" + "".join(f"{field:08x}" for field in fields).encode() + filename
+
     return header + bytes(-len(header) % 4) + contents + bytes(-len(contents) % 4)
 
 
@@ -41,10 +42,12 @@ def prepare(fixture, cpu, gpu, image):
             + cpio_member("bin/fixture-init", 0o100755, b"#!/bin/sh\n")
             + cpio_member("TRAILER!!!", 0, b"")
         )
+
     for name, mode in (("directory-init", 0o40755), ("unusable-init", 0o100644)):
         (boot / f"initramfs-{name}.img").write_bytes(
             cpio_member("init", mode, b"") + cpio_member("TRAILER!!!", 0, b"")
         )
+
     (boot / "initramfs-damaged.img").write_text("not a boot archive")
     (boot / "initramfs-linux-fallback.img").write_text("fallback image")
     (boot / "initramfs-empty.img").touch()
@@ -67,6 +70,7 @@ def prepare(fixture, cpu, gpu, image):
             "  *) exit 1 ;;\n"
             "esac",
         )
+
     command(
         native / "getent",
         'case "$*" in\n'
@@ -90,6 +94,7 @@ def prepare(fixture, cpu, gpu, image):
     )
     home = fixture / "home"
     home.mkdir()
+
     return {
         "HOME": str(home),
         "LANG": "en_US.UTF-8",
@@ -111,6 +116,7 @@ def install(nacre, fixture, *, cpu, gpu, image=True):
         text=True,
         timeout=30,
     )
+
     return machine, result
 
 
@@ -120,6 +126,7 @@ def build_installer(repo):
         ["nix", "build", "--no-link", "--print-out-paths", f"{source}#nacre"],
         text=True,
     ).strip()
+
     return source, str(Path(store) / "bin/nacre")
 
 

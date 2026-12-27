@@ -26,15 +26,18 @@ class Handler(BaseHTTPRequestHandler):
         number = len(log.read_text().splitlines()) if log.exists() else 0
         with log.open("a") as record:
             record.write(f"{header or '-'}\n")
+
         start = 0
         if header and header.startswith("bytes=") and header.endswith("-"):
             start = int(header.removeprefix("bytes=").removesuffix("-"))
+
         body = content[start:]
         self.send_response(206 if start else 200)
         if start:
             self.send_header(
                 "Content-Range", f"bytes {start}-{len(content) - 1}/{len(content)}"
             )
+
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()

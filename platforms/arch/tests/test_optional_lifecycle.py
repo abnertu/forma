@@ -74,9 +74,12 @@ class OptionalLifecycleTests(unittest.TestCase):
                     chunk = os.read(master, 4096)
                 except OSError:
                     break
+
                 if not chunk:
                     break
+
                 chunks.append(chunk)
+
             output = b"".join(chunks)
             self.assertEqual(result.returncode, 0, output)
             self.assertIn(b"SKIP optional module ai:", output)
@@ -240,6 +243,7 @@ class OptionalLifecycleTests(unittest.TestCase):
                 # host and command boundaries before executing the real CLI.
                 for key in ("fsRoot", "nativeBin", "adapterPython", "expectedUser"):
                     self.config[key] = synthetic[key]
+
                 self.config["adapters"] = {
                     name: synthetic["adapters"][
                         name if name in ("core", "system", "ai") else "extension"

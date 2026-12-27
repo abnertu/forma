@@ -22,6 +22,7 @@ def registration(root):
         f'#!{shutil.which("bash")}\necho "sudo $*" >> {root}/calls\n'
     )
     (fake / "sudo").chmod(0o755)
+
     return f"system_profile={root}/profile\nPATH={fake}:$PATH\n"
 
 
@@ -49,6 +50,7 @@ class DeploymentTests(unittest.TestCase):
                     path = root / name
                     path.write_text(f"#!{shutil.which('bash')}\n" + body)
                     path.chmod(0o755)
+
                 script = (
                     f"set -euo pipefail\ndeployment_name=fixture\narch_switch={root}/arch\nhome_switch={root}/home\n"
                     + registration(root)
@@ -83,6 +85,7 @@ class DeploymentTests(unittest.TestCase):
             for name in ("arch", "home"):
                 (root / name).write_text(f"#!{shutil.which('bash')}\n")
                 (root / name).chmod(0o755)
+
             deployment = root / "deployment"
             (deployment / "bin").mkdir(parents=True)
             script = (
@@ -123,6 +126,7 @@ class DeploymentTests(unittest.TestCase):
                 path = root / name
                 path.write_text(f"#!{shutil.which('bash')}\n" + body)
                 path.chmod(0o755)
+
             script = (
                 f"set -euo pipefail\ndeployment_name=fixture\narch_switch={root}/arch\nhome_switch={root}/home\n"
                 + registration(root)
@@ -138,6 +142,7 @@ class DeploymentTests(unittest.TestCase):
                         ["bash", "-c", script, "deploy", *args], capture_output=True
                     )
                     self.assertEqual(result.returncode, code, result.stderr)
+
             self.assertEqual(
                 (root / "calls").read_text().splitlines(),
                 ["--forget file:hosts --verbose"],
@@ -153,6 +158,7 @@ class DeploymentTests(unittest.TestCase):
                     + f'echo "{name} $*" >> {root}/calls\n'
                 )
                 path.chmod(0o755)
+
             script = (
                 f"set -euo pipefail\ndeployment_name=fixture\narch_switch={root}/arch\nhome_switch={root}/home\n"
                 + registration(root)

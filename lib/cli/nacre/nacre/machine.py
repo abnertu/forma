@@ -18,7 +18,9 @@ def find_flake(explicit: str | None) -> Path | None:
     """The checkout: `explicit`, else ~/.config/nacre."""
     if explicit:
         return Path(explicit)
+
     candidate = config_home() / "nacre"
+
     return candidate if (candidate / "flake.nix").is_file() else None
 
 
@@ -33,20 +35,25 @@ def deployment_root() -> Path | None:
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if not runtime:
         return None
+
     directory = Path(runtime) / "nacre"
     try:
         directory.mkdir(exist_ok=True)
     except OSError:
         return None
+
     if not os.access(directory, os.W_OK | os.X_OK):
         return None
+
     # A run that a signal ended left its link: drop links of dead processes.
     for stale in directory.glob("deployment-*"):
         pid = stale.name.removeprefix("deployment-")
         if pid.isdigit() and not Path(f"/proc/{pid}").exists():
             stale.unlink(missing_ok=True)
+
     link = directory / f"deployment-{os.getpid()}"
     atexit.register(link.unlink, missing_ok=True)
+
     return link
 
 
@@ -105,6 +112,7 @@ class Machine:
             status = process.wait()
         finally:
             signal.signal(signal.SIGINT, previous)
+
         return 128 - status if status < 0 else status
 
     def nix_root(self, preserve: str, command: str, *args: str) -> NoReturn:
@@ -140,6 +148,7 @@ class Machine:
             text=True,
             check=False,
         )
+
         return built.returncode, built.stdout.strip()
 
 
@@ -168,5 +177,7 @@ def last_switch() -> tuple[str, str] | None:
     path = record_path("last-switch")
     if not path.is_file():
         return None
+
     when, source, *_ = path.read_text().split()
+
     return when, source

@@ -96,6 +96,7 @@ def without_block(text: str, block: str) -> str:
             inside = False
         elif not inside:
             kept.append(line)
+
     return "".join(kept)
 
 
@@ -144,6 +145,7 @@ class System(BaseAdapter[SystemRequest]):
     def receipt(self) -> Receipt:
         if self._receipt is None:
             self._receipt = load_receipt(self.files)
+
         return self._receipt
 
     @property
@@ -163,6 +165,7 @@ class System(BaseAdapter[SystemRequest]):
         record = self.records.pop(key)
         if isinstance(original := record.get("original"), str):
             self.remove(original)
+
         self.save_receipt()
 
     def forget(self) -> None:
@@ -171,8 +174,10 @@ class System(BaseAdapter[SystemRequest]):
         kind, _, name = request.partition(":")
         if kind not in KINDS or not name:
             raise Conflict(f"unknown record {request}; see `nacre forget` in the guide")
+
         if request not in self.records:
             raise Conflict(f"Nacre has no record {request}")
+
         self.drop(request)
         print(f"forgot {request}; the native state stays as it is, unmanaged")
 
@@ -182,6 +187,7 @@ class System(BaseAdapter[SystemRequest]):
         paths = {name: dropin_path(name) for name in d["files"]}
         if d["trim"] is not None:
             paths["trim"] = TRIM_DROPIN
+
         return paths
 
     def record_dropin(self, name: str, path: str, text: str) -> None:
@@ -196,15 +202,18 @@ class System(BaseAdapter[SystemRequest]):
         kind = record["kind"]
         if kind == "dropin":
             return record["name"] in self.desired_dropins()
+
         if kind == "hotspot":
             hotspot = d["hotspot"]
             return hotspot is not None and hotspot["connection"] == record["name"]
+
         setting = {
             "locale": "locale",
             "console": "console",
             "timezone": "timeZone",
             "hostname": "hostname",
         }.get(kind)
+
         return setting is not None and d.get(setting) is not None
 
     def withdrawn(self, purge: bool = False) -> dict[str, dict[str, Any]]:
@@ -219,12 +228,15 @@ class System(BaseAdapter[SystemRequest]):
         """Save the file that the first write of `key` replaces."""
         if key in self.records:
             return self.records[key].get("original")
+
         # A run that crashed after saving keeps its original: never save again.
         saved = f"{ADOPTED}/{digest(path)}.json"
         if self.files.path(saved).exists():
             return saved
+
         if not self.files.path(path).exists():
             return None
+
         return save_original(self.files, path, self.files.read(path))
 
     def record_file(self, key: str, path: str, original: str | None) -> None:
@@ -245,16 +257,21 @@ class System(BaseAdapter[SystemRequest]):
         kind = record["kind"]
         if kind == "hotspot":
             return hotspot_drifted(self, record)
+
         # A run that stopped before its change leaves the value before Nacre.
         if kind == "timezone":
             return self.localtime() not in (record["applied"], record["previous"])
+
         if kind == "hostname":
             live = get_hostname(native=self.native)
             return live not in (record["applied"], record["previous"])
+
         if key == "locale:gen":
             return False  # The block markers prove ownership.
+
         path = record["path"]
         exists = self.files.path(path).exists()
+
         return exists and digest(self.files.read(path)) != record["sha256"]
 
     def check_withdrawn(self, purge: bool = False) -> None:
@@ -279,6 +296,7 @@ class System(BaseAdapter[SystemRequest]):
         for key, record in withdrawn.items():
             self.withdraw_record(key, record)
             self.drop(key)
+
         return removed
 
     def withdraw_dropins(self, records: list[dict[str, Any]]) -> list[str]:
@@ -291,6 +309,7 @@ class System(BaseAdapter[SystemRequest]):
         if removed:
             self.systemd.daemon_reload()
             self.actions += 1
+
         units = {
             "timesyncd": "systemd-timesyncd.service",
             "journald": "systemd-journald.service",
@@ -301,6 +320,7 @@ class System(BaseAdapter[SystemRequest]):
                 self.run("systemctl", "try-restart", units[name])
             elif name == "logind":
                 print("logind settings apply after the next boot.")
+
         return removed
 
     def withdraw_record(self, key: str, record: dict[str, Any]) -> None:
@@ -308,6 +328,7 @@ class System(BaseAdapter[SystemRequest]):
         kind = record["kind"]
         if kind == "dropin":
             return
+
         if kind == "hotspot":
             withdraw_hotspot(self, record)
         else:
@@ -338,6 +359,7 @@ class System(BaseAdapter[SystemRequest]):
             )
         else:
             self.remove(record["path"])
+
         self.actions += 1
         print(f"withdrew {key}")
 
@@ -368,6 +390,7 @@ class System(BaseAdapter[SystemRequest]):
                     else "withdrawn, remove"
                 )
                 changes.append(Change("~", f"{record['path']} ({note})"))
+
         return changes
 
     def boot_id(self) -> str:
@@ -384,10 +407,13 @@ class System(BaseAdapter[SystemRequest]):
         path = self.files.path(name)
         if not path.exists():
             return False
+
         if not path.is_file():
             raise Conflict(f"managed path is not a regular file: {name}")
+
         path.unlink()
         self.files.sync_dir(path.parent)
+
         return True
 
     def purge(self) -> None:
@@ -409,7 +435,9 @@ class System(BaseAdapter[SystemRequest]):
         values = {"KEYMAP": desired["keymap"]}
         if desired["font"] is not None:
             values["FONT"] = desired["font"]
+
         path = VCONSOLE
+
         return replace_keys(self.files.read(path), values, source=path)
 
     def generated_locales(self, path: str, locales: list[str]) -> str:
@@ -433,10 +461,12 @@ class System(BaseAdapter[SystemRequest]):
             directory = self.files.path(base + "/systemd/system/fstrim.timer.d")
             if not directory.exists():
                 continue
+
             for file in directory.glob("*.conf"):
                 name = self.files.system_name(file)
                 if name != TRIM_DROPIN:
                     self.check_trim_override(name)
+
         return TRIM_DROPIN, content
 
     def check_trim_override(self, name: str) -> None:
@@ -444,6 +474,7 @@ class System(BaseAdapter[SystemRequest]):
         values = ini(self.files.read(name), source=name)
         if any(section == "Timer" and key.startswith("On") for section, key in values):
             raise Conflict(f"custom TRIM timing in {name} requires operator review")
+
         persistent = values.get(("Timer", "Persistent"))
         if persistent is not None and persistent != "false":
             raise Conflict(
@@ -459,6 +490,7 @@ class System(BaseAdapter[SystemRequest]):
             value = desired["keymap"] if key == "keymap" else desired["font"]
             if value is None:
                 continue
+
             base = self.files.path("/usr/share/kbd/" + directory)
             found = [p for suffix in suffixes for p in base.rglob(value + suffix)]
             if not found or not all(p.is_file() and not p.is_symlink() for p in found):
@@ -497,6 +529,7 @@ class System(BaseAdapter[SystemRequest]):
         )
         if not isinstance(timers, list):
             raise Conflict("systemctl list-timers returned no timer list")
+
         for timer in cast("list[object]", timers):
             entry = cast("dict[str, object]", timer) if isinstance(timer, dict) else {}
             unit, activates = (
@@ -505,6 +538,7 @@ class System(BaseAdapter[SystemRequest]):
             )
             if unit != "fstrim.timer" and "fstrim" in unit + activates:
                 raise Conflict("another TRIM schedule exists")
+
         for directory in (
             "/etc/cron.d",
             "/etc/cron.daily",
@@ -525,15 +559,18 @@ class System(BaseAdapter[SystemRequest]):
         d = self.desired
         if installed:
             self.check_native_commands()
+
         # Read/validate all owned state before writes; no mutation during preflight.
         for setting, action in PENDING_ACTIONS.items():
             if d.get(setting) is not None:
                 self.files.pending(action)
+
         self.check_withdrawn()
         self.check_files()
         self.check_services(installed)
         if (hotspot := d["hotspot"]) is not None:
             Hotspot(self, hotspot).preflight()
+
         if d["firewall"]:
             self.check_nftables_service()
 
@@ -555,6 +592,7 @@ class System(BaseAdapter[SystemRequest]):
             # A section is null when unmanaged; the firewall is a switch.
             if self.desired.get(setting) not in (None, False):
                 commands.update(required)
+
         missing = sorted(c for c in commands if not self.native.available(c))
         if missing:
             raise Conflict(
@@ -568,14 +606,19 @@ class System(BaseAdapter[SystemRequest]):
             self.check_supported_locales(locale["generated"])
             self.generated_locales(LOCALE_GEN, locale["generated"])
             self.locale_conf(LOCALE_CONF, locale["lang"])
+
         if d["timeZone"] is not None:
             self.localtime()
+
         if d["hostname"] is not None:
             f.read(HOSTNAME)
+
         for name, text in d["files"].items():
             f.dropin(name, text, file_name=DROPIN_FILE)
+
         if (console := d["console"]) is not None:
             self.console(console)
+
         if d["trim"] is not None:
             self.trim_dropin(d["trimDropin"])
 
@@ -587,6 +630,7 @@ class System(BaseAdapter[SystemRequest]):
         path = self.files.path(SUPPORTED_LOCALES)
         if not path.is_file():
             return
+
         supported = {
             fields[0]
             for line in path.read_text().splitlines()
@@ -607,16 +651,21 @@ class System(BaseAdapter[SystemRequest]):
             and not self.files.zone_exists(zone)
         ):
             raise Conflict(f"declared zoneinfo is unavailable: {zone}")
+
         if d["timeSync"] is not None:
             self.check_time_provider()
             if installed:
                 self.ready_unit("systemd-timesyncd.service")
+
         if d["journal"] is not None and installed:
             self.ready_unit("systemd-journald.service")
+
         if (console := d["console"]) is not None and installed:
             self.check_console_assets(console)
+
         if d["power"] is not None and not self.boot_id().strip():
             raise Conflict("boot identity is unavailable")
+
         if d["trim"] is not None:
             self.check_trim()
             if installed:
@@ -629,18 +678,25 @@ class System(BaseAdapter[SystemRequest]):
         self.withdraw()
         if (locale := d["locale"]) is not None:
             self.converge_locale(locale)
+
         if (zone := d["timeZone"]) is not None:
             self.converge_timezone(zone)
+
         if (hostname := d["hostname"]) is not None:
             self.converge_hostname(hostname)
+
         for name, text in d["files"].items():
             self.converge_dropin(name, text)
+
         if (console := d["console"]) is not None:
             self.converge_console(console)
+
         if d["trim"] is not None:
             self.converge_trim()
+
         if (hotspot := d["hotspot"]) is not None:
             Hotspot(self, hotspot).converge()
+
         print(
             f"System settings converged: {self.updates} files updated, {self.actions} runtime actions."
         )
@@ -652,6 +708,7 @@ class System(BaseAdapter[SystemRequest]):
         available = {
             locale_key(line) for line in self.run("locale", "-a").stdout.splitlines()
         }
+
         return [name for name in names if locale_key(name) not in available]
 
     def converge_locale(self, value: Locale) -> None:
@@ -675,6 +732,7 @@ class System(BaseAdapter[SystemRequest]):
                 raise Conflict(
                     "required locales were not generated: " + " ".join(absent)
                 )
+
         locale_conf_path = LOCALE_CONF
         original = self.remember_file("locale:conf", locale_conf_path)
         self.write(
@@ -717,6 +775,7 @@ class System(BaseAdapter[SystemRequest]):
                 # timedated changes nothing when the zone already matches,
                 # and a missing /etc/localtime already reads as UTC.
                 target.symlink_to(".." + expected)
+
             self.actions += 1
             if (
                 self.localtime() != zone
@@ -724,6 +783,7 @@ class System(BaseAdapter[SystemRequest]):
                 or os.readlink(target) not in (expected, ".." + expected)
             ):
                 raise Conflict("timezone did not converge")
+
             self.updates += int(f.repair_metadata(localtime_path, symlink=True))
             f.clear("timezone")
 
@@ -755,9 +815,11 @@ class System(BaseAdapter[SystemRequest]):
                 self.actions += 1
                 if get_hostname(native=self.native, kind=kind) != hostname:
                     raise Conflict("hostname did not converge")
+
         if not f.metadata_matches(hostname_path):
             f.mark("hostname")
             self.updates += int(f.repair_metadata(hostname_path))
+
         f.clear("hostname")
 
     def converge_dropin(self, name: str, text: str) -> None:
@@ -769,12 +831,14 @@ class System(BaseAdapter[SystemRequest]):
             # logind changes wait until reboot; power() reports that.
             self.power(target, text)
             return
+
         self.write(target, text, name)
         pending = f.pending(name)
         if name == "timesyncd":
             self.converge_timesyncd(restart=pending)
         elif name == "journald":
             self.converge_journald(restart=pending)
+
         f.clear(name)
 
     def converge_timesyncd(self, *, restart: bool) -> None:
@@ -795,14 +859,17 @@ class System(BaseAdapter[SystemRequest]):
         self.ready_unit(unit)
         if not restart and self.unit(unit).get("ActiveState") == "active":
             return
+
         self.files.mark("journald")
         journal = self.desired["journal"]
         storage = journal["storage"] if journal else "auto"
         if storage == "persistent":
             self.run("systemd-tmpfiles", "--create", "--prefix=/var/log/journal")
+
         self.systemd.restart(unit)
         if storage in ("auto", "persistent"):
             self.run("journalctl", "--flush")
+
         self.actions += 1
         if self.unit(unit).get("ActiveState") != "active":
             raise Conflict("journald did not become ready")
@@ -816,6 +883,7 @@ class System(BaseAdapter[SystemRequest]):
             "console"
         ):
             print("Console configuration is prepared for the next boot.")
+
         self.record_file("console:vconsole", vconsole_path, original)
         f.clear("console")
 
@@ -831,6 +899,7 @@ class System(BaseAdapter[SystemRequest]):
             # Disable catch-up, so starting an overdue timer cannot request
             # an immediate full trim during deployment. Keep native schedule.
             self.systemd.daemon_reload()
+
         self.service("fstrim.timer", "trim", restart=pending)
         f.clear("trim")
 
@@ -841,21 +910,28 @@ class System(BaseAdapter[SystemRequest]):
         changes = self.plan_withdrawn()
         if (locale := d["locale"]) is not None:
             changes += self.plan_locale(locale)
+
         if (zone := d["timeZone"]) is not None:
             changes.append(self.plan_timezone(zone))
+
         if (hostname := d["hostname"]) is not None:
             changes.append(self.plan_hostname(hostname))
+
         for name, text in d["files"].items():
             changes += self.plan_dropin(name, text)
+
         if (console := d["console"]) is not None:
             vconsole_path = VCONSOLE
             changes.append(self.plan_file(vconsole_path, self.console(console)))
+
         if d["trim"] is not None:
             path, text = self.trim_dropin(d["trimDropin"])
             changes.append(self.plan_file(path, text))
             changes += self.plan_unit("fstrim.timer")
+
         if (hotspot := d["hotspot"]) is not None:
             changes += Hotspot(self, hotspot).plan()
+
         return changes
 
     def plan_locale(self, locale: Locale) -> list[Change]:
@@ -871,11 +947,13 @@ class System(BaseAdapter[SystemRequest]):
         absent = self.absent_locales(locale["generated"])
         if absent or self.files.pending("locale"):
             changes.append(Change("~", "generate locales " + " ".join(absent)))
+
         changes.append(
             self.plan_file(
                 locale_conf_path, self.locale_conf(locale_conf_path, locale["lang"])
             )
         )
+
         return changes
 
     def plan_timezone(self, zone: str) -> Change:
@@ -883,6 +961,7 @@ class System(BaseAdapter[SystemRequest]):
         current = self.localtime()
         if current != zone or self.files.pending("timezone"):
             return Change("~", f"time zone {current} -> {zone}")
+
         return Change("=", f"time zone {current}")
 
     def plan_hostname(self, hostname: str) -> Change:
@@ -896,6 +975,7 @@ class System(BaseAdapter[SystemRequest]):
             or self.files.read(hostname_path).strip() != hostname
         ):
             return Change("~", f"hostname {current} -> {hostname}")
+
         return Change("=", f"hostname {current}")
 
     def plan_dropin(self, name: str, text: str) -> list[Change]:
@@ -912,6 +992,7 @@ class System(BaseAdapter[SystemRequest]):
                 changes.append(Change("~", "restart systemd-timesyncd.service"))
         elif name == "journald" and changed:
             changes.append(Change("~", "restart systemd-journald.service"))
+
         return changes
 
     def power(self, path: str, text: str) -> None:
@@ -922,10 +1003,12 @@ class System(BaseAdapter[SystemRequest]):
         if not f.matches(path, text):
             f.mark("power", receipt)
             self.updates += int(f.write(path, text))
+
         if f.pending("power"):
             previous = f.read(f.marker("power")).split()
             if len(previous) != 2:
                 raise Conflict("invalid power pending receipt")
+
             if previous[0] != boot and previous[1] == digest:
                 f.clear("power")
             else:
@@ -933,6 +1016,7 @@ class System(BaseAdapter[SystemRequest]):
                 # after a failed write also needs a complete boot boundary.
                 if previous[1] != digest:
                     f.mark("power", receipt)
+
                 print(
                     "Power event configuration pending: reboot required; desktop inhibitors still apply."
                 )

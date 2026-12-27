@@ -58,12 +58,14 @@ def write(script, asset, detected, entry="updateXML"):
     if result.returncode:
         # The input is synthetic, so the diagnostics hold no secret.
         sys.stderr.write(result.stderr)
+
     return result.returncode
 
 
 def commands(path):
     """Return (order, path) of each specialize deployment command."""
     root = ET.parse(path).getroot()
+
     return [
         (int(command.findtext(f"{U}Order", "")), command.findtext(f"{U}Path"))
         for command in root.findall(
@@ -75,6 +77,7 @@ def commands(path):
 def clock_actions(path):
     """Return the wcm:action of each clock command; Windows Setup needs "add"."""
     root = ET.parse(path).getroot()
+
     return [
         command.get(f"{{{WCM}}}action")
         for command in root.findall(
@@ -130,6 +133,7 @@ def main():
             twice = Path(work) / f"{name}.twice.xml"
             for path in (reference, once):
                 path.write_bytes(source.read_bytes())
+
             assert write(unpatched, reference, name) == 0, name
             assert write(script, once, name) == 0, name
             if has_deployment(source):
@@ -139,11 +143,13 @@ def main():
             else:
                 assert "RealTimeIsUniversal" not in once.read_text(), name
                 assert once.read_bytes() == reference.read_bytes(), name
+
             # updateXML refuses a second run at its first-logon command check,
             # so the second run enters through the clock writer alone.
             twice.write_bytes(once.read_bytes())
             assert write(script, twice, name, CLOCK_WRITER) == 0, name
             assert twice.read_bytes() == once.read_bytes(), name
+
         assert with_deployment > 0, assets
 
         largest = max(

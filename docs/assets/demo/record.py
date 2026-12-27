@@ -231,6 +231,7 @@ def as_demo(
         stdin=stdin,
         capture=capture,
     )
+
     return result.stdout if capture else ""
 
 
@@ -240,7 +241,9 @@ def wait_for(name: str, *probe: str, accept: tuple[str, ...] = ()) -> None:
         result = run("podman", "exec", name, *probe, capture=True, check=False)
         if result.stdout.strip() in accept if accept else result.returncode == 0:
             return
+
         time.sleep(1)
+
     raise Rejected(f"{name}: {' '.join(probe)} did not become ready")
 
 
@@ -251,6 +254,7 @@ def start(name: str, image: str, rec: Path | None = None) -> None:
     mounts += ["-v", f"{REPO}:{SOURCE}:ro"]
     if rec is not None:
         mounts += ["-v", f"{rec}:/rec"]
+
     run(
         *("podman", "run", "-d", "--name", name, "--hostname", "demo"),
         *("--systemd=always", "--privileged", "--memory", "12g"),
@@ -281,6 +285,7 @@ def add_module(name: str, directory: str, module: str, message: str) -> None:
     flake = as_demo(name, "cat", f"{directory}/flake.nix", capture=True)
     if flake.count(" ];") != 1:
         raise Rejected("The machine template changed; update add_module")
+
     as_demo(
         name,
         *("tee", f"{directory}/flake.nix"),
@@ -314,6 +319,7 @@ def build_base(source: str, snapshot: str, archive: str) -> None:
             ("init.defaultBranch", "main"),
         ):
             as_demo(BUILD_CONTAINER, "git", "config", "--global", key, value)
+
         as_root(BUILD_CONTAINER, RUN_ROOT, kernel)
         build_nacre(BUILD_CONTAINER, f"{source}#nacre")
         write_checkout(BUILD_CONTAINER, "/home/demo/warm", source, snapshot)
@@ -365,11 +371,13 @@ def typed_commands(tape: str) -> list[str]:
             if not entered:
                 if line != ENTER or not hidden:
                     raise Rejected("A tape must enter the container first, hidden")
+
                 entered = True
             elif match is None or hidden != (match[1] == "clear"):
                 raise Rejected(f"Unsupported typed text in a tape: {line}")
             elif not hidden:
                 commands.append(match[1])
+
     return commands
 
 
@@ -385,6 +393,7 @@ def source_commit(rehearse: bool) -> str:
     """The commit to record: a clean tree whose HEAD is on origin/main."""
     if git("status", "--porcelain"):
         raise Rejected("The worktree is dirty; commit first")
+
     pushed = run(
         *("git", "-C", str(REPO), "merge-base", "--is-ancestor", "HEAD"),
         "origin/main",
@@ -393,6 +402,7 @@ def source_commit(rehearse: bool) -> str:
     )
     if pushed.returncode != 0 and not rehearse:
         raise Rejected("HEAD is not on origin/main; push the recorder first")
+
     return git("rev-parse", "HEAD")
 
 
@@ -424,6 +434,7 @@ def render(recording: Recording, work: Path) -> Path:
         *("ffmpeg", "-v", "error", "-y", "-i", str(frames)),
         *("-filter_complex", GIF_FILTER.format(fps=recording.fps), str(gif)),
     )
+
     return gif
 
 
@@ -436,6 +447,7 @@ def clean(raw: str) -> str:
     for line in raw.replace("\r\n", "\n").split("\n"):
         parts = [part for part in line.split("\r") if part.strip()]
         lines.append(parts[-1].rstrip() if parts else "")
+
     return "\n".join(lines)
 
 
@@ -452,6 +464,7 @@ def identifiers(text: str, account: str, hostname: str) -> list[str]:
     found = list[str]()
     for pattern in patterns:
         found += [match[0] for match in re.finditer(pattern, text, re.IGNORECASE)]
+
     return found
 
 
@@ -465,6 +478,7 @@ def check_statuses(status: str) -> None:
     beats = [beat for recording in RECORDINGS for beat in recording.story]
     if [command for command, _ in ran] != [beat.command for beat in beats]:
         raise Rejected("The recorded commands differ from the tapes")
+
     for (command, code), beat in zip(ran, beats, strict=True):
         if (code != "0") != beat.nonzero:
             raise Rejected(f"`{command}` ended with status {code}")
@@ -478,13 +492,16 @@ def check_story(text: str) -> None:
             outputs.append((line[2:], []))
         elif outputs:
             outputs[-1][1].append(line.strip())
+
     beats = [beat for recording in RECORDINGS for beat in recording.story]
     if [command for command, _ in outputs] != [beat.command for beat in beats]:
         raise Rejected("The transcript commands differ from the tapes")
+
     for (command, lines), beat in zip(outputs, beats, strict=True):
         rest = iter(lines)
         if not all(shown.strip() in rest for shown in beat.shows):
             raise Rejected(f"`{command}` did not show its expected output")
+
         changes = tuple(line for line in lines if re.match(r"[-+~] ", line))
         if beat.changes is not None and changes != beat.changes:
             raise Rejected(f"`{command}` listed other changes: {changes}")
@@ -503,9 +520,11 @@ def check_budget(recording: Recording, gif: Path) -> str:
     summary = f"{recording.name}.gif: {width}x{height}, {seconds:.1f} s, {size} bytes"
     if (width, height) != (WIDTH, HEIGHT):
         raise Rejected(f"{summary}; expected {WIDTH}x{HEIGHT}")
+
     if seconds > recording.seconds or size > recording.size:
         limit = f"{recording.seconds} s and {recording.size} bytes"
         raise Rejected(f"{summary}; the budget is {limit}")
+
     return summary
 
 
@@ -523,6 +542,7 @@ def record(work: Path, sha: str) -> list[Path]:
     source = f"git+file://{SOURCE}?rev={sha}"
     if run("podman", "image", "exists", BASE, check=False).returncode != 0:
         build_base(source, snapshot, archive)
+
     start(CONTAINER, BASE, rec)
     try:
         prepare_machine(source, snapshot)
@@ -539,6 +559,7 @@ def check_recording(work: Path, gifs: list[Path]) -> None:
     account = pwd.getpwuid(os.getuid()).pw_name
     if identifiers(text, account, socket.gethostname()):
         raise Rejected("A maintainer identifier reached the transcript")
+
     for recording, gif in zip(RECORDINGS, gifs, strict=True):
         print(check_budget(recording, gif))
 
@@ -568,9 +589,11 @@ def main() -> None:
     rehearse: bool = args.rehearse
     if rehearse and out is None:
         parser.error("--rehearse needs --out")
+
     for tool in ("git", "podman", "script", "vhs", "ffmpeg", "ffprobe"):
         if not shutil.which(tool):
             parser.error(f"{tool} is not on PATH")
+
     check_tapes()
     sha = source_commit(rehearse)
     with tempfile.TemporaryDirectory(prefix="nacre-demo-") as directory:
@@ -581,9 +604,11 @@ def main() -> None:
         finally:
             if out is not None:
                 keep(work, out)
+
         if not rehearse:
             for gif in gifs:
                 shutil.copyfile(gif, ASSETS / gif.name)
+
     if rehearse:
         print(f"Rehearsed commit {sha}; nothing published")
     else:

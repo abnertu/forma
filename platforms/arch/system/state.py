@@ -44,16 +44,19 @@ def load_receipt(files: Files) -> Receipt:
     """
     if not files.path(RECEIPT).exists():
         return {"version": VERSION, "records": {}}
+
     try:
         value: object = json.loads(files.read(RECEIPT))
     except ValueError:
         raise Conflict(
             f"receipt {RECEIPT} is corrupt; inspect it, then restore it or remove it"
         ) from None
+
     data = cast("dict[str, object]", value) if isinstance(value, dict) else {}
     records = data.get("records")
     if data.get("version") != VERSION or not isinstance(records, dict):
         raise Conflict(f"receipt {RECEIPT} has an unknown format")
+
     for key, record in cast("dict[str, object]", records).items():
         kind = (
             cast("dict[str, object]", record).get("kind")
@@ -65,6 +68,7 @@ def load_receipt(files: Files) -> Receipt:
                 f"receipt {RECEIPT} has a record {key} that this version does not know; "
                 "uninstall with the Nacre version that wrote it first"
             )
+
     return cast(Receipt, data)
 
 
@@ -79,6 +83,7 @@ def save_original(files: Files, path: str, text: str) -> str:
     """
     saved = f"{ADOPTED}/{digest(path)}.json"
     files.write(saved, json.dumps({"path": path, "text": text}) + "\n", 0o600)
+
     return saved
 
 
@@ -88,8 +93,10 @@ def load_original(files: Files, saved: str) -> str:
         value: object = json.loads(files.read(saved))
     except ValueError:
         raise Conflict(f"saved original {saved} is corrupt") from None
+
     if not isinstance(value, dict) or not isinstance(
         cast("dict[str, object]", value).get("text"), str
     ):
         raise Conflict(f"saved original {saved} is missing")
+
     return cast("dict[str, str]", value)["text"]

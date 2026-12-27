@@ -25,9 +25,11 @@ def main() -> None:
     candidates: defaultdict[str, set[str]] = defaultdict(set)
     for zone, windows_zone in zones.items():
         candidates[links.get(zone, zone)].add(windows_zone)
+
     for zone, matches in candidates.items():
         if len(matches) == 1:
             zones.setdefault(zone, next(iter(matches)))
+
     for alias, target in links.items():
         if target in zones:
             zones.setdefault(alias, zones[target])
