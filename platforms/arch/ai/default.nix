@@ -192,6 +192,8 @@ let
       wantedBy = [ "multi-user.target" ];
       restartTriggers = [ ];
       reloadTriggers = [ ];
+      restartFiles = [ ];
+      reloadFiles = [ ];
       restartIfChanged = true;
       adopt = false;
     }
@@ -217,6 +219,7 @@ let
         ${baseNameOf paths.switcherUnit} = unit {
           text = unitText;
           restartTriggers = [ switcherConfig ];
+          restartFiles = [ (etcName paths.switcherConfig) ];
         };
       }
       // lib.optionalAttrs proxy {
@@ -224,6 +227,10 @@ let
           reloadTriggers = [
             caddyMain
             caddySite
+          ];
+          reloadFiles = map etcName [
+            paths.caddyMain
+            paths.caddySite
           ];
         };
       };

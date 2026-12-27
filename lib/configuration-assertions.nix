@@ -27,6 +27,23 @@ let
     assertion = unit.wantedBy == [ ] || (unit.text != null && unit.overrideStrategy != "asDropin");
     message = "systemd.units.\"${name}\".wantedBy needs an authored unit; a packaged unit or drop-in keeps its own [Install]";
   }) (lib.filterAttrs (_: unit: unit.enable) config.systemd.units);
+  unitFileAssertions = lib.concatLists (
+    lib.mapAttrsToList (
+      name: unit:
+      lib.concatMap
+        (
+          option:
+          map (file: {
+            assertion = config.environment.etc ? ${file};
+            message = "systemd.units.\"${name}\".${option} names ${file}, which is no environment.etc entry";
+          }) unit.${option}
+        )
+        [
+          "restartFiles"
+          "reloadFiles"
+        ]
+    ) (lib.filterAttrs (_: unit: unit.enable) config.systemd.units)
+  );
   unitPaths = lib.mapAttrsToList (
     name: unit:
     if unit.overrideStrategy == "asDropin" then
@@ -280,6 +297,7 @@ in
   assertions =
     etcAssertions
     ++ unitAssertions
+    ++ unitFileAssertions
     ++ developmentLinkAssertions
     ++ [
       {

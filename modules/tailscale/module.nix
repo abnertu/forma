@@ -35,7 +35,7 @@ in
     # A change of its environment restarts tailscaled, as on NixOS.
     systemd.services.tailscaled = lib.mkIf (enable && arch) {
       package = "tailscale";
-      restartTriggers = [ config.environment.etc."default/tailscaled".trigger ];
+      restartFiles = [ "default/tailscaled" ];
     };
     # Tailscale accepts its interface in both directions under any firewall.
     networking.firewall.trustedInterfaces = lib.mkIf enable [ "tailscale0" ];

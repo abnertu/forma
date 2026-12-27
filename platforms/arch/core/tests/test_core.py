@@ -83,6 +83,8 @@ def unit(
         "start": start,
         "triggers": triggers,
         "reloads": reloads,
+        "restartFiles": [],
+        "reloadFiles": [],
         "package": package,
         "restartIfChanged": restartIfChanged,
     }

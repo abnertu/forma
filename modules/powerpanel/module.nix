@@ -16,7 +16,7 @@ in
   # pwrstatd reads its configuration only when it starts.
   config.systemd.services.pwrstatd = lib.mkIf enable {
     package = "powerpanel";
-    restartTriggers = [ config.environment.etc."pwrstatd.conf".trigger ];
+    restartFiles = [ "pwrstatd.conf" ];
   };
   # Package inventory of logical names. modules/packages/catalog.nix maps them
   # and tells you how to change them. `required` lists the packages that a Nacre

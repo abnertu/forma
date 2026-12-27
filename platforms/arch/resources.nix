@@ -45,6 +45,6 @@ in
     start = unit.text == null || unit.wantedBy != [ ];
     triggers = hash unit.restartTriggers;
     reloads = hash unit.reloadTriggers;
-    inherit (unit) restartIfChanged;
+    inherit (unit) restartFiles reloadFiles restartIfChanged;
   }) (lib.filterAttrs (_: unit: !dropin unit) enabled);
 }

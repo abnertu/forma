@@ -281,6 +281,9 @@ class Units[R: Resources](Etc[R]):
         if self.changed("triggers", name, unit["triggers"]):
             return "triggers changed"
 
+        if self.stale(unit["restartFiles"]):
+            return "trigger file differs"
+
         if authored and authored["restartIfChanged"] and self.rewritten(authored):
             return "unit file changed"
 
@@ -297,6 +300,9 @@ class Units[R: Resources](Etc[R]):
 
         if self.changed("reloads", name, unit["reloads"]):
             return "reload triggers changed"
+
+        if self.stale(unit["reloadFiles"]):
+            return "trigger file differs"
 
         if authored and unit["reloads"] is not None and self.rewritten(authored):
             return "unit file changed"

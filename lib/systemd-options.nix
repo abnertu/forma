@@ -5,6 +5,7 @@
 { config, lib, ... }:
 let
   inherit (lib) mkOption types;
+  inherit (config.environment) etc;
   value = types.oneOf [
     types.bool
     types.int
@@ -51,6 +52,22 @@ let
         takes precedence. With `restartIfChanged = false`, a change of the unit file reloads it too.
       '';
     };
+    restartFiles = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "demo.conf" ];
+      description = ''
+        Names of `environment.etc` entries that the unit reads when it starts.
+        The content of each enabled one comes first in `restartTriggers`. On Arch, the repair of an entry
+        whose content drifted restarts the running unit too.
+      '';
+    };
+    reloadFiles = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = [ "demo.conf" ];
+      description = "Like `restartFiles`, but for `reloadTriggers` and a reload.";
+    };
     restartIfChanged = mkOption {
       type = types.bool;
       default = true;
@@ -62,6 +79,13 @@ let
       description = "Whether Nacre replaces an existing unit file that differs and that it does not record. Nacre saves the original.";
     };
   };
+  # A disabled entry has no file to read. An assertion reports an unknown name.
+  fileTriggers =
+    names:
+    let
+      known = lib.filter (name: etc ? ${name} && etc.${name}.enable) names;
+    in
+    lib.mkIf (known != [ ]) (lib.mkBefore (map (name: etc.${name}.trigger) known));
   render =
     entries:
     lib.concatStrings (
@@ -202,15 +226,22 @@ in
   options.systemd = {
     units = mkOption {
       type = types.attrsOf (
-        types.submodule {
-          options = common // {
-            text = mkOption {
-              type = types.nullOr types.str;
-              default = null;
-              description = "Unit file content. Without it, Nacre enables and starts the packaged unit.";
+        types.submodule (
+          { config, ... }:
+          {
+            options = common // {
+              text = mkOption {
+                type = types.nullOr types.str;
+                default = null;
+                description = "Unit file content. Without it, Nacre enables and starts the packaged unit.";
+              };
             };
-          };
-        }
+            config = {
+              restartTriggers = fileTriggers config.restartFiles;
+              reloadTriggers = fileTriggers config.reloadFiles;
+            };
+          }
+        )
       );
       default = { };
       description = "System units by full name, such as `demo.service` or `libvirtd.socket`.";
@@ -237,7 +268,13 @@ in
           restartIfChanged = lib.mkDefault unit.restartIfChanged;
           adopt = lib.mkDefault unit.adopt;
           package = lib.mkDefault unit.package;
-          inherit (unit) wantedBy restartTriggers reloadTriggers;
+          inherit (unit)
+            wantedBy
+            restartTriggers
+            reloadTriggers
+            restartFiles
+            reloadFiles
+            ;
           text = lib.mkIf (authored kind unit) (unitText kind unit);
         }
       ) config.systemd.${kind}

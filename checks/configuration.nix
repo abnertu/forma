@@ -979,6 +979,10 @@ assert
   etcFailed { systemd.services.llama-swap.serviceConfig.ExecStart = "/usr/bin/true"; } == [
     "systemd.units.\"llama-swap.service\" renders a path that another Nacre owner writes"
   ];
+assert
+  etcFailed { systemd.services.demo.restartFiles = [ "absent.conf" ]; } == [
+    "systemd.units.\"demo.service\".restartFiles names absent.conf, which is no environment.etc entry"
+  ];
 # The AI module owns its units; Caddy only while the proxy is on, and a drop-in
 # for it stays allowed.
 assert lib.all ({ module, message }: etcFailed module == [ message ]) [

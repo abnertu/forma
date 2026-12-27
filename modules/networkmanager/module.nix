@@ -33,7 +33,7 @@ let
     name:
     lib.hasPrefix "NetworkManager/conf.d/" name && name != main && config.environment.etc.${name}.enable
   ) (builtins.attrNames config.environment.etc);
-  restartTriggers = map (name: config.environment.etc.${name}.trigger) ([ main ] ++ dropIns);
+  restartFiles = [ main ] ++ dropIns;
 in
 {
   options.networking.networkmanager.enable = lib.mkEnableOption "NetworkManager" // {
@@ -83,7 +83,7 @@ in
     };
     systemd.services.NetworkManager = lib.mkIf (enable && arch) {
       package = "networkmanager";
-      inherit restartTriggers;
+      inherit restartFiles;
     };
     # The configuration files above apply on NixOS too; dnsmasq needs its D-Bus wiring.
     nixos.modules = lib.optional enable (
@@ -100,7 +100,9 @@ in
             ]
           );
         };
-        systemd.services.NetworkManager = { inherit restartTriggers; };
+        systemd.services.NetworkManager.restartTriggers = map (
+          name: config.environment.etc.${name}.trigger
+        ) restartFiles;
       }
     );
     # Package inventory of logical names. modules/packages/catalog.nix maps them

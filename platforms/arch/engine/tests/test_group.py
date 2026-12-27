@@ -45,13 +45,15 @@ def entry(name, text, unit=None, replaces=()):
     }
 
 
-def unit(name, triggers=None, reloads=None):
+def unit(name, triggers=None, reloads=None, restart_files=(), reload_files=()):
     return {
         "name": name,
         "package": None,
         "start": True,
         "triggers": triggers,
         "reloads": reloads,
+        "restartFiles": list(restart_files),
+        "reloadFiles": list(reload_files),
         "restartIfChanged": True,
     }
 
@@ -83,8 +85,16 @@ def group(version="1"):
             entry(UNIT, f"[Service]\n# {version}\n", unit="demo.service"),
         ],
         "units": [
-            unit("demo.service", triggers=sha256(config)),
-            unit("proxy.service", reloads=sha256(site)),
+            unit(
+                "demo.service",
+                triggers=sha256(config),
+                restart_files=["demo/config"],
+            ),
+            unit(
+                "proxy.service",
+                reloads=sha256(site),
+                reload_files=["proxy/site"],
+            ),
         ],
         "checks": [{"name": "demo", "url": "http://127.0.0.1:8080/"}],
         "serve": [{"port": 443, "target": TARGET}],
@@ -182,6 +192,43 @@ class GroupTests(Harness):
         self.assertEqual(
             self.host.running["proxy.service"], [None, "main\n", "site 2\n"]
         )
+
+    def restarts(self):
+        return [
+            call[1:]
+            for call in self.host.calls
+            if call[0] == "systemctl" and call[1] in ("restart", "reload")
+        ]
+
+    def test_repaired_trigger_file_reaches_its_running_unit_once(self):
+        self.machine.deploy(group())
+        clean = self.machine.native_state()
+        config, site = self.path("etc/demo/config"), self.path("etc/proxy/site")
+        # Each unit runs with the wrong content.
+        config.write_text("drifted\n")
+        site.unlink()
+        for name in ("demo.service", "proxy.service"):
+            self.host.systemctl("restart", name)
+
+        plan = [change.text for change in self.machine.adapter(group()).plan()]
+        for line in ("restart demo.service", "reload proxy.service"):
+            self.assertTrue(any(line in change for change in plan), plan)
+
+        changes = [("restart", "demo.service"), ("reload", "proxy.service")]
+        for expected in (changes, []):
+            self.host.calls.clear()
+            self.machine.deploy(group())
+            self.assertEqual(self.restarts(), expected)
+            self.assertEqual(self.machine.native_state(), clean)
+
+        # The units read the same content before and after a mode change.
+        config.chmod(0o600)
+        site.chmod(0o600)
+        plan = [change.text for change in self.machine.adapter(group()).plan()]
+        self.assertFalse(any("restart" in line or "reload" in line for line in plan), plan)
+        self.machine.deploy(group())
+        self.assertEqual(self.restarts(), [])
+        self.assertEqual(config.stat().st_mode & 0o777, 0o644)
 
     def test_silent_service_stops_the_run_before_its_route(self):
         self.host.silent.add("http://127.0.0.1:8080/")

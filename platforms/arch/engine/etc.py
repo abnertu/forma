@@ -93,6 +93,11 @@ class Etc[R: Resources](Store[R]):
             *files.identity,
         )
 
+    def same_content(self, entry: EtcEntry) -> bool:
+        """Whether the path holds the content of `entry`, with any mode and owner."""
+        current = self.state(entry["path"])
+        return current is not None and current[0] == self.desired_content(entry)
+
     def rewritten(self, entry: EtcEntry) -> bool:
         """Whether convergence changes a file that Nacre wrote before."""
         return file_key(entry["name"]) in self.records and not self.matches(
@@ -327,6 +332,7 @@ class Etc[R: Resources](Store[R]):
         if not self.matches(entry, files):
             # Before the write, so an interrupted run still reloads and restarts.
             self.mark_unit_work(entry, new=record is None)
+            self.mark_readers(entry)
             self.write_content(entry, files)
             self.updates += 1
             print(f"{'overwrote drifted' if drifted else 'updated'} {entry['path']}")
@@ -352,6 +358,24 @@ class Etc[R: Resources](Store[R]):
             self.mark(restart_action(unit))
         elif self.reloadable(unit):
             self.mark(reload_action(unit))
+
+    def mark_readers(self, entry: EtcEntry) -> None:
+        """Mark each unit that reads `entry` through its triggers, if its content changes."""
+        if self.same_content(entry):
+            return
+
+        for unit in self.desired["units"]:
+            if entry["name"] in unit["restartFiles"]:
+                self.mark(restart_action(unit["name"]))
+            elif entry["name"] in unit["reloadFiles"]:
+                self.mark(reload_action(unit["name"]))
+
+    def stale(self, names: list[str]) -> bool:
+        """Whether convergence changes the content of one of these entries."""
+        return any(
+            entry["name"] in names and not self.same_content(entry)
+            for entry in self.desired["etc"]
+        )
 
     def reloadable(self, name: str) -> bool:
         return any(

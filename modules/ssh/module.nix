@@ -76,9 +76,10 @@ in
       # A change reloads sshd; open sessions stay.
       systemd.services.sshd = lib.mkIf arch {
         package = "openssh";
-        reloadTriggers = map (name: config.environment.etc.${name}.trigger) (
-          [ "ssh/sshd_config.d/00-nix-config.conf" ] ++ map keyFile (builtins.attrNames keys)
-        );
+        reloadFiles = [
+          "ssh/sshd_config.d/00-nix-config.conf"
+        ]
+        ++ map keyFile (builtins.attrNames keys);
       };
       nixos.modules = [
         {

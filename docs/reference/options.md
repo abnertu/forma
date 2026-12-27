@@ -2113,6 +2113,20 @@ Declared Arch package that supplies this unit. A plan can preview its unit befor
 - Type: `attribute set of (boolean or signed integer or string or list of string)`
 - Default: `{ }`
 
+### `systemd.paths.<name>.reloadFiles`
+
+Like `restartFiles`, but for `reloadTriggers` and a reload.
+
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "demo.conf"
+  ]
+  ```
+
 ### `systemd.paths.<name>.reloadTriggers`
 
 Values whose change reloads the running unit. A restart for `restartTriggers`
@@ -2127,6 +2141,22 @@ Units that this unit requires.
 
 - Type: `list of string`
 - Default: `[ ]`
+
+### `systemd.paths.<name>.restartFiles`
+
+Names of `environment.etc` entries that the unit reads when it starts.
+The content of each enabled one comes first in `restartTriggers`. On Arch, the repair of an entry
+whose content drifted restarts the running unit too.
+
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "demo.conf"
+  ]
+  ```
 
 ### `systemd.paths.<name>.restartIfChanged`
 
@@ -2227,6 +2257,20 @@ Declared Arch package that supplies this unit. A plan can preview its unit befor
 - Type: `null or string matching the pattern [a-zA-Z0-9@._+][a-zA-Z0-9@._+-]*`
 - Default: `null`
 
+### `systemd.services.<name>.reloadFiles`
+
+Like `restartFiles`, but for `reloadTriggers` and a reload.
+
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "demo.conf"
+  ]
+  ```
+
 ### `systemd.services.<name>.reloadTriggers`
 
 Values whose change reloads the running unit. A restart for `restartTriggers`
@@ -2241,6 +2285,22 @@ Units that this unit requires.
 
 - Type: `list of string`
 - Default: `[ ]`
+
+### `systemd.services.<name>.restartFiles`
+
+Names of `environment.etc` entries that the unit reads when it starts.
+The content of each enabled one comes first in `restartTriggers`. On Arch, the repair of an entry
+whose content drifted restarts the running unit too.
+
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "demo.conf"
+  ]
+  ```
 
 ### `systemd.services.<name>.restartIfChanged`
 
@@ -2341,6 +2401,20 @@ Declared Arch package that supplies this unit. A plan can preview its unit befor
 - Type: `null or string matching the pattern [a-zA-Z0-9@._+][a-zA-Z0-9@._+-]*`
 - Default: `null`
 
+### `systemd.sockets.<name>.reloadFiles`
+
+Like `restartFiles`, but for `reloadTriggers` and a reload.
+
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "demo.conf"
+  ]
+  ```
+
 ### `systemd.sockets.<name>.reloadTriggers`
 
 Values whose change reloads the running unit. A restart for `restartTriggers`
@@ -2355,6 +2429,22 @@ Units that this unit requires.
 
 - Type: `list of string`
 - Default: `[ ]`
+
+### `systemd.sockets.<name>.restartFiles`
+
+Names of `environment.etc` entries that the unit reads when it starts.
+The content of each enabled one comes first in `restartTriggers`. On Arch, the repair of an entry
+whose content drifted restarts the running unit too.
+
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "demo.conf"
+  ]
+  ```
 
 ### `systemd.sockets.<name>.restartIfChanged`
 
@@ -2455,6 +2545,20 @@ Declared Arch package that supplies this unit. A plan can preview its unit befor
 - Type: `null or string matching the pattern [a-zA-Z0-9@._+][a-zA-Z0-9@._+-]*`
 - Default: `null`
 
+### `systemd.timers.<name>.reloadFiles`
+
+Like `restartFiles`, but for `reloadTriggers` and a reload.
+
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "demo.conf"
+  ]
+  ```
+
 ### `systemd.timers.<name>.reloadTriggers`
 
 Values whose change reloads the running unit. A restart for `restartTriggers`
@@ -2469,6 +2573,22 @@ Units that this unit requires.
 
 - Type: `list of string`
 - Default: `[ ]`
+
+### `systemd.timers.<name>.restartFiles`
+
+Names of `environment.etc` entries that the unit reads when it starts.
+The content of each enabled one comes first in `restartTriggers`. On Arch, the repair of an entry
+whose content drifted restarts the running unit too.
+
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "demo.conf"
+  ]
+  ```
 
 ### `systemd.timers.<name>.restartIfChanged`
 
@@ -2548,6 +2668,20 @@ Declared Arch package that supplies this unit. A plan can preview its unit befor
 - Type: `null or string matching the pattern [a-zA-Z0-9@._+][a-zA-Z0-9@._+-]*`
 - Default: `null`
 
+### `systemd.units.<name>.reloadFiles`
+
+Like `restartFiles`, but for `reloadTriggers` and a reload.
+
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "demo.conf"
+  ]
+  ```
+
 ### `systemd.units.<name>.reloadTriggers`
 
 Values whose change reloads the running unit. A restart for `restartTriggers`
@@ -2555,6 +2689,22 @@ takes precedence. With `restartIfChanged = false`, a change of the unit file rel
 
 - Type: `list of anything`
 - Default: `[ ]`
+
+### `systemd.units.<name>.restartFiles`
+
+Names of `environment.etc` entries that the unit reads when it starts.
+The content of each enabled one comes first in `restartTriggers`. On Arch, the repair of an entry
+whose content drifted restarts the running unit too.
+
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "demo.conf"
+  ]
+  ```
 
 ### `systemd.units.<name>.restartIfChanged`
 

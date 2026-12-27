@@ -82,10 +82,8 @@ in
       systemd.services.${unit} = service // {
         # A change reloads the table in one transaction; it never restarts.
         restartIfChanged = false;
-        reloadTriggers = [
-          cfg.ruleset
-          service
-        ];
+        reloadFiles = [ "${unit}.nft" ];
+        reloadTriggers = [ service ];
       };
       systemd.services.${fallback} = {
         description = "Nacre nftables firewall fallback that drops input and forwarding";

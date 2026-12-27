@@ -36,6 +36,10 @@ class UnitEntry(TypedDict):
     triggers: str | None
     # sha256 of reloadTriggers, or None without them.
     reloads: str | None
+    # The environment.etc names whose content the triggers cover. A drifted one
+    # keeps the hashes, so its repair restarts or reloads the unit by its name.
+    restartFiles: list[str]
+    reloadFiles: list[str]
     # False keeps the running unit through an upgrade of its package.
     restartIfChanged: bool
 
