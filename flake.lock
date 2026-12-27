@@ -26,16 +26,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1797502386,
-        "narHash": "sha256-fSE6EMMV0PaNbusNPowGrisFoKT+GV14Z6MO9crgbj8=",
+        "lastModified": 1798366734,
+        "narHash": "sha256-b6EPkXziUr6WgqRDe09PBcMbMbYhik2WaMD22hv8LRo=",
         "owner": "abnertu",
         "repo": "gitlab-runnerctl",
-        "rev": "3c5b4bfa8262aafda9542b00d6511f5eb934eb8d",
+        "rev": "78eb1d1feaddf8adefb2ff5a740d8a81eab32f48",
         "type": "github"
       },
       "original": {
         "owner": "abnertu",
-        "ref": "v0.8.0",
+        "ref": "v0.10.2",
         "repo": "gitlab-runnerctl",
         "type": "github"
       }

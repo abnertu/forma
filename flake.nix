@@ -47,7 +47,7 @@
     };
 
     gitlab-runner = {
-      url = "github:abnertu/gitlab-runnerctl?ref=v0.8.0";
+      url = "github:abnertu/gitlab-runnerctl?ref=v0.10.2";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nix-adapter.follows = "nix-adapter";
     };

@@ -96,7 +96,7 @@ let
     useradd = "${pkgs.shadow}/bin/useradd";
     passwd = "${pkgs.shadow}/bin/passwd";
     usermod = "${pkgs.shadow}/bin/usermod";
-    runuser = "${pkgs.util-linux}/bin/runuser";
+    setpriv = "${pkgs.util-linux}/bin/setpriv";
     loginctl = "${pkgs.systemd}/bin/loginctl";
     systemctl = "${pkgs.systemd}/bin/systemctl";
     userdel = "${pkgs.shadow}/bin/userdel";
