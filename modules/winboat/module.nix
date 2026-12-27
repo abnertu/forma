@@ -47,7 +47,7 @@ let
         type = types.listOf types.str;
         default = [ ];
         example = [ "/S" ];
-        description = "Arguments of the installer, each passed as one argument. Include the no-restart switch of the installer.";
+        description = "Arguments of the installer, each passed as one argument. The NSIS directory argument, such as `/D=C:\\Program Files\\Example`, must be the last one and needs no quotes. Include the no-restart switch of the installer.";
       };
       installed = lib.mkOption {
         type = types.nonEmptyStr;

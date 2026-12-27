@@ -247,6 +247,10 @@ function Test-StringList($Value) {
     $true
 }
 
+# The installation directory of an NSIS installer. NSIS takes all text after
+# /D= as the path, so it stands unquoted at the end of the command line.
+function Test-DirectoryArgument([string]$Value) { $Value.StartsWith('/D=', [System.StringComparison]::Ordinal) }
+
 function Test-Manifest($Manifest) {
     $problems = New-Object System.Collections.ArrayList
     if (-not (Test-Keys $Manifest @('schemaVersion', 'apps', 'registry') 'the manifest' $problems)) { return $problems }
@@ -281,6 +285,9 @@ function Test-Manifest($Manifest) {
                 [void]$problems.Add("$where.verify has the unknown key '$($verify[0])'")
             }
             if (-not (Test-StringList $app.arguments)) { [void]$problems.Add("$where.arguments is not a list of strings") }
+            elseif (@($app.arguments | Select-Object -SkipLast 1 | Where-Object { Test-DirectoryArgument $_ }).Count -gt 0) {
+                [void]$problems.Add("$where.arguments has an argument after /D=")
+            }
             if (-not ($app.installed -is [string]) -or $app.installed -eq '') { [void]$problems.Add("$where.installed is not a path") }
         }
     }
@@ -315,6 +322,19 @@ function Test-Manifest($Manifest) {
 }
 
 # Apps.
+
+# The command line of an interactive start, as ShellExecuteEx gives it: the
+# quoted path, the arguments and one trailing space. Some installers take
+# another branch when their parameters lack that space. After a directory
+# argument it would belong to the path.
+function Get-CommandLine([string]$File, [string[]]$Arguments) {
+    $line = '"' + $File + '" '
+    foreach ($argument in $Arguments) {
+        if (Test-DirectoryArgument $argument) { return $line + $argument }
+        $line += (ConvertTo-Argument $argument) + ' '
+    }
+    $line
+}
 
 # Quotes one argument by the rules of CommandLineToArgvW.
 function ConvertTo-Argument([string]$Value) {
@@ -469,10 +489,7 @@ function Install-App($App, [string]$Work) {
         $entry.reason = Test-Installer $App $file
         if ($entry.reason) { return $entry }
         Initialize-Job
-        # The command line of an interactive start, as ShellExecuteEx gives
-        # it: the quoted path, the arguments and one trailing space. Some
-        # installers take another branch when their parameters lack it.
-        $commandLine = ((@('"' + $file + '"') + @($App.arguments | ForEach-Object { ConvertTo-Argument $_ })) -join ' ') + ' '
+        $commandLine = Get-CommandLine $file $App.arguments
         # A neutral working directory, so that a started app does not hold
         # the download directory.
         $neutral = [System.IO.Path]::GetTempPath()

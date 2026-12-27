@@ -134,6 +134,17 @@ Sign-in to each app stays manual.
 Set `installed` to a path that only a complete installation creates.
 The launcher of an app can exist after an incomplete installation.
 The installer gets the command line of an interactive start: the quoted program path, the declared arguments and one trailing space.
+Each argument with a space gets quotes, except the directory argument of NSIS.
+To set the directory of an NSIS installer, declare `/D=` and the path as the last argument, without quotes:
+
+```nix
+arguments = [
+  "/S"
+  "/D=C:\\Program Files\\Example"
+];
+```
+
+The command line then ends with the path. The build fails when another argument follows `/D=`.
 Windows runs each session of the installed user elevated, so an installer always has administrator rights.
 
 Pass the no-restart switch of each installer in `arguments`.

@@ -816,6 +816,7 @@ $Tests['manifest'] = {
         'no-verify' = { param($m) $m.apps[0]['verify'] = @{} }
         'wide-dword' = { param($m) $m.registry[0]['value'] = 4294967296 }
         'type-list' = { param($m) $m.registry[0]['type'] = @('dword') }
+        'early-directory' = { param($m) $m.apps[0]['arguments'] = @('/D=C:\Program Files\X', '/S') }
         'empty-line' = { param($m) $m.registry[0]['type'] = 'multiString'; $m.registry[0]['value'] = @('line', '') }
     }
     # The unchanged manifest is valid, so each variant fails for its change.
@@ -992,11 +993,14 @@ $Tests['empty'] = {
 }
 
 # Each installer gets the command line of an interactive start: its path in
-# double quotes, the arguments and one trailing space.
+# double quotes, the arguments and one trailing space. The directory argument
+# of NSIS ends the command line without quotes.
 $Tests['command-line'] = {
     $case = New-Case 'command-line'
-    $runs = [ordered]@{ 'with-arguments' = @('/S', '/quiet'); 'no-arguments' = @() }
-    $expected = @{ 'with-arguments' = ' /S /quiet '; 'no-arguments' = ' ' }
+    $runs = [ordered]@{ 'with-arguments' = @('/S', '/quiet'); 'no-arguments' = @()
+        'directory' = @('/S', '/label=a b', '/D=C:\Program Files\X') }
+    $expected = @{ 'with-arguments' = ' /S /quiet '; 'no-arguments' = ' '
+        'directory' = ' /S "/label=a b" /D=C:\Program Files\X' }
     $failures = @()
     foreach ($name in $runs.Keys) {
         Add-Served $case "$name.exe" 'signed' | Out-Null

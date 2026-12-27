@@ -266,6 +266,12 @@ let
       message = "programs.winboat.guest.apps names must differ in more than case";
     }
     {
+      assertion = lib.all (
+        app: app.arguments == [ ] || !lib.any (lib.hasPrefix "/D=") (lib.init app.arguments)
+      ) (builtins.attrValues guest.apps);
+      message = "programs.winboat.guest.apps arguments can hold /D= only as the last one, because the installer takes all text after it as the directory";
+    }
+    {
       # The v2 merge of attrsOf ignores a check on its names, so no type holds this rule.
       assertion = lib.all (key: builtins.match "(HKCU|HKLM)\\\\[^\\\\].*" key != null) (
         builtins.attrNames guest.registry

@@ -1580,7 +1580,7 @@ Apps that a new Windows installation in WinBoat installs at its first desktop, i
 
 ### `programs.winboat.guest.apps.<name>.arguments`
 
-Arguments of the installer, each passed as one argument. Include the no-restart switch of the installer.
+Arguments of the installer, each passed as one argument. The NSIS directory argument, such as `/D=C:\Program Files\Example`, must be the last one and needs no quotes. Include the no-restart switch of the installer.
 
 - Type: `list of string`
 - Default: `[ ]`

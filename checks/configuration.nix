@@ -227,6 +227,13 @@ let
       type = "multiString";
       value = "line";
     };
+    early-directory.programs.winboat.guest.apps.extra = guestApp // {
+      verify.signer = "Extra";
+      arguments = [
+        "/D=C:\\Extra"
+        "/S"
+      ];
+    };
     app-case.programs.winboat.guest.apps.Nacre-Fixture-Signed = guestApp // {
       verify.signer = "Extra";
     };
