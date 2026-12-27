@@ -60,6 +60,7 @@ def unit(name, triggers=None, reloads=None, restart_files=(), reload_files=()):
 def group(version="1"):
     """An authored server and a packaged proxy, whose files hold `version`."""
     config, site = f"config {version}\n", f"site {version}\n"
+
     return {
         "group": "demo",
         "label": "Demo",
@@ -134,6 +135,7 @@ class Harness(unittest.TestCase):
         )
         (root / "etc/proxy").mkdir()
         (root / "etc/proxy/main").write_text(DEFAULT)
+
         return machine
 
     def path(self, name):
@@ -146,6 +148,7 @@ class GroupTests(Harness):
         before = self.machine.native_state()
         with self.assertRaisesRegex(Conflict, message):
             self.machine.deploy(manifest)
+
         self.assertEqual(self.machine.native_state(), before)
 
     def test_absent_selector_means_not_ready_only_before_the_first_deployment(self):
@@ -241,6 +244,7 @@ class GroupTests(Harness):
                     # systemd tried to start the unit before it reported.
                     self.host.starts[args[2]] += error is Conflict
                     raise error
+
                 return run(*args, **kwargs)
 
             return patch.object(self.host, "run", wrapped)
@@ -257,6 +261,7 @@ class GroupTests(Harness):
         self.host.silent.add("http://127.0.0.1:8080/")
         with self.assertRaisesRegex(Conflict, "demo does not answer"):
             self.machine.deploy(group())
+
         self.assertEqual(self.host.serve, {})
 
     def test_missing_unit_stops_the_run_before_its_first_change(self):
@@ -292,6 +297,7 @@ class GroupTests(Harness):
         def change_after():
             ready = preflight()
             self.path("etc/proxy/main").write_text("custom\n")
+
             return ready
 
         self.host.owners["/etc/proxy/main"] = "proxy"
@@ -300,6 +306,7 @@ class GroupTests(Harness):
             self.assertRaisesRegex(Conflict, "changed after preflight"),
         ):
             adapter.converge()
+
         self.assertEqual(self.host.running, {})
 
     def test_foreign_serve_route_stops_the_run_and_stays(self):
@@ -334,6 +341,7 @@ class GroupTests(Harness):
         self.assert_stops(undeclared(), f"nacre forget {record}")
         with self.assertRaisesRegex(Conflict, f"nacre forget {record}"):
             self.machine.adapter(group()).purge_check()
+
         self.machine.adapter({**undeclared(), "forget": record}).forget()
         self.machine.deploy(undeclared())
         self.assertEqual(self.path("etc/proxy/site").read_text(), "edited\n")
@@ -395,6 +403,7 @@ class InterruptedTests(Harness):
                 event()
                 result = call(*args, **kwargs)
                 event()
+
                 return result
 
             return wrapped
@@ -408,6 +417,7 @@ class InterruptedTests(Harness):
                 action()
             except Stop:
                 return True
+
         return False
 
     def assert_recovers(self, before, first, last):

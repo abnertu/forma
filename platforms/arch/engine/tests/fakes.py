@@ -49,6 +49,7 @@ class Host(FakeNative):
         code, out = handler(*args[1:])
         if code and check:
             raise Conflict(f"fake native failed: {args}")
+
         return FakeProcess(stdout=out, returncode=code)
 
     def systemctl(self, *args):
@@ -56,6 +57,7 @@ class Host(FakeNative):
         if verb == "daemon-reload":
             directory = self.root / "etc/systemd/system"
             self.loaded = {p.name: p.read_text() for p in directory.glob("*.service")}
+
             return 0, ""
 
         name = units[0]
@@ -103,6 +105,7 @@ class Host(FakeNative):
                 for port, target in self.serve.items()
             }
             tcp = {str(port): {"HTTPS": True} for port in self.serve}
+
             return 0, json.dumps(
                 {**({"TCP": tcp, "Web": web} if tcp else {}), **self.other_serve}
             )
@@ -112,6 +115,7 @@ class Host(FakeNative):
             del self.serve[port]
         else:
             self.serve[port] = args[-1]
+
         return 0, ""
 
     def curl(self, *args):
@@ -121,6 +125,7 @@ class Host(FakeNative):
         owner = self.owners.get(name)
         if query == "-Qqo":
             return (0, owner) if owner else (1, "")
+
         return 0, f"{name} 1.0"
 
 
@@ -148,6 +153,7 @@ class Machine:
         path = self.root / name.lstrip("/")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
+
         return path
 
     def adapter(self, manifest):
@@ -172,6 +178,7 @@ class Machine:
     def native_state(self):
         """What the host runs and holds, without the records of Nacre."""
         etc = self.root / "etc"
+
         return {
             "files": {
                 str(p.relative_to(etc)): p.read_text()

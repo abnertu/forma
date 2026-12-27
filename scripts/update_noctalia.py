@@ -66,7 +66,9 @@ def archived(archive: str, package: str) -> bool:
     except urllib.error.HTTPError as error:
         if error.code == 404:
             return False
+
         raise
+
     with tarfile.open(fileobj=io.BytesIO(content)) as database:
         return any(name.split("/")[0] == package for name in database.getnames())
 
@@ -76,6 +78,7 @@ def order(version: str, release: str) -> tuple[list[int], list[int]]:
     for part in (version, release):
         if not re.fullmatch(r"\d+(\.\d+)*", part):
             raise SystemExit(f"cannot compare the Noctalia release {version}-{release}")
+
     return [int(n) for n in version.split(".")], [int(n) for n in release.split(".")]
 
 
@@ -94,6 +97,7 @@ def applies(patch: Path, tree: Path, *options: str) -> bool:
         result = subprocess.run(
             command, cwd=tree, stdin=stream, stdout=subprocess.DEVNULL, check=False
         )
+
     return result.returncode == 0
 
 
@@ -111,6 +115,7 @@ def remaining(patches: list[str], directory: Path, source: Path) -> list[str]:
                 kept.append(name)
             elif not applies(patch, tree, "--dry-run", "--reverse"):
                 raise SystemExit(f"{name} does not apply; rebase it by hand")
+
     return kept
 
 
@@ -137,6 +142,7 @@ def main() -> None:
             "compare it with modules/noctalia/module.nix, then set archPackaging "
             f"to {packaging_digest(pkgbuild)}"
         )
+
     prefetch = subprocess.run(
         ["nix", "flake", "prefetch", "--json", f"{SOURCE}/v{version}"],
         check=True,
@@ -161,6 +167,7 @@ def main() -> None:
     pin_file.write_text(json.dumps(pin, indent=2) + "\n")
     for name in dropped:
         (directory / name).unlink()
+
     print(f"{version}-{release}")
 
 

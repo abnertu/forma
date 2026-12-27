@@ -39,10 +39,13 @@ def original_content(original: Original) -> Content:
     """
     if sum(key in original for key in ("text", "base64", "target")) != 1:
         raise Conflict(f"the saved original of {original['path']} is invalid")
+
     if "target" in original:
         return ("link", original["target"])
+
     if "base64" in original:
         return ("file", base64.b64decode(original["base64"]))
+
     return ("file", original.get("text", "").encode())
 
 
@@ -59,12 +62,14 @@ class Etc[R: Resources](Store[R]):
         gid = self.group_id(entry["group"])
         if gid is None:
             raise Conflict(f"group {entry['group']} of {entry['path']} does not exist")
+
         return Files(self.files.root, (self.files.identity[0], gid))
 
     def desired_content(self, entry: EtcEntry) -> Content:
         """What `entry` declares: its text, the bytes of its source, or its target."""
         if entry["target"] is not None:
             return ("link", entry["target"])
+
         if entry["source"] is not None:
             source = entry["source"]
             if source not in self.sources:
@@ -72,12 +77,15 @@ class Etc[R: Resources](Store[R]):
                     info = os.stat(source)
                     if not stat.S_ISREG(info.st_mode):
                         raise OSError
+
                     self.sources[source] = Path(source).read_bytes()
                 except OSError:
                     raise Conflict(
                         f"the source of {entry['path']} is not a readable file: {source}"
                     ) from None
+
             return ("file", self.sources[source])
+
         return ("file", (entry["text"] or "").encode())
 
     @staticmethod
@@ -87,6 +95,7 @@ class Etc[R: Resources](Store[R]):
     def matches(self, entry: EtcEntry, files: Files) -> bool:
         """Whether the path holds `entry` with its mode and identity."""
         current = self.state(entry["path"])
+
         return current == (
             self.desired_content(entry),
             self.entry_mode(entry),
@@ -96,6 +105,7 @@ class Etc[R: Resources](Store[R]):
     def same_content(self, entry: EtcEntry) -> bool:
         """Whether the path holds the content of `entry`, with any mode and owner."""
         current = self.state(entry["path"])
+
         return current is not None and current[0] == self.desired_content(entry)
 
     def rewritten(self, entry: EtcEntry) -> bool:
@@ -108,6 +118,7 @@ class Etc[R: Resources](Store[R]):
         kind, value = self.desired_content(entry)
         if kind == "link":
             return files.write_link(entry["path"], cast(str, value))
+
         return files.write_bytes(
             entry["path"], cast(bytes, value), self.entry_mode(entry)
         )
@@ -116,6 +127,7 @@ class Etc[R: Resources](Store[R]):
         """Raise `Conflict` if a target resolves into the Nix store."""
         if entry["target"] is None:
             return
+
         resolved = Path(os.path.realpath(self.files.root / entry["target"].lstrip("/")))
         stores = (Path(STORE), self.files.root / STORE.lstrip("/"))
         if any(resolved == store or resolved.is_relative_to(store) for store in stores):
@@ -128,6 +140,7 @@ class Etc[R: Resources](Store[R]):
     def recorded(record: FileRecord, current: FileState) -> bool:
         """Whether `current` is the state that `record` left."""
         content, mode, uid, gid = current
+
         return (content_digest(content), mode, uid, gid) == (
             record["sha256"],
             int(record["mode"], 8),
@@ -141,6 +154,7 @@ class Etc[R: Resources](Store[R]):
     def withdrawn(self, purge: bool = False) -> list[FileRecord]:
         """The records that the manifest no longer declares; all of them on purge."""
         desired = {} if purge else self.desired_entries()
+
         return [record for key, record in self.records.items() if key not in desired]
 
     def package_owner(self, name: str) -> tuple[str, str] | None:
@@ -148,8 +162,10 @@ class Etc[R: Resources](Store[R]):
         owner = self.run("pacman", "-Qqo", name, check=False)
         if owner.returncode != 0:
             return None
+
         package = owner.stdout.strip()
         query = self.run("pacman", "-Q", package, check=False).stdout.split()
+
         return package, query[1] if len(query) > 1 else ""
 
     def check_withdrawn(self, record: FileRecord) -> None:
@@ -169,6 +185,7 @@ class Etc[R: Resources](Store[R]):
     def interrupted_write(self, key: str, current: FileState) -> bool:
         """Whether an earlier run wrote `current` and stopped before its record."""
         intent = self.intent()
+
         return (
             intent is not None
             and intent["key"] == key
@@ -181,6 +198,7 @@ class Etc[R: Resources](Store[R]):
         self.check_target(entry)
         if file_key(entry["name"]) in self.records:
             return
+
         current = self.state(entry["path"])
         if (
             current is None
@@ -217,6 +235,7 @@ class Etc[R: Resources](Store[R]):
         for record in self.withdrawn(purge):
             if file_key(record["name"]) != busy:
                 self.check_withdrawn(record)
+
         if not purge:
             for entry in self.desired["etc"]:
                 self.check_declared(entry, converging)
@@ -229,6 +248,7 @@ class Etc[R: Resources](Store[R]):
         intent = self.intent()
         if intent is None:
             return
+
         key = intent["key"]
         if intent["op"] == "write" and "record" in intent:
             record = intent["record"]
@@ -252,6 +272,7 @@ class Etc[R: Resources](Store[R]):
     def saved_original(self, record: FileRecord) -> Original | None:
         if record["original"] is None:
             return None
+
         return cast(
             "Original | None", load_json(self.files, record["original"], "original")
         )
@@ -277,8 +298,10 @@ class Etc[R: Resources](Store[R]):
                 original["text"] = cast(bytes, value).decode()
             except UnicodeDecodeError:
                 original["base64"] = base64.b64encode(cast(bytes, value)).decode()
+
         saved = original_name(name)
         save_json(self.files, saved, original)
+
         return saved
 
     def drop(self, key: str) -> None:
@@ -301,6 +324,7 @@ class Etc[R: Resources](Store[R]):
         files = self.entry_files(entry)
         if record is not None and self.matches(entry, files):
             return
+
         current = self.state(entry["path"])
         drifted = (
             record is not None
@@ -313,6 +337,7 @@ class Etc[R: Resources](Store[R]):
             original = None
         else:
             original = self.save_original(entry["path"], current)
+
         new: FileRecord = {
             "kind": "file",
             "name": entry["name"],
@@ -336,6 +361,7 @@ class Etc[R: Resources](Store[R]):
             self.write_content(entry, files)
             self.updates += 1
             print(f"{'overwrote drifted' if drifted else 'updated'} {entry['path']}")
+
         self.records[key] = new
         self.save_receipt()
         self.clear_intent()
@@ -400,16 +426,20 @@ class Etc[R: Resources](Store[R]):
             # An authored unit stops before its file goes away; a drop-in only reloads.
             self.systemd.disable(unit, now=True)
             self.actions += 1
+
         if self.state(record["path"]) is not None:
             if unit is not None:
                 # Before the removal, so an interrupted run still reloads systemd.
                 self.mark("units")
+
             if record["original"] is None:
                 self.remove(record["path"])
                 print(f"removed {record['path']}")
             else:
                 self.restore(record)
+
             self.updates += 1
+
         self.drop(key)
         self.clear_intent()
 
@@ -417,6 +447,7 @@ class Etc[R: Resources](Store[R]):
         original = self.saved_original(record)
         if original is None:
             raise Conflict(f"the saved original of {record['path']} is missing")
+
         files = Files(self.files.root, (self.files.identity[0], original["gid"]))
         kind, value = original_content(original)
         if kind == "link":
@@ -425,6 +456,7 @@ class Etc[R: Resources](Store[R]):
             files.write_bytes(
                 original["path"], cast(bytes, value), int(original["mode"], 8)
             )
+
         if original["uid"] != self.files.identity[0]:
             os.chown(
                 files.path(original["path"], symlink_leaf=True),
@@ -432,6 +464,7 @@ class Etc[R: Resources](Store[R]):
                 original["gid"],
                 follow_symlinks=False,
             )
+
         print(f"restored {record['path']}")
         if original["package"]:
             owner = self.package_owner(record["path"])
@@ -447,6 +480,7 @@ class Etc[R: Resources](Store[R]):
         for record in self.withdrawn():
             if self.state(record["path"]) is None:
                 continue
+
             original = self.saved_original(record)
             stops = record["unit"] is not None and not record["dropin"]
             removal = (
@@ -454,8 +488,10 @@ class Etc[R: Resources](Store[R]):
             )
             note = f"restore original from {original['date']}" if original else removal
             changes.append(Change("~", f"{record['path']} ({note})"))
+
         for entry in self.desired["etc"]:
             changes.append(self.plan_entry(entry))
+
         return changes
 
     def plan_entry(self, entry: EtcEntry) -> Change:
@@ -466,8 +502,10 @@ class Etc[R: Resources](Store[R]):
             files = self.entry_files(entry)
         except Conflict:
             return Change("~", f"{path} (group {entry['group']} does not exist yet)")
+
         if current is None:
             return Change("+", path)
+
         if record is None:
             note = (
                 "adopt as Nacre's"
@@ -480,4 +518,5 @@ class Etc[R: Resources](Store[R]):
             note = "drifted, overwrite"
         else:
             note = "content differs"
+
         return Change("~", f"{path} ({note})")

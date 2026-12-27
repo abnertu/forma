@@ -47,7 +47,9 @@ def load() -> Lock:
     lock = cast(Lock, json.loads(LOCK.read_text()))
     if set(lock) != set(Lock.__annotations__):
         raise SystemExit(f"{LOCK}: expected the keys {', '.join(Lock.__annotations__)}")
+
     datetime.date.fromisoformat(lock["snapshot"])
+
     return lock
 
 
@@ -57,6 +59,7 @@ def mirrorlist(lock: Lock) -> str:
     servers = "".join(
         f"Server = {archive}/{date}/$repo/os/$arch\n" for archive in ARCHIVES
     )
+
     return f"CacheServer = {lock['mirror']}\n{servers}"
 
 
@@ -67,11 +70,13 @@ def image_before(snapshot: datetime.date) -> str:
     """
     with urllib.request.urlopen(TAGS, timeout=60) as response:
         tags = cast(list[Tag], json.load(response)["results"])
+
     for tag in tags:
         # base-YYYYMMDD.0.BUILD; base-devel and the moving tags do not match.
         match = re.fullmatch(r"base-(\d{8})\.\d+\.\d+", tag["name"])
         if match and datetime.datetime.strptime(match[1], "%Y%m%d").date() < snapshot:
             return f"{REPOSITORY}@{tag['digest']}"
+
     raise SystemExit("no archlinux image before the archive date")
 
 

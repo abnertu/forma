@@ -33,6 +33,7 @@ printf '{"hash": "sha256-new", "storePath": "%s"}' "$FAKE_SOURCE"
 def lines(*changed: str) -> str:
     """A file whose lines are far enough apart for separate hunks."""
     names = {name.lower(): name for name in changed}
+
     return "".join(
         f"{names.get(word, word)}\n" + "".join(f"{word}{n}\n" for n in range(8))
         for word in ("alpha", "beta", "gamma")
@@ -93,6 +94,7 @@ class UpdateNoctaliaTest(unittest.TestCase):
         for side, text in (("a", old), ("b", new)):
             (self.root / side).mkdir(exist_ok=True)
             (self.root / side / "file").write_text(text)
+
         diff = subprocess.run(
             ["diff", "-u", "a/file", "b/file"],
             cwd=self.root,
@@ -132,6 +134,7 @@ class UpdateNoctaliaTest(unittest.TestCase):
         with tarfile.open(fileobj=stream, mode="w:gz") as database:
             for package in packages:
                 database.addfile(tarfile.TarInfo(f"{package}/desc"))
+
         Archive.database, Archive.status = stream.getvalue(), status
 
     def source(self, text: str) -> None:
@@ -197,6 +200,7 @@ class UpdateNoctaliaTest(unittest.TestCase):
                 result = self.run_script()
                 self.assertEqual((result.returncode, result.stdout), (0, ""))
                 self.assertEqual(self.state(), before)
+
         self.archive(status=503)
         self.assert_refused("503")
         # A patch that does not fit is reported before the wait.

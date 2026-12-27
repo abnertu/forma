@@ -67,6 +67,7 @@ def content_digest(content: Content) -> str:
     """The record digest: of the bytes of a file, or of the target of a link."""
     if content[0] == "file":
         return hashlib.sha256(content[1]).hexdigest()
+
     return hashlib.sha256(content[1].encode()).hexdigest()
 
 
@@ -126,10 +127,13 @@ class Store[R: Resources](BaseAdapter[R]):
         path = self.files.path(name, symlink_leaf=True)
         if not os.path.lexists(path):
             return False
+
         if not path.is_symlink() and not path.is_file():
             raise Conflict(f"managed path is not a regular file: {name}")
+
         path.unlink()
         self.files.sync_dir(path.parent)
+
         return True
 
     def group_id(self, group: str) -> int | None:
@@ -138,6 +142,7 @@ class Store[R: Resources](BaseAdapter[R]):
             fields = line.split(":")
             if len(fields) >= 3 and fields[0] == group and fields[2].isdigit():
                 return int(fields[2])
+
         return None
 
     def load_receipt(self) -> Receipt | None:
@@ -153,6 +158,7 @@ class Store[R: Resources](BaseAdapter[R]):
                 "reloads": {},
                 "state": {},
             }
+
         return self._receipt
 
     @property
@@ -173,6 +179,7 @@ class Store[R: Resources](BaseAdapter[R]):
         path = self.files.path(name, symlink_leaf=True)
         if not os.path.lexists(path):
             return None
+
         info = path.lstat()
         content: Content
         if stat.S_ISLNK(info.st_mode):
@@ -183,6 +190,7 @@ class Store[R: Resources](BaseAdapter[R]):
             mode = stat.S_IMODE(info.st_mode)
         else:
             raise Conflict(f"{name} is not a regular file or symlink")
+
         return content, mode, info.st_uid, info.st_gid
 
     @property
@@ -218,6 +226,7 @@ class Store[R: Resources](BaseAdapter[R]):
         result = self.run("pacman", "-Q", name, check=False)
         if result.returncode == 0:
             return result.stdout.strip()
+
         if self.package_missing(name):
             return ""
 
@@ -228,8 +237,10 @@ class Store[R: Resources](BaseAdapter[R]):
             template = unit.partition("@")[0] + "@" + Path(unit).suffix
             path = f"/usr/lib/systemd/system/{template}"
             owner = self.run("pacman", "-Qqo", path, check=False)
+
         if owner.returncode != 0:
             raise Conflict(
                 f"cannot find the installed provider of {name} for {unit}: {owner.stderr.strip()}"
             )
+
         return self.run("pacman", "-Q", owner.stdout.strip()).stdout.strip()

@@ -35,6 +35,7 @@ class Units[R: Resources](Etc[R]):
                 key,
                 {"kind": "unit", "name": name, "enabled": enabled, "active": running},
             )
+
         self.converge_unit(name)
         # A socket restart that stopped after its stops still has units to start.
         if not running and self.saved_triggered(name) is None:
@@ -67,6 +68,7 @@ class Units[R: Resources](Etc[R]):
             elif restart and running:
                 self.restart_and_settle(unit)
                 self.actions += 1
+
                 continue
             elif (reload or self.pending(reload_action(name))) and running:
                 # Before the reload: a run that stops after it leaves a unit whose
@@ -74,7 +76,9 @@ class Units[R: Resources](Etc[R]):
                 self.mark(reload_action(name))
                 self.systemd.reload(name)
                 self.actions += 1
+
             self.settle(unit)
+
         self.forget_withdrawn_units(declared)
 
     def restart_and_settle(self, unit: UnitEntry) -> None:
@@ -94,6 +98,7 @@ class Units[R: Resources](Etc[R]):
         if self.lost_restart(name):
             # Its reasons are settled already, so a failure needs one again.
             markers.setdefault(restart_action(name), "")
+
         self.files.write(self.marker(invocation_action(name)), self.invocation(name))
         self.record_applied(unit)
         try:
@@ -103,16 +108,20 @@ class Units[R: Resources](Etc[R]):
                 # A socket restart can leave a newer list of units to start.
                 if not self.pending(action):
                     self.files.write(self.marker(action), contents)
+
             self.apply("triggers", name, triggers)
             self.apply("reloads", name, reloads)
             self.clear(invocation_action(name))
+
             raise
+
         self.clear(restart_action(name))
         self.clear(invocation_action(name))
 
     def invocation(self, name: str) -> str:
         """The InvocationID of the present or last run of `name`."""
         props = self.systemd.show(name, properties=["InvocationID"])
+
         return props.get("InvocationID", "")
 
     def lost_restart(self, name: str) -> bool:
@@ -120,6 +129,7 @@ class Units[R: Resources](Etc[R]):
         action = invocation_action(name)
         if not self.pending(action):
             return False
+
         return self.files.read(self.marker(action)) == self.invocation(name)
 
     def forget_withdrawn_units(self, declared: dict[str, UnitEntry]) -> None:
@@ -128,6 +138,7 @@ class Units[R: Resources](Etc[R]):
             if name not in declared:
                 self.apply("triggers", name, None)
                 self.apply("reloads", name, None)
+
         for action in ("restart-", "reload-", "upgrade-", "invocation-"):
             prefix = f"{self.marker_prefix}{action}"
             for marker in self.files.path(STATE).glob(f"{prefix}*.pending"):
@@ -161,10 +172,12 @@ class Units[R: Resources](Etc[R]):
         applied = self.receipt[kind]
         if applied.get(name) == wanted:
             return
+
         if wanted is None:
             del applied[name]
         else:
             applied[name] = wanted
+
         self.save_receipt()
 
     def stopping_triggers(self, name: str) -> list[str] | None:
@@ -175,9 +188,11 @@ class Units[R: Resources](Etc[R]):
         """
         if not name.endswith(".socket"):
             return None
+
         props = self.systemd.show(name, properties=["Accept", "Triggers"])
         if props.get("Accept") == "yes":
             return None
+
         return props.get("Triggers", "").split()
 
     def restart_unit(self, name: str) -> None:
@@ -185,6 +200,7 @@ class Units[R: Resources](Etc[R]):
         if triggered is None:
             self.systemd.restart(name)
             return
+
         active = [
             unit
             for unit in triggered
@@ -195,6 +211,7 @@ class Units[R: Resources](Etc[R]):
         self.systemd.stop(name)
         for unit in triggered:
             self.systemd.stop(unit)
+
         self.start_socket(name, active)
 
     def saved_triggered(self, name: str) -> list[str] | None:
@@ -202,14 +219,17 @@ class Units[R: Resources](Etc[R]):
         text = self.files.read(self.marker(restart_action(name))).strip()
         if not text:
             return None
+
         try:
             saved = json.loads(text)
         except json.JSONDecodeError:
             saved = None
+
         if not isinstance(saved, list) or not all(
             isinstance(unit, str) for unit in cast(list[Any], saved)
         ):
             raise Conflict(f"invalid restart marker of {name}")
+
         return cast(list[str], saved)
 
     def start_socket(self, name: str, triggered: list[str]) -> None:
@@ -223,7 +243,9 @@ class Units[R: Resources](Etc[R]):
         action = upgrade_action(unit["name"])
         if package is None or not unit["restartIfChanged"] or not self.pending(action):
             return False
+
         before = self.files.read(self.marker(action)).strip()
+
         return before != self.package_version(package, unit["name"])
 
     def plan_restart(self, unit: UnitEntry) -> list[Change]:
@@ -249,9 +271,11 @@ class Units[R: Resources](Etc[R]):
                 return [
                     Change("+", f"enable and start {name} after installing {package}")
                 ]
+
         changes = self.plan_unit(name) if unit["start"] else []
         if not self.systemctl_ok("is-active", "--quiet", name):
             return changes
+
         if reason := self.restart_reason(unit, authored):
             changes.append(Change("~", f"{self.restart_label(name)} ({reason})"))
         elif reason := self.reload_reason(unit, authored):
@@ -296,6 +320,7 @@ class Units[R: Resources](Etc[R]):
                 "is-active", "--quiet", name
             )
             verbs = ["enable"] * (not enabled) + ["start"] * (not active)
+
             return [
                 Change("~", f"{' and '.join(verbs)} {name} after its earlier owner")
             ]
@@ -343,6 +368,7 @@ class Units[R: Resources](Etc[R]):
         triggered = self.stopping_triggers(name) or []
         if any(self.systemctl_ok("is-active", "--quiet", unit) for unit in triggered):
             return f"restart {name} and its service"
+
         return f"restart {name}"
 
     def purge_units(self, network: bool) -> None:
@@ -357,6 +383,7 @@ class Units[R: Resources](Etc[R]):
                 and self.systemctl_ok("is-enabled", "--quiet", name)
             ):
                 self.systemd.disable(name, now=True)
+
         for key in self.state_withdrawn("unit", set(), purge=True):
             if (self.state_records[key]["name"] in NETWORK_UNITS) == network:
                 self.restore_unit(key)
@@ -383,8 +410,10 @@ class Units[R: Resources](Etc[R]):
         verbs: list[str] = []
         if not record["enabled"] and self.systemctl_ok("is-enabled", "--quiet", name):
             verbs.append("disable")
+
         if not record["active"] and self.systemctl_ok("is-active", "--quiet", name):
             verbs.append("stop")
+
         return verbs
 
     def restore_unit(self, key: str) -> None:
@@ -394,12 +423,14 @@ class Units[R: Resources](Etc[R]):
                 self.systemd.disable(name)
             else:
                 self.systemd.stop(name)
+
             self.actions += 1
             print(
                 f"{verb}d {name}, as before Nacre"
                 if verb == "disable"
                 else f"stopped {name}, as before Nacre"
             )
+
         self.drop_state(key)
 
     def withdraw_units(self) -> None:
@@ -417,6 +448,7 @@ class Units[R: Resources](Etc[R]):
             for key in self.state_withdrawn("unit", started, purge=False)
             for verb in self.unit_changes(key)
         ]
+
         return changes + [
             Change("~", f"reload {name}, as before Nacre")
             for name in self.reloads_withdrawn({unit["name"] for unit in units})
@@ -443,6 +475,7 @@ class Units[R: Resources](Etc[R]):
     def reload_markers(self) -> set[str]:
         """The units with a pending reload."""
         prefix = f"{self.marker_prefix}{reload_action('')}"
+
         return {
             marker.name.removeprefix(prefix).removesuffix(".pending")
             for marker in self.files.path(STATE).glob(f"{prefix}*.pending")
@@ -460,5 +493,6 @@ class Units[R: Resources](Etc[R]):
             self.systemd.reload(name)
             self.actions += 1
             print(f"reloaded {name}, as before Nacre")
+
         for name in set(self.receipt["reloads"]) - declared:
             self.apply("reloads", name, None)
