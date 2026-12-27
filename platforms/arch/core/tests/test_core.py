@@ -161,6 +161,8 @@ class Fake(FakeNative):
         self.triggers: dict[str, list[str]] = {}
         self.restarts: collections.Counter[str] = collections.Counter()
         self.reloads: collections.Counter[str] = collections.Counter()
+        # systemd gives each start of a unit a new invocation.
+        self.starts: collections.Counter[str] = collections.Counter()
         self.sysctl: dict[str, str] = {}
         self.sysctl_modules: dict[str, str] = {}
         # The capability that each binary carries.
@@ -291,6 +293,7 @@ class Fake(FakeNative):
         return (
             f"LoadState=loaded\nActiveState={active}\nUnitFileState={enabled}\n"
             f"Accept={accept}\nTriggers={' '.join(self.triggers.get(name, []))}\n"
+            f"InvocationID={self.starts[name]}\n"
         )
 
     def systemctl(self, rest):
@@ -315,6 +318,7 @@ class Fake(FakeNative):
                 module is None or (self.root / "sys/module" / module).is_dir()
             )
             self.restarts[units[0]] += verb == "restart"
+            self.starts[units[0]] += 1
         elif verb == "stop":
             unit["active"] = False
         elif verb not in ("daemon-reload", "reload"):

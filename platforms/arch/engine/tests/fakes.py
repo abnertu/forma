@@ -1,6 +1,7 @@
 # pyright: standard
 """A fake host for group tests: systemd, Tailscale Serve, curl and pacman."""
 
+import collections
 import copy
 import json
 import os
@@ -25,6 +26,8 @@ class Host(FakeNative):
         # What each running unit loaded: its unit file, then its other files.
         self.running: dict[str, list[str | None]] = {}
         self.loaded: dict[str, str | None] = {}
+        # How often each unit started. systemd gives each start a new invocation.
+        self.starts: collections.Counter[str] = collections.Counter()
         self.absent: set[str] = set()
         self.serve: dict[int, str] = {}
         # Parts of the Serve status beside the routes of this node.
@@ -69,6 +72,7 @@ class Host(FakeNative):
             self.running.pop(name, None)
         elif verb == "restart" or (verb == "start" and name not in self.running):
             self.running[name] = [self.loaded.get(name), *self.files(name)]
+            self.starts[name] += 1
         elif verb == "reload":
             self.running[name][1:] = self.files(name)
 
@@ -86,6 +90,7 @@ class Host(FakeNative):
             f"LoadState={'not-found' if name in self.absent else 'loaded'}\n"
             f"ActiveState={'active' if active else 'inactive'}\n"
             f"UnitFileState={'enabled' if enabled else 'disabled'}\n"
+            f"InvocationID={self.starts[name]}\n"
         )
 
     def tailscale(self, _serve, *args):

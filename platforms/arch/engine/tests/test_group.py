@@ -14,7 +14,6 @@ from unittest.mock import patch
 sys.path[:0] = [str(Path(__file__).resolve().parents[2])]
 sys.path[:0] = [str(Path(__file__).resolve().parent)]
 
-from engine.group import GroupAdapter  # noqa: E402
 from fakes import Machine  # noqa: E402
 from nix_adapter import Conflict  # noqa: E402
 
@@ -225,10 +224,34 @@ class GroupTests(Harness):
         config.chmod(0o600)
         site.chmod(0o600)
         plan = [change.text for change in self.machine.adapter(group()).plan()]
-        self.assertFalse(any("restart" in line or "reload" in line for line in plan), plan)
+        self.assertFalse(
+            any("restart" in line or "reload" in line for line in plan), plan
+        )
         self.machine.deploy(group())
         self.assertEqual(self.restarts(), [])
         self.assertEqual(config.stat().st_mode & 0o777, 0o644)
+
+    def test_lost_restart_that_fails_stays_pending(self):
+        self.machine.deploy(group())
+        run = self.host.run
+
+        def restart(error):
+            def wrapped(*args, **kwargs):
+                if args[:2] == ("systemctl", "restart"):
+                    # systemd tried to start the unit before it reported.
+                    self.host.starts[args[2]] += error is Conflict
+                    raise error
+                return run(*args, **kwargs)
+
+            return patch.object(self.host, "run", wrapped)
+
+        for error in (Stop, Conflict):
+            with restart(error), self.assertRaises(error):
+                self.machine.deploy(group("2"))
+
+        self.host.calls.clear()
+        self.machine.deploy(group("2"))
+        self.assertIn(("restart", "demo.service"), self.restarts())
 
     def test_silent_service_stops_the_run_before_its_route(self):
         self.host.silent.add("http://127.0.0.1:8080/")
@@ -346,6 +369,10 @@ def start_proxy(machine):
     machine.host.systemctl("start", "proxy.service")
 
 
+# What each deployment declares, for its plan.
+DECLARED = {install: group, change: lambda: group("2"), withdraw: undeclared}
+
+
 class InterruptedTests(Harness):
     """A run that stops at any point reaches the same state on the next run."""
 
@@ -353,16 +380,14 @@ class InterruptedTests(Harness):
         """Run `action`, and stop before event `stop_at`; True if it stopped.
 
         An event is each native change and each replaced or removed file, with
-        the moment after it. The gap between the settled hashes and the restart
-        that follows is no event: a stop there loses the restart.
+        the moment after it.
         """
         events = 0
-        restarting = False
 
         def event():
             nonlocal events
-            events += not restarting
-            if events == stop_at and not restarting:
+            events += 1
+            if events == stop_at:
                 raise Stop
 
         def around(call):
@@ -374,24 +399,8 @@ class InterruptedTests(Harness):
 
             return wrapped
 
-        run, restart = self.host.run, GroupAdapter.restart_and_settle
-
-        def native(*args, **kwargs):
-            nonlocal restarting
-            if args[:2] == ("systemctl", "restart"):
-                result = run(*args, **kwargs)
-                restarting = False
-                return result
-            return around(run)(*args, **kwargs)
-
-        def settle(adapter, unit):
-            nonlocal restarting
-            restarting = True
-            restart(adapter, unit)
-
         with (
-            patch.object(self.host, "run", native),
-            patch.object(GroupAdapter, "restart_and_settle", settle),
+            patch.object(self.host, "run", around(self.host.run)),
             patch("os.replace", around(os.replace)),
             patch("pathlib.Path.unlink", around(Path.unlink)),
         ):
@@ -418,7 +427,17 @@ class InterruptedTests(Harness):
                     action(machine)
 
                 stopped = self.interrupted(lambda m=machine: first(m), stop_at)
-                last(machine)
+                if last in DECLARED:
+                    planned = machine.adapter(DECLARED[last]()).plan()
+                    self.host.calls.clear()
+                    last(machine)
+                    for call in self.host.calls:
+                        if call[:2] == ("systemctl", "restart"):
+                            line = f"restart {call[2]}"
+                            self.assertTrue(any(line in c.text for c in planned))
+                else:
+                    last(machine)
+
                 self.assertEqual(machine.native_state(), expected.native_state())
 
         self.assertGreater(stop_at, 10)

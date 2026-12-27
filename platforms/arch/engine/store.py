@@ -42,6 +42,15 @@ def reload_action(unit: str) -> str:
     return f"reload-{unit}"
 
 
+def invocation_action(unit: str) -> str:
+    """The pending action of a restart that systemd may not have accepted yet.
+
+    The marker holds the InvocationID of `unit` before the restart. Each start
+    changes that ID, so a unit that still has it lost its restart.
+    """
+    return f"invocation-{unit}"
+
+
 # The content of a path: the bytes of a regular file, or a symlink target.
 type Content = tuple[Literal["file"], bytes] | tuple[Literal["link"], str]
 

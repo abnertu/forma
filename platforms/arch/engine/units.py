@@ -11,7 +11,12 @@ from nix_adapter import Change, Conflict
 from engine.etc import Etc
 from engine.receipts import STATE, load_receipt
 from engine.schema import EtcEntry, Resources, UnitEntry
-from engine.store import reload_action, restart_action, upgrade_action
+from engine.store import (
+    invocation_action,
+    reload_action,
+    restart_action,
+    upgrade_action,
+)
 
 # Units that carry the deploying session; purge stops them last.
 NETWORK_UNITS = frozenset({"NetworkManager.service", "tailscaled.service"})
@@ -41,7 +46,8 @@ class Units[R: Resources](Etc[R]):
         A restart also applies changed reload triggers. Record the applied
         hashes and clear the markers before a restart: systemd finishes a
         restart job even when it ends the session that runs the deployment,
-        such as SSH over Tailscale, so a rerun must not restart again. A
+        such as SSH over Tailscale, so a rerun must not restart again. The
+        invocation marker tells a rerun whether systemd took the job. A
         restart that fails stays pending.
         """
         declared = {unit["name"]: unit for unit in self.desired["units"]}
@@ -50,6 +56,7 @@ class Units[R: Resources](Etc[R]):
                 self.changed("triggers", name, unit["triggers"])
                 or self.pending(restart_action(name))
                 or self.upgraded(unit)
+                or self.lost_restart(name)
             )
             reload = self.changed("reloads", name, unit["reloads"])
             running = self.systemctl_ok("is-active", "--quiet", name)
@@ -84,7 +91,11 @@ class Units[R: Resources](Etc[R]):
             )
             if self.pending(action)
         }
-        self.settle(unit)
+        if self.lost_restart(name):
+            # Its reasons are settled already, so a failure needs one again.
+            markers.setdefault(restart_action(name), "")
+        self.files.write(self.marker(invocation_action(name)), self.invocation(name))
+        self.record_applied(unit)
         try:
             self.restart_unit(name)
         except Conflict:
@@ -94,8 +105,22 @@ class Units[R: Resources](Etc[R]):
                     self.files.write(self.marker(action), contents)
             self.apply("triggers", name, triggers)
             self.apply("reloads", name, reloads)
+            self.clear(invocation_action(name))
             raise
         self.clear(restart_action(name))
+        self.clear(invocation_action(name))
+
+    def invocation(self, name: str) -> str:
+        """The InvocationID of the present or last run of `name`."""
+        props = self.systemd.show(name, properties=["InvocationID"])
+        return props.get("InvocationID", "")
+
+    def lost_restart(self, name: str) -> bool:
+        """Whether an earlier run settled `name` and stopped before its restart."""
+        action = invocation_action(name)
+        if not self.pending(action):
+            return False
+        return self.files.read(self.marker(action)) == self.invocation(name)
 
     def forget_withdrawn_units(self, declared: dict[str, UnitEntry]) -> None:
         """Withdrawn units keep no hashes and have nothing left to restart or reload."""
@@ -103,7 +128,7 @@ class Units[R: Resources](Etc[R]):
             if name not in declared:
                 self.apply("triggers", name, None)
                 self.apply("reloads", name, None)
-        for action in ("restart-", "reload-", "upgrade-"):
+        for action in ("restart-", "reload-", "upgrade-", "invocation-"):
             prefix = f"{self.marker_prefix}{action}"
             for marker in self.files.path(STATE).glob(f"{prefix}*.pending"):
                 unit = marker.name.removeprefix(prefix).removesuffix(".pending")
@@ -111,7 +136,12 @@ class Units[R: Resources](Etc[R]):
                     marker.unlink()
 
     def settle(self, unit: UnitEntry) -> None:
-        """Record the hashes of `unit` and clear its pending markers."""
+        """Record that the running `unit` has all that Nacre applied."""
+        self.record_applied(unit)
+        self.clear(invocation_action(unit["name"]))
+
+    def record_applied(self, unit: UnitEntry) -> None:
+        """Record the hashes of `unit` and clear the reasons to restart or reload it."""
         name = unit["name"]
         self.apply("triggers", name, unit["triggers"])
         self.apply("reloads", name, unit["reloads"])
@@ -275,7 +305,7 @@ class Units[R: Resources](Etc[R]):
     def restart_reason(self, unit: UnitEntry, authored: EtcEntry | None) -> str | None:
         """Why convergence restarts a running unit, or None."""
         name = unit["name"]
-        if self.pending(restart_action(name)):
+        if self.pending(restart_action(name)) or self.lost_restart(name):
             return "pending"
 
         if self.changed("triggers", name, unit["triggers"]):
