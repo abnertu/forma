@@ -95,11 +95,21 @@ unless `arch.snapshot` is set.
 ### `arch.paccache.enable`
 
 Whether the `paccache.timer` of `pacman-contrib` runs. Each week it removes package
-files from `/var/cache/pacman/pkg`; three versions of each package stay. It makes
-`pacman-contrib` a required package. NixOS ignores it.
+files from `/var/cache/pacman/pkg`; `arch.paccache.keep` versions of each package stay.
+It makes `pacman-contrib` a required package. NixOS ignores it.
 
 - Type: `boolean`
 - Default: `true`
+
+### `arch.paccache.keep`
+
+How many versions of each package `paccache.timer` keeps. Nacre then manages
+`/etc/conf.d/pacman-contrib`. Null leaves that file alone, and three versions stay.
+NixOS ignores it.
+
+- Type: `null or (positive integer, meaning >0)`
+- Default: `null`
+- Example: `1`
 
 ### `arch.snapshot`
 

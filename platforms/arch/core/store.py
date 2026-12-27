@@ -36,7 +36,7 @@ class CoreStore(Units[CoreRequest]):
 
         lines = self.files.read(NIX_CONF).splitlines()
         if (
-            "# BEGIN nix-config settings" in lines
+            self.block_lines("settings")[0] in lines
             and RECEIPT_LINE not in lines
             and INSTALL_LINE not in lines
         ):

@@ -112,8 +112,18 @@ in
       default = true;
       description = ''
         Whether the `paccache.timer` of `pacman-contrib` runs. Each week it removes package
-        files from `/var/cache/pacman/pkg`; three versions of each package stay. It makes
-        `pacman-contrib` a required package. NixOS ignores it.
+        files from `/var/cache/pacman/pkg`; `arch.paccache.keep` versions of each package stay.
+        It makes `pacman-contrib` a required package. NixOS ignores it.
+      '';
+    };
+    paccache.keep = mkOption {
+      type = types.nullOr types.ints.positive;
+      default = null;
+      example = 1;
+      description = ''
+        How many versions of each package `paccache.timer` keeps. Nacre then manages
+        `/etc/conf.d/pacman-contrib`. Null leaves that file alone, and three versions stay.
+        NixOS ignores it.
       '';
     };
     snapshot = mkOption {
@@ -333,6 +343,15 @@ in
             ];
         adopt = baseline true;
       };
+      # paccache.service reads its arguments from this file of the package. A package
+      # upgrade replaces it, because pacman does not list it as a backup file.
+      # The next deployment writes it again.
+      "conf.d/pacman-contrib" =
+        lib.mkIf (config.arch.paccache.enable && config.arch.paccache.keep != null)
+          {
+            text = "PACCACHE_ARGS=-k${toString config.arch.paccache.keep}\n";
+            adopt = baseline true;
+          };
       # Derived from typed options at normal priority: change those options instead.
       "modules-load.d/nix-config-podman.conf" = {
         text = lib.concatMapStrings (module: "${module}\n") config.boot.kernelModules;

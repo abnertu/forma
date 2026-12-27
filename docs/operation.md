@@ -90,7 +90,7 @@ These items grow without a limit unless you remove them. Nacre removes the first
   - After `keepDays` days without a switch, only the current generation stays.
   - To collect once, run `sudo nix-collect-garbage --delete-older-than 30d`.
   - To collect the home profiles once, run `nix-collect-garbage --delete-older-than 30d`.
-- `arch.paccache.enable` runs `paccache.timer`, which keeps three versions of each package in `/var/cache/pacman/pkg`. `sudo paccache -rk1` and `sudo paccache -ruk0` remove more. A rollback downloads its packages from the archive of its `arch.snapshot` date, so it does not need the cache.
+- `arch.paccache.enable` runs `paccache.timer`, which keeps three versions of each package in `/var/cache/pacman/pkg`. `arch.paccache.keep` sets another count, through `/etc/conf.d/pacman-contrib`. An upgrade of `pacman-contrib` replaces that file, and the next deployment writes it again. `sudo paccache -rk1` and `sudo paccache -ruk0` remove more. A rollback downloads its packages from the archive of its `arch.snapshot` date, so it does not need the cache.
 
 Collection keeps each store path that a GC root names. `nix-store --gc --print-roots` lists the roots:
 
