@@ -212,6 +212,10 @@ def main() -> None:
     options = parser.parse_args()
 
     if options.command == "report":
+        # An empty reason is part of every issue, so `--once` would hide a failure.
+        if not options.reason.strip():
+            raise SystemExit("report needs a reason")
+
         if options.once and known(options.update, options.reason):
             print("An open issue has this failure.")
             return

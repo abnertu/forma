@@ -79,7 +79,9 @@ jobs:
 
       - name: Report a Failed Noctalia Update
         if: steps.update.outcome == 'failure' || (failure() && steps.land.outcome != 'failure')
-        run: python3 scripts/land_update.py Noctalia report --once "$(tail -n 20 "$RUNNER_TEMP/error" || echo "The update failed before its test.")"
+        run: |
+          reason=$(tail -n 20 "$RUNNER_TEMP/error") || reason=
+          python3 scripts/land_update.py Noctalia report --once "${reason:-The update failed before its test.}"
 
   update_flake_lock:
     name: Update and Land the Flake Inputs
@@ -127,7 +129,9 @@ jobs:
 
       - name: Report a Failed Input Update
         if: failure() && steps.land.outcome != 'failure'
-        run: python3 scripts/land_update.py "flake inputs" report "$(tail -n 20 "$RUNNER_TEMP/error" || echo "The update failed before its test.")"
+        run: |
+          reason=$(tail -n 20 "$RUNNER_TEMP/error") || reason=
+          python3 scripts/land_update.py "flake inputs" report "${reason:-The update failed before its test.}"
 
   report_winboat_release:
     name: Report a New WinBoat Release

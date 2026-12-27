@@ -118,9 +118,11 @@ class UpdateNoctaliaTest(unittest.TestCase):
             )
         )
 
-    def arch(self, version: str, release: str = "1", depends: str = "bash") -> None:
+    def arch(
+        self, version: str, release: str = "1", depends: str = "bash", epoch: int = 0
+    ) -> None:
         (self.root / "arch.json").write_text(
-            json.dumps({"pkgver": version, "pkgrel": release})
+            json.dumps({"pkgver": version, "pkgrel": release, "epoch": epoch})
         )
         directory = self.root / f"packaging/{version}-{release}"
         directory.mkdir(parents=True, exist_ok=True)
@@ -190,6 +192,12 @@ class UpdateNoctaliaTest(unittest.TestCase):
     def test_changed_arch_packaging_stops_the_update(self) -> None:
         self.arch("5.10.0", release="2", depends="bash cairo")
         self.assert_refused("Arch changed the PKGBUILD")
+
+    def test_release_with_an_epoch_stops_the_update(self) -> None:
+        # The epoch makes this release newer than the pin, although its version is not.
+        self.arch("5.8.0", epoch=1)
+        self.archive("noctalia-1:5.8.0-1")
+        self.assert_refused("epoch 1")
 
     def test_release_waits_until_the_archive_date_holds_it(self) -> None:
         before = self.state()

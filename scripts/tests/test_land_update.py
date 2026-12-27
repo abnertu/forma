@@ -183,6 +183,14 @@ class LandUpdateTest(unittest.TestCase):
         self.assertEqual(self.script("report", "--once", "no network"), 1)
         self.assertEqual(self.script("report", "no network", event="schedule"), 1)
 
+    def test_a_report_without_a_reason_opens_no_issue(self) -> None:
+        for reason in ("", " \n"):
+            for event in ("schedule", "workflow_dispatch"):
+                with self.subTest(reason=reason, event=event):
+                    status = self.script("report", "--once", reason, event=event)
+                    self.assertNotEqual(status, 0)
+                    self.assertEqual(self.issues(), [])
+
     def test_a_run_without_a_result_stops_at_the_deadline(self) -> None:
         # The fake numbers two runs for each workflow; the ISO test is the third.
         link = "https://example.invalid/runs/5"

@@ -3,8 +3,8 @@
 Reads the version of extra/noctalia and rewrites modules/noctalia/source.json.
 A patch that the new source contains leaves the series, and its file goes away.
 Each other patch must apply without fuzz. The run stops and changes no file
-when a patch does not apply, or when Arch changed its packaging, because
-module.nix follows that packaging by hand.
+when a patch does not apply, when the release has an epoch, or when Arch changed
+its packaging, because module.nix follows that packaging by hand.
 
 Prints the new package release, or nothing when the pin is current. It also
 prints nothing while the archive date that arch_pin.py locks next lacks the
@@ -46,6 +46,7 @@ class Pin(TypedDict):
 class Release(TypedDict):
     pkgver: str
     pkgrel: str
+    epoch: int
 
 
 def fetch(url: str) -> str:
@@ -132,6 +133,13 @@ def main() -> None:
     pin = cast(Pin, json.loads(pin_file.read_text()))
     arch = cast(Release, json.loads(fetch(options.arch_url)))
     version, release = arch["pkgver"], arch["pkgrel"]
+    # An epoch outranks the version, and neither the pin nor module.nix holds one.
+    if arch["epoch"] != 0:
+        raise SystemExit(
+            f"Noctalia {version}-{release} has epoch {arch['epoch']} in Arch; "
+            "add the epoch to modules/noctalia by hand"
+        )
+
     if order(version, release) <= order(pin["version"], pin["archRelease"]):
         return
 
