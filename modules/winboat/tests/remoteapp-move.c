@@ -36,7 +36,6 @@ int main(void)
 	rdpUpdate update = WINPR_C_ARRAY_INIT;
 	rdpWindowUpdate window_update = WINPR_C_ARRAY_INIT;
 	RailClientContext rail = WINPR_C_ARRAY_INIT;
-	Window window = None;
 
 	xfc.common.context.settings = freerdp_settings_new(0);
 	xfc.display = XOpenDisplay(nullptr);
@@ -52,28 +51,30 @@ int main(void)
 	xfc.log = WLog_Get("com.freerdp.client.x11.test.nacre-remoteapp-move");
 	xfc.screen = DefaultScreenOfDisplay(xfc.display);
 	xfc.depth = DefaultDepthOfScreen(xfc.screen);
+	xfc.visual = DefaultVisualOfScreen(xfc.screen);
+	xfc.vscreen.area.right = WINPR_ASSERTING_INT_CAST(UINT16, WidthOfScreen(xfc.screen) - 1);
+	xfc.vscreen.area.bottom = WINPR_ASSERTING_INT_CAST(UINT16, HeightOfScreen(xfc.screen) - 1);
 	xfc.drawable = RootWindowOfScreen(xfc.screen);
 	rail.ClientWindowMove = record_move;
 	if (!xf_rail_init(&xfc, &rail))
 		goto done;
 
-	window = XCreateSimpleWindow(xfc.display, xfc.drawable, 20, 30, 120, 100, 0, 0, 0);
-	XSelectInput(xfc.display, window, StructureNotifyMask);
+	/* The client creates and registers its window, so each lookup of an update works here. */
+	xfAppWindow* app = xf_rail_add_window(&xfc, 42, 20, 30, 120, 100, 0);
+	if (!app)
+	{
+		fprintf(stderr, "Setup: the client did not create its window.\n");
+		goto done;
+	}
+	app->windowOffsetX = 20;
+	app->windowOffsetY = 30;
+	app->windowWidth = 120;
+	app->windowHeight = 100;
+	app->is_mapped = TRUE;
+	const Window window = app->handle;
+	xf_rail_return_window(app, FALSE, FALSE);
 	XMapWindow(xfc.display, window);
 	XSync(xfc.display, False);
-	xfAppWindow app = WINPR_C_ARRAY_INIT;
-	app.xfc = &xfc;
-	app.windowId = 42;
-	app.handle = window;
-	app.x = app.windowOffsetX = 20;
-	app.y = app.windowOffsetY = 30;
-	app.width = app.windowWidth = 120;
-	app.height = app.windowHeight = 100;
-	app.is_mapped = TRUE;
-	/* The test fixture owns its window and app record. */
-	HashTable_ValueObject(xfc.railWindows)->fnObjectFree = nullptr;
-	if (!HashTable_Insert(xfc.railWindows, &app.windowId, &app))
-		goto done;
 
 	if (!configure(&xfc, window, 75, 90, 120, 100) || moves != 1 || last_move.windowId != 42 ||
 	    last_move.left != 75 || last_move.top != 90 || last_move.right != 195 ||
@@ -81,27 +82,22 @@ int main(void)
 	{
 		fprintf(stderr, "The unfocused move did not report its new RAIL bounds (%u reports).\n",
 		        moves);
-		goto free_pixmap;
+		goto done;
 	}
 	if (!configure(&xfc, window, 75, 90, 130, 100) || moves != 1)
 	{
 		fprintf(stderr, "The unfocused resize was reported before focus returned.\n");
-		goto free_pixmap;
+		goto done;
 	}
 	xfc.focused = TRUE;
 	if (!configure(&xfc, window, 75, 90, 140, 100) || moves != 2 || last_move.right != 215)
 	{
 		fprintf(stderr, "The focused resize did not report its new RAIL bounds.\n");
-		goto free_pixmap;
+		goto done;
 	}
 	result = 0;
-free_pixmap:
-	if (app.pixmap)
-		XFreePixmap(xfc.display, app.pixmap);
 done:
 	xf_rail_uninit(&xfc, &rail);
-	if (window != None)
-		XDestroyWindow(xfc.display, window);
 	if (xfc.display)
 		XCloseDisplay(xfc.display);
 	if (xfc.mutex)
