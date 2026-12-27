@@ -226,7 +226,8 @@ class SudoRefresh:
     The refresh only extends a timestamp that the operator opened at sudo's
     own prompt. One refusal ends it without a message, so a policy without
     a timestamp logs no refusal for each interval. A later successful
-    validation starts it again.
+    validation starts it again. A validation while a renewal is in flight
+    outlives the refusal of that renewal.
     """
 
     def __init__(self, sudo: str, interval: float):
@@ -236,10 +237,13 @@ class SudoRefresh:
         # The stop event of the running refresh, and its command in flight.
         self.stopping: threading.Event | None = None
         self.running: subprocess.Popen[bytes] | None = None
+        # Whether `start` was called since the last renewal began.
+        self.restarted = False
 
     def start(self) -> None:
-        """Start the refresh unless one runs."""
+        """Start the refresh, or keep the running one past a refusal in flight."""
         with self.lock:
+            self.restarted = True
             if self.stopping is None:
                 self.stopping = threading.Event()
                 threading.Thread(
@@ -257,16 +261,18 @@ class SudoRefresh:
                 with self.lock:
                     if stopping.is_set():
                         return
+                    self.restarted = False
                     process = self.running = renew_sudo(self.sudo)
                 ok = renewed(process)
             except Exception:
                 ok = False
             with self.lock:
+                if self.stopping is not stopping:
+                    return
                 self.running = None
-                if not ok and self.stopping is stopping:
+                if not ok and not self.restarted:
                     self.stopping = None
-            if not ok:
-                return
+                    return
 
     def stop(self) -> None:
         """End the refresh at once: kill and reap a command in flight."""

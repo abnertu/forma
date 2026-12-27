@@ -157,6 +157,28 @@ class SudoRefreshTests(unittest.TestCase):
             refresh.running = self.hold()
             refresh.stop()
 
+    def test_validation_during_a_refused_renewal_keeps_the_refresh(self):
+        renewals = self.root / "renewals"
+        sudo = self.root / "sudo"
+        # Each renewal is recorded first and refused only after a while.
+        sudo.write_text(f"#!/bin/sh\necho renewal >> {renewals}\nsleep 0.3\nexit 1\n")
+        sudo.chmod(0o755)
+
+        def recorded(count):
+            end = time.monotonic() + 5
+            while time.monotonic() < end:
+                if renewals.exists() and len(renewals.read_text().split()) >= count:
+                    return True
+                time.sleep(0.01)
+            return False
+
+        refresh = self.switch.SudoRefresh(str(sudo), 0.01)
+        self.addCleanup(refresh.stop)
+        refresh.start()
+        self.assertTrue(recorded(1))
+        refresh.start()
+        self.assertTrue(recorded(2))
+
     def test_failed_renewal_lets_a_later_validation_restart_the_refresh(self):
         renewals = self.root / "renewals"
         sudo = self.root / "sudo"
