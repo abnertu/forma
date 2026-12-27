@@ -23,7 +23,8 @@ $OtherSigner = 'Nacre Other Publisher'
 $RegistryRoot = 'Software\NacreFixture'
 $Scenarios = @('fixture', 'sha256', 'rerun', 'reject', 'isolate', 'restart-needed',
     'restart-started', 'timeout', 'late-child', 'stall', 'manifest', 'exception', 'redirect', 'held',
-    'survive', 'cleanup-left', 'work-root', 'unsaved', 'empty', 'command-line')
+    'survive', 'cleanup-left', 'work-root', 'unsaved', 'empty', 'command-line',
+    'time-set', 'time-unset', 'time-server', 'time-timeout')
 
 $Provisioner = Join-Path $PayloadDirectory 'provision.ps1'
 $FixtureManifest = Join-Path $PayloadDirectory 'manifest.json'
@@ -431,6 +432,8 @@ function New-Manifest($Apps, $Registry) {
 # the result and the elapsed time.
 # A -Temp path replaces the case's temporary directory. -BlockResult puts a
 # directory where result.json goes. -Environment sets variables for this run.
+# The run sets the clock from this machine, unless -Limits replaces the
+# server.
 function Invoke-Provisioner([string]$Case, $Manifest, [hashtable]$Limits = @{}, [string]$Temp, [switch]$BlockResult,
     [hashtable]$Environment = @{}) {
     $manifestPath = Join-Path $Case 'manifest.json'
@@ -441,7 +444,9 @@ function Invoke-Provisioner([string]$Case, $Manifest, [hashtable]$Limits = @{}, 
     if ($BlockResult) { New-Item -ItemType Directory -Path (Join-Path $resultDirectory 'result.json') -Force | Out-Null }
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $Provisioner,
         '-ManifestPath', $manifestPath, '-ResultDirectory', $resultDirectory)
-    foreach ($key in $Limits.Keys) { $arguments += @("-$key", [string]$Limits[$key]) }
+    $parameters = @{ TimeServer = '\\localhost' }
+    foreach ($key in $Limits.Keys) { $parameters[$key] = $Limits[$key] }
+    foreach ($key in $parameters.Keys) { $arguments += @("-$key", [string]$parameters[$key]) }
     $saved = @{ TEMP = $env:TEMP; TMP = $env:TMP; NACRE_PROVISION_TEST_ROOT = $env:NACRE_PROVISION_TEST_ROOT }
     foreach ($key in $Environment.Keys) { $saved[$key] = [System.Environment]::GetEnvironmentVariable($key) }
     foreach ($key in $Environment.Keys) { Set-Item -Path "env:$key" -Value $Environment[$key] }
@@ -1036,6 +1041,55 @@ $Tests['command-line'] = {
         if ($failures.Count -gt 0 -and $failures[-1].StartsWith("${name}:")) { $failures += "${name}: raw [$raw]" }
     }
     if ($failures.Count -gt 0) { Fail ($failures -join '; ') }
+}
+
+# The server is this machine, so its clock and the clock of the run agree.
+$Tests['time-set'] = {
+    $case = New-Case 'time-set'
+    $run = Invoke-Provisioner $case (New-Manifest @() @())
+    Assert-Exit $run $true
+    Assert-Warnings $run @()
+}
+
+function Assert-Warnings($Run, [string[]]$Expected) {
+    $warnings = @(Get-Field $Run.Result 'warnings' | Where-Object { $null -ne $_ })
+    Assert-Equal ($warnings -join ', ') ($Expected -join ', ') 'warnings'
+}
+
+# A clock that stays wrong is a warning: the entries still apply and the run
+# succeeds.
+function Test-WrongClock([string]$Name, [hashtable]$Limits, [string]$Expected) {
+    $case = New-Case $Name
+    if ($Limits['TimeTool']) {
+        $tool = Join-Path $case 'time tool.bat'
+        [System.IO.File]::WriteAllText($tool, $Limits['TimeTool'])
+        $Limits['TimeTool'] = $tool
+    }
+    $value = [ordered]@{ key = "HKCU\$RegistryRoot\$Name"; name = 'Value'; type = 'dword'; value = 1 }
+    $run = Invoke-Provisioner $case (New-Manifest @() @($value)) $Limits
+    Assert-Exit $run $true
+    Assert-RegistryValue $value
+    Assert-Warnings $run @($Expected)
+    $run
+}
+
+# The tool reports success and leaves a clock that is 30 s behind the server.
+$Tests['time-unset'] = {
+    $moved = Join-Path (Join-Path $Root 'time-unset') 'moved'
+    $tool = "@powershell.exe -NoProfile -Command `"Set-Date (Get-Date).AddSeconds(-30)`" >nul && echo moved>`"$moved`"`r`n@exit /b 0`r`n"
+    try { Test-WrongClock 'time-unset' @{ TimeTool = $tool } 'time-sync-failed' | Out-Null }
+    finally { if (Test-Path -LiteralPath $moved) { Set-Date (Get-Date).AddSeconds(30) | Out-Null } }
+    if (-not (Test-Path -LiteralPath $moved)) { throw 'the tool did not move the clock' }
+}
+
+$Tests['time-server'] = {
+    $run = Test-WrongClock 'time-server' @{ TimeServer = '\\nacre-fixture.invalid' } 'time-sync-failed'
+    Assert-Within $run 90
+}
+
+$Tests['time-timeout'] = {
+    $run = Test-WrongClock 'time-timeout' @{ TimeTool = "@ping -n 120 127.0.0.1 >nul`r`n"; TimeSyncTimeout = 5 } 'time-sync-timeout'
+    Assert-Within $run 60
 }
 
 # Setup, run, cleanup.

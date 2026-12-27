@@ -16,7 +16,13 @@ param(
     # Seconds until the installer process exits.
     [ValidateRange(1, 86400)][int]$InstallerTimeout = 1200,
     # Seconds until the installed path exists after the installer exits.
-    [ValidateRange(0, 86400)][int]$InstalledTimeout = 120
+    [ValidateRange(0, 86400)][int]$InstalledTimeout = 120,
+    # The Samba server of the container, which has the clock of the host.
+    [string]$TimeServer = '\\host.lan',
+    # The program that sets the clock from the server.
+    [string]$TimeTool = (Join-Path $env:SystemRoot 'System32\net.exe'),
+    # Seconds until the clock is set and compared.
+    [ValidateRange(1, 86400)][int]$TimeSyncTimeout = 60
 )
 
 Set-StrictMode -Version 2.0
@@ -189,11 +195,41 @@ public sealed class NixConfigInstallerJob : IDisposable {
 }
 '@
 
+$HostTimeSource = @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+
+// The clock of a server, without the regional format that `net time` prints.
+public static class NixConfigHostTime {
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
+    private static extern int NetRemoteTOD(string server, out IntPtr buffer);
+    [DllImport("netapi32.dll")]
+    private static extern int NetApiBufferFree(IntPtr buffer);
+
+    private static DateTime Query(string server) {
+        IntPtr buffer;
+        int status = NetRemoteTOD(server, out buffer);
+        if (status != 0) { throw new Win32Exception(status); }
+        // TIME_OF_DAY_INFO starts with the seconds since 1970, in UTC.
+        try { return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds((uint)Marshal.ReadInt32(buffer)); }
+        finally { NetApiBufferFree(buffer); }
+    }
+
+    public static DateTime Read(string server, int milliseconds) {
+        Task<DateTime> query = Task.Factory.StartNew(() => Query(server));
+        if (!query.Wait(milliseconds)) { throw new TimeoutException("the server did not answer in time"); }
+        return query.Result;
+    }
+}
+'@
+
 New-Item -ItemType Directory -Path $ResultDirectory -Force | Out-Null
 $LogPath = Join-Path $ResultDirectory 'provision.log'
 $ResultPath = Join-Path $ResultDirectory 'result.json'
 $Unsaved = $false
-$Result = [ordered]@{ schemaVersion = $SchemaVersion; manifest = 'valid'; problems = @(); entries = @() }
+$Result = [ordered]@{ schemaVersion = $SchemaVersion; manifest = 'valid'; problems = @(); warnings = @(); entries = @() }
 
 function Write-Log([string]$Message) {
     $line = '{0} {1}' -f ([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')), $Message
@@ -209,6 +245,12 @@ function Save-Result {
         Write-Log "could not save ${ResultPath}: $($_.Exception.GetBaseException().Message)"
         $script:Unsaved = $true
     }
+}
+
+# A warning does not change the exit status.
+function Add-Warning([string]$Name) {
+    $Result.warnings = @($Result.warnings) + @($Name)
+    Save-Result
 }
 
 function Add-Entry([System.Collections.IDictionary]$Entry) {
@@ -319,6 +361,47 @@ function Test-Manifest($Manifest) {
         }
     }
     $problems
+}
+
+# Sets the clock from the host one time. Windows Setup moves the clock when it
+# applies the time zone, and Windows Time gets no answer through rootless
+# Podman. An exit status of 0 proves no correct clock, so compare it too.
+function Sync-Time {
+    $job = $null
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $left = { [int][Math]::Max(0, $TimeSyncTimeout * 1000 - $watch.ElapsedMilliseconds) }
+    try {
+        Initialize-Job
+        Add-Type -TypeDefinition $HostTimeSource
+        # The first answer can take seconds, because it opens the connection.
+        [void][NixConfigHostTime]::Read($TimeServer, (& $left))
+        $reference = [NixConfigHostTime]::Read($TimeServer, (& $left))
+        # A stopwatch does not follow the clock.
+        $since = [System.Diagnostics.Stopwatch]::StartNew()
+        Write-Log "the clock differs from $TimeServer by $(Get-ClockDifference $reference $since) s"
+        $shell = Join-Path $env:SystemRoot 'System32\cmd.exe'
+        $job = New-Object NixConfigInstallerJob $shell, "`"$shell`" /d /s /c `"`"$TimeTool`" time $TimeServer /set /y`"", $env:SystemRoot
+        if (-not $job.WaitForExit((& $left))) {
+            [void]$job.Terminate(30000)
+            throw (New-Object TimeoutException "$TimeTool did not end in time")
+        }
+        $difference = Get-ClockDifference $reference $since
+        if ($job.ExitCode -ne 0) { throw "$TimeTool exited with $($job.ExitCode)" }
+        if ([Math]::Abs($difference) -ge 5) { throw "the clock still differs by $difference s" }
+        Write-Log "the clock is set from $TimeServer"
+    } catch {
+        $cause = $_.Exception.GetBaseException()
+        Write-Log "could not set the clock: $($cause.Message)"
+        Add-Warning $(if ($cause -is [TimeoutException]) { 'time-sync-timeout' } else { 'time-sync-failed' })
+    } finally {
+        if ($job) { $job.Dispose() }
+    }
+}
+
+# Seconds from the clock of the server to the clock of Windows. The server had
+# the time Reference when the stopwatch Since started.
+function Get-ClockDifference([datetime]$Reference, $Since) {
+    [Math]::Round(([DateTime]::UtcNow - $Reference - $Since.Elapsed).TotalSeconds, 1)
 }
 
 # Apps.
@@ -443,7 +526,7 @@ function Remove-Directory([string]$Path) {
     }
 }
 
-# Compiles the job type once, at the first installer.
+# Compiles the job type once.
 function Initialize-Job {
     if (-not ('NixConfigInstallerJob' -as [type])) { Add-Type -TypeDefinition $JobSource }
 }
@@ -569,6 +652,9 @@ function Set-RegistryEntry($Value) {
 # Main.
 
 Write-Log "provisioning from $ManifestPath"
+# First, because the downloads check certificates against the clock, and each
+# installed file gets its date from it.
+Sync-Time
 try {
     $manifest = [System.IO.File]::ReadAllText($ManifestPath, $Utf8) | ConvertFrom-Json
     $problems = @(Test-Manifest $manifest)

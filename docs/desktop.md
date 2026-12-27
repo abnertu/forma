@@ -64,7 +64,7 @@ The guest server makes Windows read its virtual clock as UTC.
 It also gives each RemoteApp session the host time zone.
 The setting takes effect at the next Windows start.
 After that update, stop and start WinBoat once to correct an existing guest's clock.
-After a new installation, stop and start WinBoat once as well.
+A new installation takes the time from the host itself.
 Install each undeclared Windows app inside the virtual machine.
 Start installed apps from WinBoat.
 WinBoat uses its bundled FreeRDP client to show Windows apps in Hyprland.
@@ -91,8 +91,6 @@ To reinstall the Windows guest:
 2. Declared apps install themselves. Examine `C:\OEM\nix-config\result.json`.
 3. Install each undeclared app inside the virtual machine again.
 4. Sign in to each app.
-5. At the first Windows desktop, compare the Windows clock with the host clock.
-6. If the clocks differ, stop and start WinBoat once.
 
 #### WinBoat guest apps
 
@@ -115,7 +113,8 @@ programs.winboat.guest = {
 };
 ```
 
-The provisioner installs the apps in name order, then sets the registry values.
+The provisioner first sets the Windows clock from the host, with a time limit of 60 seconds.
+Then it installs the apps in name order and sets the registry values.
 It skips an app whose `installed` path exists.
 It downloads each installer over HTTPS. A redirect to a plain HTTP URL fails the app.
 It runs the installer only after the file passes `verify`.
@@ -180,6 +179,16 @@ A failed entry has one of these reasons:
 | `not-started` | An earlier failure stopped the app before it started. |
 | `unexpected-error` | An unexpected error occurred. The log holds the message. |
 | `registry-failed` | Windows did not set the registry value. |
+
+The `warnings` list holds problems that fail no entry:
+
+| Warning | Cause |
+| --- | --- |
+| `time-sync-failed` | Windows did not set its clock, or the clock still differs from the host by 5 seconds or more. |
+| `time-sync-timeout` | The clock was not set within the time limit. |
+
+After a clock warning, compare the Windows clock with the host clock.
+If the clocks differ, stop and start WinBoat once.
 
 `processesRemain: true` marks an app whose job processes did not end.
 `cleanup: "left"` marks an app whose download stayed, because a running process holds it.
