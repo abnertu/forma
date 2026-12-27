@@ -272,6 +272,7 @@ Limits:
 `desktop.noctalia.patch` is on by default. Set it to `false` to use the unpatched package.
 
 On Arch, `nacre upgrade system` builds the patched package with `makepkg` after the repository transaction. It runs the upstream tests first.
+In the release test of v0.30.0, a first deployment with this build took 1593 s on a virtual machine with four CPUs.
 The build follows the repository package: it adds a revision, such as `5.8.0-1.1` for `5.8.0-1`.
 Then pacman installs it, and the shell restarts.
 A failed build or test installs nothing.

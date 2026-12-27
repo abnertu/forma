@@ -29,6 +29,7 @@ Reboot from the target disk. Connect the installed system to the network.
 Sign in as the new user. Run `nacre-continue`.
 Review the deployment plan. Confirm the deployment.
 On a desktop machine, the first deployment also builds [the patched Noctalia](desktop.md#patched-noctalia).
+In the release test of v0.30.0, that deployment took 1593 s on a virtual machine with four CPUs.
 If the installer reports a kernel change, reboot. Then run `nacre-continue` again.
 The generated machine flake follows the release channel of the ISO launcher.
 
