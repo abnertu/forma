@@ -40,8 +40,8 @@ MEMORY = {False: 4096, True: 6144}
 DEPLOYMENT_LIMIT = {False: 2700, True: 4500}
 # The guest's launcher archive, whose release.json names the Nacre source.
 LAUNCHER = "/var/lib/nix-config/bootstrap/launcher.pyz"
-# The tries and the wait in seconds of the launcher source prefetch. Two tag
-# runs lost api.github.com for more than 1 s and less than 46 minutes.
+# The tries and the wait in seconds of the source prefetch. Three runs lost
+# api.github.com for more than 1 s and less than 46 minutes.
 PREFETCH_TRIES, PREFETCH_WAIT = 6, 30
 # The limit in seconds of each command of a download diagnosis.
 DIAGNOSIS_LIMIT = 20
@@ -129,10 +129,10 @@ def diagnose_download(guest, transcript, finished=False):
 
 
 def prefetch_command(archive, tries, wait):
-    """The shell command that fetches the Nacre source of ARCHIVE's release.json.
+    """The shell command that fetches the Nacre flake of ARCHIVE's release.json.
 
-    It makes up to TRIES tries, WAIT s apart, and prints the number of the try
-    that succeeded."""
+    It fetches the source with every input of its lock file. It makes up to TRIES
+    tries, WAIT s apart, and prints the number of the try that succeeded."""
     read = (
         "import json, sys, zipfile; "
         'print(json.loads(zipfile.ZipFile(sys.argv[1]).read("release.json"))["flake"])'
@@ -140,18 +140,22 @@ def prefetch_command(archive, tries, wait):
 
     return (
         f"ref=$(python3 -c {shlex.quote(read)} {shlex.quote(str(archive))}) && try=1 && "
-        f'until nix flake prefetch "$ref"; do '
+        f'until nix flake archive --no-update-lock-file "$ref"; do '
         f'if [ "$try" -ge {tries} ]; then exit 1; fi; sleep {wait}; try=$((try + 1)); done && '
         "printf '\\n%s%s:%s\\n' NACRE_PREFETCH_ TRY \"$try\""
     )
 
 
-def prefetch_launcher(guest):
-    """Fetch the launcher's Nacre source once, before its first use."""
+def prefetch_sources(guest):
+    """Fetch the launcher's Nacre flake and its inputs, before the first use.
+
+    The restored machine locks the same inputs. Its own Nacre source comes from
+    the runner. From here on the guest cannot reach the GitHub API, so an input
+    that this fetch misses fails each run, not only the run that loses GitHub."""
     command = prefetch_command(LAUNCHER, PREFETCH_TRIES, PREFETCH_WAIT)
     try:
         # Above the worst case: six fetches and five waits.
-        transcript = guest.shell(command, timeout=900)
+        transcript = guest.shell(command, timeout=1800)
     except CommandFailed as error:
         diagnose_download(guest, error.transcript, finished=True)
         raise
@@ -161,9 +165,21 @@ def prefetch_launcher(guest):
         raise RuntimeError(f"Expected the prefetch try\n{log_tail(transcript)}")
 
     print(
-        f"Fetched the launcher source on try {tries[-1].decode()} of {PREFETCH_TRIES}",
+        f"Fetched the launcher source and its inputs on try {tries[-1].decode()} "
+        f"of {PREFETCH_TRIES}",
         flush=True,
     )
+    guest.shell("echo '127.0.0.1 api.github.com' | sudo tee -a /etc/hosts >/dev/null")
+    guest.record = bytearray()
+
+
+def check_downloads(guest):
+    """Fail if a command after the prefetch lost a download.
+
+    It counts a command that recovered too, and prints no part of the transcript."""
+    lost = len(DOWNLOAD_ERROR.findall(ESCAPE.sub(b"", bytes(guest.record))))
+    if lost:
+        raise RuntimeError(f"Downloads that failed after the prefetch: {lost}")
 
 
 class QuietServer(http.server.SimpleHTTPRequestHandler):
@@ -392,6 +408,7 @@ class Guest:
             os.close(slave)
 
         self.pending = b""
+        self.record = bytearray()
         self.step = 0
 
     def __enter__(self):
@@ -440,6 +457,7 @@ class Guest:
                         f"Guest stopped waiting for {message!r}\n{self.tail()}"
                     )
 
+                self.record += block
                 self.pending = (self.pending + block)[-262144:]
 
         before, self.pending = self.pending.split(token, 1)
@@ -757,6 +775,10 @@ def reject_revisions(guest, revision, failures):
         guest.expect(reason, timeout=900, exited="NACRE_RESUME_EXIT")
         finish_resume(guest, status=1)
         guest.shell("test ! -e ~/.config/nacre")
+        # The first rejection prepared Nix and read no input of Nacre. A later
+        # one evaluates the machine, which reads them.
+        if index == 0:
+            prefetch_sources(guest)
 
     guest.shell(f"sudo cp /tmp/fixture-request.json {request}")
 
@@ -764,8 +786,6 @@ def reject_revisions(guest, revision, failures):
 def verify_recovery(guest, revision, lock_hash, failures):
     login(guest, "iso-restore")
     reject_revisions(guest, revision, failures)
-    # The rejected resumes prepared Nix; the next plan is the first launcher use.
-    prefetch_launcher(guest)
     begin_resume(guest)
     identity = "lsblk --noheadings --raw --output PTUUID,PARTUUID /dev/vda"
     checkout = (
@@ -931,12 +951,17 @@ def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=Fa
                 if revision:
                     with Guest(guest_command(case, firmware, memory=memory)) as guest:
                         verify_recovery(guest, revision, lock_hash, failures)
+                        check_downloads(guest)
 
                 with Guest(guest_command(case, firmware, memory=memory)) as guest:
                     resume(guest, revision, lock_hash, patched)
+                    if revision:
+                        check_downloads(guest)
 
                 with Guest(guest_command(case, firmware, memory=memory)) as guest:
                     verify_reboot(guest, revision)
+                    if revision:
+                        check_downloads(guest)
 
                 (case / "disk.qcow2").unlink()
                 print(f"Verified {name} workstation", flush=True)
