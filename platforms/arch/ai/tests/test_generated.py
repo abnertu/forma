@@ -32,7 +32,8 @@ def text_of(manifest, path):
 def running(pid):
     try:
         state = Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1]
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
+        # A process that ends between the open and the read gives the second.
         return False
 
     return state.split()[0] != "Z"
