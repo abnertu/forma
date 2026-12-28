@@ -4,6 +4,7 @@
 import argparse
 import base64
 import contextlib
+import dataclasses
 import datetime
 import functools
 import hashlib
@@ -49,6 +50,22 @@ FINISHED = b"NACRE_RESUME_EXIT"
 ESCAPE = re.compile(rb"\x1b\[[0-9;?]*[A-Za-z]")
 # Nix's final error after its own retries; its retries print `warning:`.
 DOWNLOAD_ERROR = re.compile(rb"error: unable to download '(https?://[^'\s]+)'")
+# A resume that a lost network ended: Nix's error with the curl code of no name,
+# no connection, a timeout or a broken transfer, or the text for a partial file.
+# Only the launcher's own error, which exits 1, may follow it.
+LOST_NETWORK = re.compile(
+    DOWNLOAD_ERROR.pattern
+    + rb": (?:[^\r\n]*?\((?:6|7|28|35|52|55|56)\) [^\r\n]*"
+    + rb"|HTTP error 200 \(curl error: Transferred a partial file\))"
+    + rb"\s+error: Command [^\r\n]* returned non-zero exit status 1\."
+    + rb"\s+The installation is not complete\. Run nacre-continue again\."
+    + rb"\s+"
+    + FINISHED
+)
+# Nix 2.36 does not try a connection again that timed out. So nacre-continue
+# stops, and the operator runs it again. The test does so this many times in a
+# case.
+MAX_REPEATS = 2
 
 
 def call(*args, **kwargs):
@@ -72,6 +89,24 @@ class CommandFailed(RuntimeError):
 
     def __init__(self, transcript):
         super().__init__(log_tail(transcript))
+        self.transcript = transcript
+
+
+@dataclasses.dataclass
+class Network:
+    """What the guests of one case share."""
+
+    repeats: int = 0
+    blocked: str | None = None
+
+
+class ResumeEnded(RuntimeError):
+    """nacre-continue ended before the text that the test waits for."""
+
+    def __init__(self, message, transcript):
+        super().__init__(
+            f"Guest command finished before {message!r}\n{log_tail(transcript)}"
+        )
         self.transcript = transcript
 
 
@@ -171,13 +206,17 @@ def prefetch_sources(guest):
     )
     guest.shell("echo '127.0.0.1 api.github.com' | sudo tee -a /etc/hosts >/dev/null")
     guest.record = bytearray()
+    guest.recovered = 0
+    guest.network.blocked = "api.github.com"
 
 
 def check_downloads(guest):
     """Fail if a command after the prefetch lost a download.
 
-    It counts a command that recovered too, and prints no part of the transcript."""
+    It counts a command that recovered too, but not a resume that the test
+    repeated. It prints no part of the transcript."""
     lost = len(DOWNLOAD_ERROR.findall(ESCAPE.sub(b"", bytes(guest.record))))
+    lost -= guest.recovered
     if lost:
         raise RuntimeError(f"Downloads that failed after the prefetch: {lost}")
 
@@ -398,7 +437,8 @@ def release_fixture(repo, public, port, release_asset=None):
 
 
 class Guest:
-    def __init__(self, command):
+    def __init__(self, command, network):
+        self.network = network
         self.fd, slave = pty.openpty()
         try:
             self.process = subprocess.Popen(
@@ -409,6 +449,8 @@ class Guest:
 
         self.pending = b""
         self.record = bytearray()
+        # The failed downloads in the record that a repeated resume made good.
+        self.recovered = 0
         self.step = 0
 
     def __enter__(self):
@@ -432,9 +474,7 @@ class Guest:
             selector.register(self.fd, selectors.EVENT_READ)
             while token not in self.pending:
                 if exited and exited.encode() in self.pending:
-                    error = RuntimeError(
-                        f"Guest command finished before {message!r}\n{self.tail()}"
-                    )
+                    error = ResumeEnded(message, self.pending)
                     diagnose_download(self, self.pending)
 
                     raise error
@@ -656,10 +696,7 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
     if not revision:
         prepare_first_plan(guest, patched_noctalia)
 
-    guest.send("CONTINUE")
-    guest.expect(
-        "Apply this workstation deployment?", timeout=1800, exited="NACRE_RESUME_EXIT"
-    )
+    plan_deployment(guest, "Apply this workstation deployment?")
     print("Validated the first deployment plan", flush=True)
     guest.send("y")
     started = time.monotonic()
@@ -747,12 +784,52 @@ def finish_resume(guest, status, timeout=120):
 
 
 def begin_resume(guest):
-    start_resume(guest)
-    guest.expect(
-        "type CONTINUE to plan this deployment",
-        timeout=1800,
-        exited="NACRE_RESUME_EXIT",
+    """Run nacre-continue up to its question before the plan."""
+    while True:
+        start_resume(guest)
+        try:
+            return guest.expect(
+                "type CONTINUE to plan this deployment",
+                timeout=1800,
+                exited="NACRE_RESUME_EXIT",
+            )
+        except ResumeEnded as error:
+            accept_lost_network(guest, error)
+
+
+def plan_deployment(guest, message):
+    """Answer CONTINUE and wait for MESSAGE."""
+    while True:
+        guest.send("CONTINUE")
+        try:
+            return guest.expect(message, timeout=1800, exited="NACRE_RESUME_EXIT")
+        except ResumeEnded as error:
+            accept_lost_network(guest, error)
+            begin_resume(guest)
+
+
+def accept_lost_network(guest, error):
+    """Return if a lost network ended the resume and it may run again."""
+    network = guest.network
+    transcript = ESCAPE.sub(b"", error.transcript)
+    lost = LOST_NETWORK.search(transcript)
+    if not lost or network.repeats == MAX_REPEATS:
+        raise error
+
+    host = urlsplit(lost[1].decode()).hostname
+    if host == network.blocked:
+        raise error
+
+    network.repeats += 1
+    guest.recovered += len(DOWNLOAD_ERROR.findall(transcript))
+    # The output up to this command belongs to the ended resume.
+    guest.shell("true")
+    print(
+        f"::warning::nacre-continue lost {host}; "
+        f"repeat {network.repeats} of {MAX_REPEATS} in this case",
+        flush=True,
     )
+    time.sleep(PREFETCH_WAIT)
 
 
 def reject_revisions(guest, revision, failures):
@@ -811,10 +888,7 @@ def verify_recovery(guest, revision, lock_hash, failures):
     guest.shell("sed -i '$d' ~/.config/nacre/configuration.nix")
     print("Refused a checkout change other than the date", flush=True)
     begin_resume(guest)
-    guest.send("CONTINUE")
-    guest.expect(
-        "ISO fixture preparation is missing", timeout=1800, exited="NACRE_RESUME_EXIT"
-    )
+    plan_deployment(guest, "ISO fixture preparation is missing")
     finish_resume(guest, status=1)
     guest.shell(
         f"{checkout} && {identity} | cmp - {record} && "
@@ -837,10 +911,7 @@ def verify_recovery(guest, revision, lock_hash, failures):
         f"sudo chmod 755 {helper} && printf %s {shlex.quote(definition)} | sudo tee {hook} >/dev/null"
     )
     begin_resume(guest)
-    guest.send("CONTINUE")
-    guest.expect(
-        "Apply this workstation deployment?", timeout=1800, exited="NACRE_RESUME_EXIT"
-    )
+    plan_deployment(guest, "Apply this workstation deployment?")
     guest.send("y")
     guest.expect(
         "reboot into the installed kernel, then run nacre-continue again",
@@ -945,20 +1016,29 @@ def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=Fa
                     "64G",
                 )
                 (public / "install.sh").write_bytes(install_asset)
-                with Guest(guest_command(case, firmware, iso, memory)) as guest:
+                network = Network()
+                with Guest(
+                    guest_command(case, firmware, iso, memory), network
+                ) as guest:
                     install(guest, port, revision, public)
 
                 if revision:
-                    with Guest(guest_command(case, firmware, memory=memory)) as guest:
+                    with Guest(
+                        guest_command(case, firmware, memory=memory), network
+                    ) as guest:
                         verify_recovery(guest, revision, lock_hash, failures)
                         check_downloads(guest)
 
-                with Guest(guest_command(case, firmware, memory=memory)) as guest:
+                with Guest(
+                    guest_command(case, firmware, memory=memory), network
+                ) as guest:
                     resume(guest, revision, lock_hash, patched)
                     if revision:
                         check_downloads(guest)
 
-                with Guest(guest_command(case, firmware, memory=memory)) as guest:
+                with Guest(
+                    guest_command(case, firmware, memory=memory), network
+                ) as guest:
                     verify_reboot(guest, revision)
                     if revision:
                         check_downloads(guest)
