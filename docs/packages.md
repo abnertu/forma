@@ -176,7 +176,7 @@ A reject writes the head commit under the `rejected` key of `aur.lock`, by AUR b
 4. After the repository transaction, it builds each package with `makepkg --syncdeps --rmdeps`, with the option `!debug`, in a private directory.
 5. When every build succeeds, it installs the built packages in one `pacman --upgrade` transaction. A failed build installs none.
 
-A source download slower than 500 KB/s for 20 s restarts on a new connection, up to five times. Then a last run continues without this limit. The last run stops when no data arrives for 120 s, and the download fails. No run uses the `--retry` count of `makepkg.conf`. Each restart shows `Operation too slow` in the makepkg output. It resumes where the host supports ranges. This applies to the `http` and `https` curl agents of `makepkg.conf`; another agent stays unchanged.
+A source download slower than 500 KB/s for 20 s restarts on a new connection, up to five times. Then a last run continues without this limit. The last run stops when no data arrives for 120 s, and the download fails. After an error of the host, such as HTTP 503, the last run uses the `--retry` count of `makepkg.conf`. No retry starts later than 120 s after the start of that run. Each restart shows `Operation too slow` in the makepkg output. It resumes where the host supports ranges. This applies to the `http` and `https` curl agents of `makepkg.conf`; another agent stays unchanged.
 
 The restart applies to each makepkg run on the host, yay builds and manual runs included. On each Arch machine, Nacre writes makepkg settings that wrap the `http` and `https` agents to `/etc/makepkg.conf.d/60-nix-config.conf`. Nacre's own builds skip that file and use the download program of the generation that builds.
 

@@ -20,8 +20,9 @@ from typing import NoReturn
 # for a file that needs more than SPEED_TIME s: about 100 s, then the
 # download runs as without the restart. A host without ranges loses the
 # bytes of each run.
-# The last run ends only when nothing arrives for STALL_TIME s, so a slow link
-# completes.
+# The last run aborts only when nothing arrives for STALL_TIME s, so a slow link
+# completes. It keeps the retries of the system agent, which repeat a passing
+# error of the host, such as an HTTP 503.
 SPEED_LIMIT = 500_000
 SPEED_TIME = 20
 LIMITED_RUNS = 5
@@ -98,24 +99,28 @@ def download_run(partial: Path, command: list[str]) -> int:
 
 
 def limited_agent(agent: list[str], limit: int, seconds: int) -> list[str]:
-    """`agent` with an abort below `limit` bytes/s for `seconds`, and no retry.
+    """`agent` with an abort below `limit` bytes/s for `seconds`.
 
+    curl counts such an abort as transient, so a retry of the agent would repeat
+    it. No retry starts after `seconds`, and an abort takes at least that long.
     curl reads the last value of an option, so these win over the agent's own.
     """
     return [
         *agent,
-        *("--speed-limit", str(limit), "--speed-time", str(seconds), "--retry", "0"),
+        *("--speed-limit", str(limit), "--speed-time", str(seconds)),
+        *("--retry-max-time", str(seconds)),
     ]
 
 
 def makepkg_download(partial: Path, agent: list[str]) -> int:
     """Download with the system curl `agent` into `partial`, as makepkg's agent.
 
-    A slow connection aborts and the next run resumes on a new one. The last
-    run only aborts a transfer that sends nothing. curl counts such an abort as
-    transient, so the system's own retries would repeat the stall: no run has them.
+    A slow connection aborts and the next run resumes on a new one. A retry inside
+    a run does not resume, so only the last run has the agent's retries. It aborts
+    a transfer that sends nothing.
     """
-    limited = [*limited_agent(agent, SPEED_LIMIT, SPEED_TIME), "-C", "-"]
+    limited = [*limited_agent(agent, SPEED_LIMIT, SPEED_TIME), "--retry", "0"]
+    limited += ["-C", "-"]
     try:
         for _ in range(LIMITED_RUNS):
             status = download_run(partial, limited)

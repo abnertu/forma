@@ -196,7 +196,13 @@ in
         touch "$out"
       '';
   arch-switch-tests =
-    pkgs.runCommand "arch-switch-tests" { nativeBuildInputs = [ adapterPython ]; }
+    pkgs.runCommand "arch-switch-tests"
+      {
+        nativeBuildInputs = [
+          adapterPython
+          pkgs.curl
+        ];
+      }
       ''
         # The lifecycle tests load the set-up of test_arch_switch.py too.
         export MAKEPKG_DOWNLOAD=${./makepkg_download.py}

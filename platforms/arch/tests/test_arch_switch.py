@@ -3,6 +3,7 @@
 
 import fcntl
 import hashlib
+import http.server
 import importlib.util
 import json
 import os
@@ -60,6 +61,11 @@ if host.get("action") == "stall":
         # Nothing ends this transfer; the test must not wait for it.
         sys.exit(99)
     times = [b for a, b in zip(args, args[1:]) if a == "--speed-time"]
+    retries = [int(b) for a, b in zip(args, args[1:]) if a == "--retry"]
+    ends = [int(b) for a, b in zip(args, args[1:]) if a == "--retry-max-time"]
+    if retries[-1:] > [0] and not (ends and ends[-1] <= int(times[-1])):
+        # curl repeats an abort until that time has passed since its start.
+        sys.exit(98)
     print(f"curl: (28) nothing in {times[-1]} seconds", file=sys.stderr)
     sys.exit(28)
 if str(number) in host.get("fail", {}):
@@ -997,9 +1003,43 @@ class ArchSwitchTests(unittest.TestCase):
         self.assertIn("nothing in 120 seconds", result.stderr)
         runs = self.requests()
         self.assertEqual([r["limited"] for r in runs], [True] * 5 + [False])
-        # curl reads the last value: no retry repeats the stalled transfer.
-        retries = " ".join(runs[-1]["args"]).rpartition("--retry ")[2]
-        self.assertEqual(retries.split()[0], "0")
+
+    def test_source_download_repeats_only_a_transient_host_error(self):
+        curl = shutil.which("curl")
+        assert curl is not None
+        self.download_agents(
+            [f"http::{curl} -qfL --retry 3 --retry-delay 1 -o %o %u"], {}
+        )
+        statuses, answered = [], []
+
+        class Host(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                status = statuses[len(answered)]
+                answered.append(status)
+                body = HOST_SOURCE if status == 200 else b""
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Host)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}/source.tar"
+        for given, returncode in (([503, 503, 200], 0), ([404, 404], 22)):
+            with self.subTest(statuses=given):
+                statuses[:], answered[:] = given, []
+                command, partial = self.download_command("http", url)
+                result = subprocess.run(command, capture_output=True, text=True)
+                self.assertEqual(result.returncode, returncode, result.stderr)
+                self.assertEqual(answered, given)
+
+                if returncode == 0:
+                    self.assertEqual(partial.read_bytes(), HOST_SOURCE)
 
     def test_other_source_download_agents_run_unchanged(self):
         self.download_agents(
