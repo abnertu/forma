@@ -829,7 +829,7 @@ class Switch:
             task.update(1)
 
     def deploy(self, update: bool) -> None:
-        """Converge the host in stages; with --update, upgrade packages too.
+        """Converge the host in steps; with --update, upgrade packages too.
 
         Read-only checks precede every change: host and package validation,
         then the preflight of every adapter. Only then do packages, core
@@ -839,9 +839,9 @@ class Switch:
         steps = iter(range(1, total + 1))
 
         def step(label: str) -> contextlib.AbstractContextManager[object]:
-            return self.progress.task(f"[{next(steps)}/{total}] {label}")
+            return self.progress.task(f"{next(steps)}/{total} {label}")
 
-        # The refresh holds the timestamp of the first prompt for every stage.
+        # The refresh holds the timestamp of the first prompt for every step.
         try:
             with step("Validate Arch host, packages, and kernel"):
                 self.validate_packages(update)

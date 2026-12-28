@@ -182,9 +182,9 @@ On a terminal, the style of a word or a line shows what needs attention:
 | Yellow | A change that waits for the next run | `~` in a plan, `pending` in `packages` |
 | Bold yellow | Something to read or do | `warn`, `warning:`, `SKIP`, `kept`, a reboot |
 | Bold red | An error | `nacre:`, `!` in a plan |
-| Bold cyan | A heading or a label | `==> Phase 1/2 ... <==` |
+| Bold cyan | A heading or a label | `[1/2] Arch system` |
 | Cyan | A command to run | `nacre upgrade aur` |
-| Dim | Nothing to do, or an old version | `=` in a plan, a phase that changed nothing |
+| Dim | Nothing to do, or an old version | `=` in a plan, a result line that counts no change |
 | Bold | A count above 0, or the active generation | `2 files updated` |
 
 A diff in the AUR review shows added lines in green and removed lines in red.

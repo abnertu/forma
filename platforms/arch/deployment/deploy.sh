@@ -76,19 +76,25 @@ if [[ -t 2 && ${TERM:-dumb} != dumb && ! -v NO_COLOR && -z ${CI:-} ]] &&
   ((verbose_seen == 0)); then
   heading_style=$'\e[1;36m' heading_end=$'\e[0m'
 fi
-heading() { printf '\n%s==> %s <==%s\n\n' "$heading_style" "$1" "$heading_end" >&2; }
+# Brackets mark a stage; arch-switch numbers its steps without them.
+heading() { printf '\n%s%s%s\n' "$heading_style" "$1" "$heading_end" >&2; }
 if ((plan_seen)); then
-  heading 'Plan: Arch changes'
+  heading '[1/2] Plan: Arch system'
   "$arch_switch" "${arch_switch_args[@]}"
-  heading 'Plan: Home Manager'
+  heading '[2/2] Plan: Home Manager'
   exec "$home_switch" "${home_switch_args[@]}"
 fi
-heading 'Phase 1/2: Arch System Convergence'
-"$arch_switch" "${arch_switch_args[@]}"
-if ((uninstall_seen || forget_seen)); then
-  exit 0
+if ((uninstall_seen)); then
+  heading '[1/1] Uninstall: Arch system'
+  exec "$arch_switch" "${arch_switch_args[@]}"
 fi
-heading 'Phase 2/2: Home Manager Activation'
+if ((forget_seen)); then
+  heading '[1/1] Forget: Arch system'
+  exec "$arch_switch" "${arch_switch_args[@]}"
+fi
+heading '[1/2] Arch system'
+"$arch_switch" "${arch_switch_args[@]}"
+heading '[2/2] Home Manager'
 "$home_switch" "${home_switch_args[@]}"
 # Register this deployment as the newest system generation, unless it is the
 # current one; `nacre rollback` switches back to an earlier one.

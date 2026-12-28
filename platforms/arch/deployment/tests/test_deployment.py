@@ -118,11 +118,11 @@ class DeploymentTests(unittest.TestCase):
                         else [],
                     )
 
-    def test_headings_follow_the_terminal_of_stderr(self):
+    def test_headings_number_each_stage_and_follow_the_terminal(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name in ("arch", "home"):
-                (root / name).write_text(f"#!{shutil.which('bash')}\n")
+                (root / name).write_text(f"#!{shutil.which('bash')}\necho {name} >&2\n")
                 (root / name).chmod(0o755)
 
             script = (
@@ -159,7 +159,12 @@ class DeploymentTests(unittest.TestCase):
 
                 return output.decode().replace("\r\n", "\n")
 
-            for args in ((), ("--plan",)):
+            for args, stages in (
+                ((), ("arch", "home")),
+                (("--plan",), ("arch", "home")),
+                (("--uninstall",), ("arch",)),
+                (("--forget", "file:hosts"), ("arch",)),
+            ):
                 with self.subTest(args=args):
                     plain = subprocess.run(
                         ["bash", "-c", script, "deploy", *args],
@@ -168,17 +173,25 @@ class DeploymentTests(unittest.TestCase):
                         env=terminal,
                         check=True,
                     ).stderr
-                    self.assertEqual(plain.count("\n==> "), 2)
+                    # One blank line before each heading, and none after it.
+                    self.assertRegex(
+                        plain,
+                        r"\A"
+                        + "".join(
+                            rf"\n\[{number}/{len(stages)}\] [^\n]+\n{stage}\n"
+                            for number, stage in enumerate(stages, 1)
+                        )
+                        + r"\Z",
+                    )
                     colored = headings(*args)
                     self.assertEqual(
-                        len(
-                            re.findall(
-                                r"(?m)^\x1b\[[0-9;]+m==> .* <==\x1b\[0m$", colored
-                            )
+                        colored,
+                        re.sub(
+                            r"(?m)^\[\d/\d\] .*$",
+                            "\x1b[1;36m\\g<0>\x1b[0m",
+                            plain,
                         ),
-                        2,
                     )
-                    self.assertEqual(re.sub(r"\x1b\[[0-9;]*m", "", colored), plain)
                     for flags, env in (
                         (("--verbose",), {}),
                         ((), {"NO_COLOR": ""}),
@@ -329,8 +342,7 @@ class DeploymentTests(unittest.TestCase):
                 ["bash", "-c", script, "home"], capture_output=True, text=True
             )
             self.assertEqual(result.returncode, 17)
-            self.assertIn("[start] Home Manager activation", result.stderr)
-            self.assertNotIn("[done] Home Manager activation", result.stderr)
+            self.assertNotIn("[start]", result.stderr)
             self.assertIn("Activating Home Manager...", result.stdout)
 
 

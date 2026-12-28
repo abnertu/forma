@@ -384,17 +384,15 @@ class ArchSwitchTests(unittest.TestCase):
 
     def test_progress_marks_success_and_core_failure(self):
         result = self.invoke()
-        self.assertRegex(
-            result.stderr, r"\[done\] \[\d+/\d+\] Finish runtime convergence"
-        )
+        self.assertRegex(result.stderr, r"\[done\] \d+/\d+ Finish runtime convergence")
         self.state["fail"] = ["python", "/fixture/core-adapter"]
         self.save()
         result = self.invoke(code=1)
         self.assertRegex(
-            result.stderr, r"\[failed\] \[\d+/\d+\] Preflight core and optional modules"
+            result.stderr, r"\[failed\] \d+/\d+ Preflight core and optional modules"
         )
         self.assertNotRegex(
-            result.stderr, r"\[done\] \[\d+/\d+\] Preflight core and optional modules"
+            result.stderr, r"\[done\] \d+/\d+ Preflight core and optional modules"
         )
 
     def test_routine_runs_every_core_phase_in_order(self):
