@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.1 (2026-12-28)
+
+### Fixes
+
+- **noctalia**: Keep the patched build after a lock update
+
 ## 0.32.0 (2026-12-28)
 
 Read this before the first deployment:
