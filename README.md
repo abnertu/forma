@@ -39,6 +39,8 @@ Install with this command:
 bash <(curl -fsSL https://github.com/abnertu/nacre/releases/latest/download/install.sh)
 ```
 
+The script needs `x86_64` hardware and an Arch Linux live ISO or an installed Arch system.
+On NixOS, follow [NixOS](docs/nixos.md) instead.
 [Install](docs/install.md) gives the procedure for each path, unattended setup, backup and restore.
 
 ## Usage

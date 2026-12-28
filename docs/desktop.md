@@ -309,7 +309,7 @@ The Noctalia of Nacre behaves as follows:
 - A client that Hyprland reports as `hidden` adds no taskbar entry and does not occupy its workspace.
 - A title change of a window shows in the taskbar without a focus change.
 - A floating XWayland client without a foreign toplevel adds no taskbar entry and does not occupy its workspace. This skips X11 menus, input method popups, notification popups and resize edges.
-- Without the toplevel mapping, or after a mapping request failed, a floating XWayland client without a title adds no taskbar entry and does not occupy its workspace.
+- A floating XWayland client without a title can lack the toplevel mapping, or its mapping request can fail. Then it adds no taskbar entry and does not occupy its workspace.
 - With a foreign toplevel, an untitled floating XWayland window is a window as each other. A click on its entry focuses it.
 
 Limits:

@@ -2,25 +2,31 @@
 
 Nacre builds typed machine policy into a fixed Arch deployment with an embedded Home Manager generation. Keep real machines in separate flakes. Use `checks/fixtures` for this repository's machine outputs.
 
-**Never read or print secrets or mutable application data.** Secrets include credentials, private keys, password stores, registration tokens and Noctalia keys. Keep secrets and mutable data out of Git, derivations, command arguments and unredacted logs. Use synthetic fixtures in tests.
+## Secrets
+
+- **Never read or print secrets or mutable application data.** Secrets include credentials, private keys, password stores, registration tokens and Noctalia keys.
+- Keep them out of Git, derivations, command arguments, logs and error messages.
+- Use synthetic values in tests and fixtures.
 
 ## Git
 
 - Write commits in [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) format: `type(scope): summary`. Use the imperative.
+- Start the type, the scope and the description in lowercase. Keep the case of code identifiers and proper nouns.
 - For a non-trivial change, write a commit body that explains why.
 - git-cliff builds `CHANGELOG.md` from these messages, so operators read the summary.
+- Adopt a dependency release that operators notice with `fix` or `feat`. git-cliff skips `chore`, so the changelog would hide the change.
 - Mark a breaking change with `!` and a `BREAKING CHANGE:` footer.
-- Author commits as the user alone, without `Co-Authored-By` or other co-author trailers.
+- Author commits as the user alone. Add no agent trailers or links, such as `Co-Authored-By` or a session URL.
 - Commit validated work as the plan progresses.
 - Before you push, squash related commits of one unit into one commit to keep the history clean.
 - Keep unrelated changes in separate commits.
-- Push only after the user approves that push.
+- Push only after the user approves that push. A push is public and starts pipelines.
 - Update Flake Lock is the one exception. It commits as `github-actions[bot]` and pushes a tested update to `main` without approval.
 
 ## Tests
 
 - Add a test to the repo only when it guards behavior that no existing test covers.
-- The test must fail when that behavior breaks. Weigh this before you add each test.
+- The test must fail when that behavior breaks. Weigh this before you add each test. A test that cannot fail hides the break that it claims to guard.
 - Behavior changes and repository contracts usually qualify. Value changes, package additions and documentation usually do not.
 - A reproducible bug fix gets a regression test.
 - Run throwaway tests freely to check your work.
@@ -38,7 +44,7 @@ Nacre builds typed machine policy into a fixed Arch deployment with an embedded 
 - Identify that failure before you add or keep the check.
 - Apply the test rules to CI checks too.
 - Run the repo's entry points against real inputs or isolated fixtures.
-- Reject duplicate checks, source-text assertions, copied inventories and checks that only prove that a command or file exists.
+- Reject duplicate checks, source-text assertions, copied inventories and checks that only prove that a command or file exists. Such a check adds run time and catches no failure.
 - Name CI files in kebab-case by purpose, such as `deploy-production.yml`.
 - Keep reserved host filenames, including `.gitlab-ci.yml`.
 - Name workflows in Title Case, such as `Deploy Production`.
@@ -50,34 +56,48 @@ Nacre builds typed machine policy into a fixed Arch deployment with an embedded 
 - Prefer a specific purpose, such as `deploy-production.yml`, over a vague name, such as `production.yml`.
 - Omit redundant host or artifact words, as in `github-action-build.yml` and `build-workflow.yml`.
 - Name each workflow, job and step by its target and action.
-- Keep job display names unique within the repository.
+- Keep job display names unique within the repository. Required checks select a job by its name.
 - Update dispatch references, dependencies, release gates, required check contexts and badges together when renaming CI artifacts.
 - Propagate command failures.
-- Count a missing prerequisite or skipped required coverage as a failure.
+- Count a missing prerequisite or skipped required coverage as a failure. A skipped check otherwise reports success.
 - After you change these rules, audit the repo against them.
-- Validate changes locally. Then verify the required CI on the pushed commit.
+- Validate changes locally. Then verify the required CI on the pushed commit. The CI environment differs from the local one.
+- Set a time limit for each job with `timeout-minutes`. A hung job otherwise holds a runner until the host limit.
+- Lock each external input of a check, as `checks/arch.json` does. Then a result changes only with a commit.
+- Give each download in scripts and CI a time limit and a retry. One lost connection otherwise fails the whole run.
+- Run the checks in a workflow on `pull_request` and on `push` to `main`.
+- In a workflow with a `paths` filter, include each local action and each reusable workflow that the workflow uses. A change to one of them then starts the workflow.
+- `Publish Release` starts on a `v*` tag and runs every gate again before it publishes. It stops when the tag does not match `VERSION`.
+- A tag pipeline uses the CI config of the tagged commit. Merge a CI change to `main` before you tag.
 - Report each uncovered contract and each unavailable check.
 
 ## Docs
 
 - Keep each doc concise and plain. Each sentence must carry information.
+- Write only standing rules in `AGENTS.md`. A standing rule changes how an agent does later, unrelated tasks.
+- Record a fact about one place or one failure at its source: a code comment, a test, a commit body, an ADR or an issue.
+- Generate a reference for options, commands and an API from the code. Write Markdown by hand only for content that no declaration holds. A hand-copied table goes stale.
+- Give the reason of a rule in the same list item, when an agent cannot derive it. The reason decides the cases that the rule does not name.
 - Write English docs in US English, to the [ASD-STE100](https://www.asd-ste100.org/) writing rules:
   - An instruction has 20 words or fewer. A description has 25 words or fewer.
   - Give one instruction in each sentence.
   - Write instructions in the imperative and in the active voice.
   - Use one word for one meaning, and one meaning for one word.
-- Review each sentence over these limits.
-- Split it if it holds more than one instruction or fact.
-- A list of items can stay in one sentence.
-- Make a bullet list from more than five items.
+- Review each sentence over these limits. Split it if it holds more than one instruction or fact.
+- Use a numbered list for three or more instructions in a fixed order, also across sentences.
+- Write a set of full-sentence items, or of more than five items, as a bullet list. Otherwise, the set can stay in one sentence, even when the sentence is over the limits.
 - Read [CONTEXT.md](CONTEXT.md) before you change composition or move ownership. It holds the composition model and its boundary table.
 - Read the relevant [operator guide](docs/) before you change a feature.
+- Read [docs/development.md](docs/development.md) before you change a check, a workflow or a locked CI input.
+- Read the [recorder guide](docs/assets/demo/README.md) before you record the demos of the README.
 - [README.md](README.md) is the entry point for users.
 - Write all documentation in English.
-- For any future non-English documentation, first write an English draft to these rules.
-- Translate that draft without changing sentence boundaries or terms for concepts.
-- Keep commands, paths and code unchanged.
-- Use the target language's natural word order.
+- Write any future non-English doc in two passes:
+  1. Write an English draft to these rules.
+  2. Translate the draft:
+     1. Keep its sentence boundaries and one term for each concept.
+     2. Keep commands, paths and code unchanged.
+     3. Use the natural word order of the target language.
 - Write for an operator: state behavior, commands and limits.
 - Leave out background, repetition and all that the code or `--help` already says.
 - When public behavior changes, update the relevant guide.
@@ -173,14 +193,15 @@ One configuration gives the same effect on Arch and NixOS. These rules apply on 
 
 ## Releases
 
-Version releases with [Semantic Versioning 2.0.0](https://semver.org/). `VERSION` holds the version that `nacre --version` reports.
-
+- Version releases with [Semantic Versioning 2.0.0](https://semver.org/). `VERSION` holds the version that `nacre --version` reports.
+- Name each release tag `vX.Y.Z`.
 - In 0.x, a change that breaks configuration or CLI compatibility bumps the minor version.
 - Before 1.0.0, write no migration guide and keep no compatibility. Release 1.0.0 when the declarative contracts are stable.
 - From 1.0.0, each breaking change needs a migration guide in the docs.
 - Mark its commit as breaking (`type(scope)!:` or a `BREAKING CHANGE:` footer). Then git-cliff flags it in the changelog.
-- `just release X.Y.Z` writes `VERSION`, adds git-cliff notes to the top of `CHANGELOG.md`, commits and tags locally.
+- `just release X.Y.Z` writes `VERSION`, adds git-cliff notes to the top of `CHANGELOG.md`, commits and tags locally. Keep the format of the changelog.
 - A pushed tag publishes a GitHub release. Like each push, it needs the user's approval.
+- Push `main` and the tag together, with `git push --atomic origin main vX.Y.Z`. The tag workflow checks the commit itself, so it needs no earlier pipeline.
 
 ## Validation
 
@@ -205,6 +226,7 @@ To verify a change against a real machine, build or plan from its machine flake.
 
 These commands build without activation.
 
+- Keep large files, such as disk images, out of the checkout, also in ignored directories. A `path:` reference copies the whole directory into the Nix store on each change.
 - For deployment or adapter changes, also run `just container-test` when podman is available. It deploys into a disposable container, never into the host.
 - Deployment, preparation, registration, package installation and service operations change live state. Get the user's go-ahead before them.
 - For documentation-only edits, run `nix build .#checks.x86_64-linux.{source-format,source-lint}` and `git diff --check`. The source lint checks relative links and anchors.
