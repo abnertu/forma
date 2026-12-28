@@ -1901,17 +1901,41 @@ class NacreTests(unittest.TestCase):
             self.assertNotIn(raw, output)
             self.assertIn(shown, output)
 
+        self.color_terminal()
+        status, colored = self.run_nacre_answering(["upgrade", "aur"], "d\ns\n")
+        self.assertEqual(status, 0, colored)
+        self.assert_styled(colored, output)
+        self.assertTrue(style_at(colored, "-pkgver=1.0"))
+        self.assertNotEqual(
+            style_at(colored, "--- a/PKGBUILD"), style_at(colored, "-pkgver=1.0")
+        )
+        # A new package shows whole files; a file name can hold a newline.
+        self.aur_setup({"bar": False})
+        self.aur_commit("bar", "2.0-1", files={"PKGBUILD": "p\n", "new\nline": "q\n"})
+        self.aur_lock({})
+        env = {"NO_COLOR": ""}
+        _, output = self.run_nacre_answering(["upgrade", "aur"], "d\ns\n", **env)
+        self.assertIn("==> new\nline\n", output)
+        _, colored = self.run_nacre_answering(["upgrade", "aur"], "d\ns\n")
+        self.assert_styled(colored, output)
+
     def test_gate_interrupt_during_a_diff_keeps_the_accepted_entries(self):
         self.aur_setup({"alpha": False, "beta": False})
         alpha_old, alpha_new = self.aur_moved("alpha", "1.1-1")
         beta_old = self.entry("beta", self.aur_commit("beta", "1.0-1"), "1.0-1")
-        large = "".join(f"line {n:06d} {'x' * 40}\n" for n in range(40000))
-        self.aur_commit("beta", "1.1-1", files={"PKGBUILD": "FIRST\n" + large})
+        # One long line, so the interrupt falls inside its style.
+        large = f"FIRST{'x' * 2_000_000}\n"
+        self.aur_commit("beta", "1.1-1", files={"PKGBUILD": large})
         self.aur_lock({"alpha": alpha_old, "beta": beta_old})
+        self.color_terminal()
         status, output = self.run_nacre_interrupting(
             ["upgrade", "aur"], "a\nd\n", b"+FIRST", 1
         )
         self.assertEqual(status, 130, output[-2000:])
+        self.assertTrue(style_at(output, "+FIRST"))
+        # The interrupted diff, without the lines that nacre prints after it.
+        interrupted = output[: output.rindex("aur.lock: alpha")]
+        self.assertTrue(last_code_resets(interrupted), repr(interrupted[-200:]))
         self.assertNotIn("Traceback", output)
         self.assertEqual(self.aur_lock(), {"alpha": alpha_new, "beta": beta_old})
 

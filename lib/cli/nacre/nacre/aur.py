@@ -12,12 +12,13 @@ import sys
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypedDict, cast
 
 from .common import Refusal
+from .highlight import RESET, Style, decorated, hints, pair, styled, warn
 from .limited import EXPIRED, decoded, limited_run
 from .machine import Machine
 from .packages import ManifestError, load_manifest
@@ -516,7 +517,21 @@ def head_entry(
 
 
 def report(message: str) -> None:
-    print(f"aur.lock: {shown(message)}", file=sys.stderr)
+    print(f"aur.lock: {hints(shown(message), sys.stderr)}", file=sys.stderr)
+
+
+def report_kept(name: str, old: dict[str, Entry], reason: str) -> None:
+    """Say why the entry of `name` does not move."""
+    state = "kept" if name in old else "not locked"
+    print(
+        f"aur.lock: {shown(name)} {styled(state, Style.ATTENTION, sys.stderr)}: "
+        f"{hints(shown(reason), sys.stderr)}",
+        file=sys.stderr,
+    )
+
+
+def version_pair(old: Entry, new: Entry) -> str:
+    return pair(shown(old["version"]), shown(new["version"]), sys.stderr)
 
 
 def move(targets: list[str], old: dict[str, Entry], new: dict[str, Entry]) -> bool:
@@ -541,7 +556,7 @@ def move(targets: list[str], old: dict[str, Entry], new: dict[str, Entry]) -> bo
         except OSError as error:
             failed = True
             unanswered = unanswered or isinstance(error, Unanswered)
-            report(f"{name} {'kept' if name in old else 'not locked'}: {error}")
+            report_kept(name, old, str(error))
 
             continue
 
@@ -572,9 +587,11 @@ def keep_bases(
             continue
 
         split = True
-        report(
-            f"{name} {'kept' if name in old else 'not locked'}: another pkgname of "
-            f"{entry['base']} keeps its commit; release its hold to move the base"
+        report_kept(
+            name,
+            old,
+            f"another pkgname of {entry['base']} keeps its commit; "
+            "release its hold to move the base",
         )
         if name in old:
             new[name] = old[name]
@@ -636,16 +653,22 @@ def summarize(
 ) -> None:
     head = new[names[0]]
     maintainer = shown(head["maintainer"] or "none")
-    report(f"review {head['base']}, maintainer {maintainer}")
+    title = styled(f"review {shown(head['base'])}", Style.HEADING, sys.stderr)
+    print(f"aur.lock: {title}, maintainer {maintainer}", file=sys.stderr)
     for name in names:
         entry, previous = new[name], old.get(name)
-        version = entry["version"]
-        if previous is not None:
-            version = f"{previous['version']} -> {version}"
+        version = (
+            shown(entry["version"])
+            if previous is None
+            else version_pair(previous, entry)
+        )
+        print(
+            f"  {shown(name)} {version} ({shown(entry['commit'][:12])})",
+            file=sys.stderr,
+        )
 
-        print(shown(f"  {name} {version} ({entry['commit'][:12]})"), file=sys.stderr)
-
-    print(f"  flags: {', '.join(found) or 'none'}", file=sys.stderr)
+    risks = styled(", ".join(found), Style.ATTENTION, sys.stderr) if found else "none"
+    print(f"  flags: {risks}", file=sys.stderr)
 
 
 def srcinfo_at(clone: Path, commit: str) -> SrcInfo:
@@ -726,11 +749,22 @@ def flags(
 
 
 def emit(text: str) -> None:
-    """Write `text` to stderr without a buffer, so Ctrl-C stops it at once."""
+    """Write `text` to stderr without a buffer, so Ctrl-C stops it at once.
+
+    The stop can fall inside a style, so a reset follows it.
+    """
     sys.stderr.flush()
     data = memoryview(text.encode())
-    while data:
-        data = data[os.write(sys.stderr.fileno(), data) :]
+    try:
+        while data:
+            data = data[os.write(sys.stderr.fileno(), data) :]
+    except KeyboardInterrupt:
+        # A terminal that is gone must not replace the interrupt.
+        if decorated(sys.stderr):
+            with suppress(OSError):
+                os.write(sys.stderr.fileno(), RESET.encode())
+
+        raise
 
 
 def review_base(names: list[str], old: dict[str, Entry], head: Entry) -> str | None:
@@ -787,21 +821,21 @@ def whole(clone: Path, head: str) -> str:
     for record in filter(None, listed.split(b"\0")):
         meta, _, path = record.partition(b"\t")
         kind, obj = meta.split()[1:3]
-        name = shown(path)
+        title = styled(f"==> {shown(path)}", Style.HEADING, sys.stderr)
         if kind != b"blob":
-            out.append(f"==> {name} ({shown(kind)})\n")
+            out.append(f"{title} ({shown(kind)})\n")
             continue
 
         content = git_read(clone, "cat-file", "blob", obj.decode())
         if b"\0" in content and path.decode(errors="replace") not in text:
-            out.append(f"==> {name}: binary, {len(content)} bytes\n")
+            out.append(f"{title}: binary, {len(content)} bytes\n")
             continue
 
         lines = shown(content).split("\n")
         if lines[-1] == "":
             lines.pop()
 
-        out.append(f"==> {name}\n")
+        out.append(f"{title}\n")
         out.extend(f"{line}\n" for line in lines[:WHOLE_LINES])
         if len(lines) > WHOLE_LINES:
             out.append(f"... {len(lines) - WHOLE_LINES} more lines\n")
@@ -821,6 +855,26 @@ def diff(clone: Path, locked: str, head: str) -> str:
     return shown(texts + rest)
 
 
+def styled_diff(text: str) -> str:
+    """The output of `diff` with the style of each line.
+
+    The lines of a file before its first `@@` are headers, also `---` and `+++`.
+    """
+    styles = {"@": Style.COMMAND, "+": Style.GOOD, "-": Style.REMOVED}
+    header = True
+    out: list[str] = []
+    for line in text.split("\n"):
+        if line.startswith("diff --git "):
+            header = True
+        elif line.startswith("@@"):
+            header = False
+
+        style = Style.STRONG if header else styles.get(line[:1])
+        out.append(styled(line, style, sys.stderr) if style else line)
+
+    return "\n".join(out)
+
+
 def show_diff(head: Entry, locked: str | None) -> None:
     """Print the change of a base: the diff from its review base, else the head.
 
@@ -831,15 +885,21 @@ def show_diff(head: Entry, locked: str | None) -> None:
         if locked is None:
             emit(whole(clone, head["commit"]))
         else:
-            emit(diff(clone, locked, head["commit"]) or "no file changed\n")
+            change = diff(clone, locked, head["commit"])
+            emit(styled_diff(change) or "no file changed\n")
     except GitFailed as error:
         report(f"{head['base']}: the change cannot show; {error}")
 
 
 def ask(show: Callable[[], None], rejectable: bool) -> str:
     """`accept`, `skip` or `reject`; ReviewStopped on quit or end of input."""
+    question = re.sub(
+        r"(?<=\[)[a-z](?=\])",
+        lambda letter: styled(letter[0], Style.COMMAND, sys.stderr),
+        QUESTION,
+    )
     while True:
-        sys.stderr.write(QUESTION)
+        sys.stderr.write(question)
         sys.stderr.flush()
         line = sys.stdin.readline()
         if not line:
@@ -879,7 +939,7 @@ def assess(
         except GitFailed as error:
             failed = True
             for name in names:
-                report(f"{name} {'kept' if name in old else 'not locked'}: {error}")
+                report_kept(name, old, str(error))
                 if name in old:
                     new[name] = old[name]
                 else:
@@ -998,10 +1058,8 @@ def report_moves(old: dict[str, Entry], lock: dict[str, Entry]) -> None:
         if previous is None:
             report(f"{name} {entry['version']} ({entry['commit'][:12]})")
         elif previous["commit"] != entry["commit"]:
-            report(
-                f"{name} {previous['version']} -> {entry['version']} "
-                f"({entry['commit'][:12]})"
-            )
+            moved = f"{version_pair(previous, entry)} ({shown(entry['commit'][:12])})"
+            print(f"aur.lock: {shown(name)} {moved}", file=sys.stderr)
         elif previous != entry:
             report(f"{name} {entry['version']}: new maintainer")
 
@@ -1110,10 +1168,9 @@ def lock_before_upgrade(machine: Machine) -> None:
     """
     result = upgrade_aur(machine)
     if result.failed:
-        print(
-            "warning: nacre upgrade aur did not move every entry; "
-            "the upgrade keeps the entries above",
-            file=sys.stderr,
+        warn(
+            "nacre upgrade aur did not move every entry; "
+            "the upgrade keeps the entries above"
         )
 
     require_locked(machine)
@@ -1124,11 +1181,10 @@ def lock_before_upgrade(machine: Machine) -> None:
         if name in lock and lock[name]["commit"] != entry["commit"]
     ]
     if kept:
-        print(
+        warn(
             shown(
-                f"warning: {len(kept)} AUR {'package' if len(kept) == 1 else 'packages'} "
+                f"{len(kept)} AUR {'package' if len(kept) == 1 else 'packages'} "
                 "keep their locked commit while the repository packages upgrade: "
                 f"{', '.join(kept)}; review them with nacre upgrade aur"
-            ),
-            file=sys.stderr,
+            )
         )
