@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.32.0 (2026-12-28)
+
+Read this before the first deployment:
+
+- The first deployment stops each GitLab Runner and starts it again. A running job is lost. Pause the runners in GitLab and wait for their jobs first.
+- Do this deployment with `nacre switch`, where the stop is short. With `nacre upgrade system`, the Runners stay stopped through the package step. If that step fails, they stay stopped until the next deployment completes.
+- If the purge of the old extension fails, the deployment stops before any package changes. Correct the cause and deploy again. To continue without the purge, run `nacre forget extension:gitlab-runner`.
+- After this deployment, an instance that leaves `configFiles` is withdrawn. Its account, registration and caches stay. If you drop an instance in the first deployment itself, its job containers also stay.
+
+### Features
+
+- **winboat**: Install a guest app to a directory with a space
+- **winboat**: Set the clock of a new guest from the host
+- **checkhealth**: Report what failed in a WinBoat guest
+- **cli**: Highlight states, commands and version changes
+- **cli**: Highlight the AUR review
+- **deploy**: Highlight the result lines of a deployment
+
+### Fixes
+
+- **aur**: Ask an AUR server that does not answer one time
+- **switch**: Ask an AUR server that does not answer one time
+- **install**: Name the next action when nacre-continue fails
+- **switch**: Purge a removed extension before the package step
+- **gitlab-runner**: Adopt gitlab-runnerctl 0.12.0
+- **gitlab-runner**: Withdraw an instance that leaves configFiles (breaking)
+- **aur**: Repeat a source download after a passing host error
+
+### Refactoring
+
+- Resolve the findings of the new linters
+
+### Documentation
+
+- **gitlab-runner**: State what a withdrawn Runner keeps
+- **operation**: Describe the output styles
+- Align the agent rules with the current template
+
 ## 0.31.0 (2026-12-27)
 
 ### Features
