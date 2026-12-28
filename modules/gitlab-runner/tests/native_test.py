@@ -18,10 +18,8 @@ def run(machine: Any, setup: str, fixture: str, image: str, controller: str):
             f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus {command}"
         )
 
-    def deploy(*arguments, success=True):
-        command = "runuser -u fixture -- native-runner-deployment " + " ".join(
-            arguments
-        )
+    def deploy(*arguments, success=True, program="native-runner-deployment"):
+        command = f"runuser -u fixture -- {program} " + " ".join(arguments)
         command += " 2>&1"
 
         return machine.succeed(command) if success else machine.fail(command)
@@ -29,9 +27,9 @@ def run(machine: Any, setup: str, fixture: str, image: str, controller: str):
     def activations():
         return machine.succeed("wc -l </run/nacre-native/home-activations").strip()
 
-    def snapshot():
+    def snapshot(instances=INSTANCES):
         states = []
-        for name, uid in INSTANCES:
+        for name, uid in instances:
             state = machine.succeed(
                 user(
                     name,
@@ -111,6 +109,7 @@ def run(machine: Any, setup: str, fixture: str, image: str, controller: str):
             )
         )
 
+    drop(machine, user, deploy, snapshot)
     machine.succeed(f"{fixture} preserve")
     purge(machine, user, deploy, activations)
     remove(machine, user, controller)
@@ -178,6 +177,30 @@ def check_instances(machine, user, controller):
     assert sockets[0] != sockets[1]
 
 
+def drop(machine, user, deploy, snapshot):
+    # A deployment without one instance file purges that instance only.
+    (name, uid), kept = INSTANCES[0], INSTANCES[1:]
+    machine.succeed(
+        user(
+            name,
+            uid,
+            f"/usr/bin/podman run -d --name job --label com.gitlab.gitlab-runner.managed=true --entrypoint /bin/sh {IMAGE} -c 'while :; do sleep 1; done'",
+        )
+    )
+    before = snapshot(kept)
+    deploy(program="native-runner-without-dotnet")
+    for unit in (f"gitlab-runner-{name}.service", "podman.socket"):
+        machine.fail(user(name, uid, f"/usr/bin/systemctl --user is-active {unit}"))
+
+    containers = machine.succeed(user(name, uid, "/usr/bin/podman ps --all --quiet"))
+    assert not containers.strip(), "the withdrawal left a container"
+    assert snapshot(kept) == before, "the withdrawal changed another instance"
+    deploy()
+    machine.wait_until_succeeds(
+        user(name, uid, f"/usr/bin/systemctl --user is-active gitlab-runner-{name}")
+    )
+
+
 def purge(machine, user, deploy, activations):
     # Retain controlled data, stopped containers and unrelated active containers.
     for name, uid in INSTANCES:
@@ -204,13 +227,14 @@ def purge(machine, user, deploy, activations):
         "sha256sum /etc/subuid /etc/subgid /home/gitlab-runner-*/gitlab-runner/config/config.toml /home/gitlab-runner-*/gitlab-runner/cache/fixture-data >/run/nacre-native/preserved.sha256"
     )
     preserved = container_states(machine, user)
+    activated = activations()
     for _ in range(2):
         deploy("--uninstall")
         assert container_states(machine, user) == preserved, (
             "purge changed an unrelated container"
         )
 
-    assert activations() == "3"
+    assert activations() == activated
     machine.succeed("sha256sum --check /run/nacre-native/preserved.sha256")
     for name, uid in INSTANCES:
         machine.succeed(f"getent passwd gitlab-runner-{name}")
@@ -234,7 +258,7 @@ def purge(machine, user, deploy, activations):
 
     calls = machine.succeed("cat /run/nacre-native/controller-calls").splitlines()
     assert "register" not in calls and "verify" not in calls
-    assert calls.count("reconcile") >= 6 and calls.count("purge") == 4
+    assert calls.count("reconcile") >= 6 and calls.count("purge") == 5
 
 
 def remove(machine, user, controller):

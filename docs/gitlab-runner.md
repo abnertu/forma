@@ -43,7 +43,7 @@ Enabled deployment requires at least one instance file. The virtualization modul
 Review `nacre plan` before deployment. Routine `switch` rejects missing packages. Use `nacre upgrade system` to install them before reconciliation.
 
 Runner preflight inspects public policy without creating accounts, starting services or accessing registration contents.
-Plans report unobserved runtime checks as deferred. Reconciliation rechecks every instance after package convergence and before its first Runner mutation.
+Plans report unobserved runtime checks as deferred. Reconciliation rechecks each instance after package convergence and before its mutation.
 
 The controller owns service accounts, subordinate IDs, sockets, units, images, locks and recovery markers.
 Nacre runs declared instances in name order. Controller failures stop deployment before Home Manager activation.
@@ -102,32 +102,28 @@ Use `nacre --verbose switch` for public controller diagnostics. Keep pending mar
 
 ## Withdrawal
 
-When you set `services.gitlabRunner.enable = false`, the next deployment runs `purge` of the controller for each recorded instance.
-`nacre uninstall` does the same. `nacre plan` lists the withdrawal.
+When you remove an instance file from `configFiles`, the next deployment runs `purge` of the controller for that instance.
+When you set `services.gitlabRunner.enable = false`, the next deployment runs `purge` for each recorded instance.
+`nacre uninstall` does the same. `nacre plan` names each instance that goes.
+A running job of the instance is lost. To prevent this, pause the runner in GitLab and wait for its jobs before you deploy.
 
 For each instance, `purge` does these steps:
 
 - It stops the Runner service and the Podman socket of the Runner account.
+- It removes the job containers, running or stopped.
 - It removes the user unit, the enablement links and the registration template.
 - It removes the declared CA copies. It also removes the registry certificate directory that the controller created, if the directory holds nothing else.
 
 Purge keeps the account with linger, the subordinate allocations, `config.toml` with the registration, images, volumes and caches.
-Stopping the service can remove its disposable manager container. Purge keeps stopped and unrelated containers.
-The runner stays registered in GitLab. Enable the feature again to start it with the same registration.
+Stopping the service can remove its disposable manager container. Purge keeps containers that the Runner did not create.
+The runner stays registered in GitLab. Declare the instance again to start it with the same registration.
 
 A failed purge stops the deployment. Correct the cause that it reports, then deploy again.
 If it reports that the unit restarted or the manager still runs, run the same command again.
+To continue without the purge, run `nacre forget extension:gitlab-runner-<name>`. Nacre then leaves the Runner as it is.
 
-When you remove only one instance file from `configFiles`, no purge runs.
-The service of that instance continues to run without management, and `#runnerctl` no longer knows it.
-To delete the instance, use [`remove`](#removal) before you remove its file.
-To keep its account and registration, stop it with `purge` first:
-
-```bash
-sudo nix run .#runnerctl -- purge frontend
-```
-
-Then remove the file before the next deployment. Otherwise that deployment starts the instance again.
+After you remove an instance file, `#runnerctl` no longer knows the instance.
+To delete its account and data, use [`remove`](#removal) before you remove its file.
 
 ## Removal
 

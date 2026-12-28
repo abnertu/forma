@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 STATE = Path("/run/nacre-native")
+RUNNER = "gitlab-runner-"
 
 
 def home():
@@ -32,18 +33,51 @@ def configure(file, executable):
         userServices=[],
     )
     config["extensions"] = [
-        entry for entry in config["extensions"] if entry["name"] == "gitlab-runner"
+        entry for entry in config["extensions"] if entry["name"].startswith(RUNNER)
     ]
+    core = config["adapters"]["core"]
+    declared = json.loads(Path(core["manifest"]).read_text())["extensions"]
+    manifest = path.with_name("core")
+    manifest.write_text(
+        json.dumps(
+            {
+                "source": str(Path(core["adapter"]).parent),
+                "extensions": [
+                    entry for entry in declared if entry["name"].startswith(RUNNER)
+                ],
+            }
+        )
+    )
     config["adapters"] = {
         name: (
             entry
-            if name == "gitlab-runner"
-            else {"adapter": executable, "manifest": name}
+            if name.startswith(RUNNER)
+            else {
+                "adapter": executable,
+                "manifest": str(manifest) if name == "core" else name,
+            }
         )
         for name, entry in config["adapters"].items()
-        if name in ("core", "system", "ai", "gitlab-runner")
+        if name in ("core", "system", "ai") or name.startswith(RUNNER)
     }
     path.write_text(json.dumps(config))
+
+
+def core(manifest, phase):
+    """Run only the extension work of the real core adapter."""
+    desired = json.loads(manifest.read_text())
+    source = Path(desired["source"])
+    sys.path[:0] = [str(source), str(source.parent)]
+    from nix_adapter import Files
+
+    # The path is known only at run time.
+    from runtime import Core  # pyright: ignore[reportMissingImports]
+
+    adapter = Core(desired, files=Files(STATE / "root"))
+    if phase == "withdrawextensions":
+        adapter.withdraw_extensions()
+    elif phase == "converge":
+        adapter.record_extensions()
 
 
 def withdraw_nixos_podman():
@@ -186,7 +220,9 @@ def main():
         serve()
     elif arguments[0] == "preserve":
         preserve()
-    elif arguments[0] in ("core", "system", "ai"):
+    elif Path(arguments[0]).name == "core":
+        core(Path(arguments[0]), arguments[1])
+    elif arguments[0] in ("system", "ai"):
         # These boundaries have their own real Arch/container tests.
         with (STATE / "adapter-calls").open("a") as stream:
             stream.write(" ".join(arguments) + "\n")

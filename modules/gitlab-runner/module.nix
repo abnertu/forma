@@ -12,6 +12,7 @@ let
     inherit lib;
     inherit (cfg) configFiles;
   };
+  instances = map (file: lib.removeSuffix ".toml" (baseNameOf (toString file))) cfg.configFiles;
 in
 {
   options.services.gitlabRunner = {
@@ -47,14 +48,22 @@ in
     required = [ "slirp4netns" ];
   };
   config.arch = lib.mkIf cfg.enable {
-    extensions.gitlab-runner = {
-      label = "GitLab Runner";
-      adapter = ./adapter.py;
-      manifest = {
-        executable = "${cfg.package}/bin/runnerctl";
-        inherit (public) instances;
-      };
-      purge = true;
-    };
+    # One extension for each instance, so core purges an instance that the
+    # declaration no longer names. The names come from the file names alone:
+    # an invalid file must not hide the assertions of the configuration.
+    extensions = lib.listToAttrs (
+      map (name: {
+        name = "gitlab-runner-${name}";
+        value = {
+          label = "GitLab Runner ${name}";
+          adapter = ./adapter.py;
+          manifest = {
+            executable = "${cfg.package}/bin/runnerctl";
+            instances = [ name ];
+          };
+          purge = true;
+        };
+      }) instances
+    );
   };
 }

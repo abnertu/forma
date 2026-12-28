@@ -247,7 +247,8 @@
         aiWithoutProxy = aiGroup { proxy.enable = false; };
         aiUndeclared = aiGroup { enable = false; };
         extensionPurgeSwitch = extensionPurge.packages.${system}.arch-switch;
-        runnerManifest = runnerFixture.enabled.packages.${system}.arch-switch.manifests.gitlab-runner;
+        runnerManifest =
+          runnerFixture.enabled.packages.${system}.arch-switch.manifests.gitlab-runner-frontend;
         etcPaths = pkgs.writeText "etc-paths.json" (
           builtins.toJSON {
             inherit (machine.lib.configuration.arch) etcReserved textPaths;

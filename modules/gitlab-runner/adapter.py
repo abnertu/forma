@@ -95,7 +95,7 @@ class Runner:
         return result
 
     def converge(self) -> None:
-        # Recheck the whole set after package convergence before any mutation.
+        # Packages and core changed after the preflight, so check again before any mutation.
         self.preflight()
         for instance in self.instances:
             self.invoke("reconcile", instance)

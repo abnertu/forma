@@ -20,39 +20,37 @@ let
             stream.write(str(command) + "\n")
     os.execv("${lib.getExe' controller "runnerctl"}", ["runnerctl", *sys.argv[1:]])
   '';
-  machine =
-    (import ../../../lib/mk-flake.nix {
-      inputs = inputs // {
-        gitlab-runner.packages.x86_64-linux.runnerctl = audited;
-      };
-    })
-      {
-        modules = [
-          ../../../checks/fixtures/configuration.nix
-          {
-            role = "runner";
-            services.gitlabRunner.configFiles = [
-              ../../../checks/fixtures/runner-native/frontend.toml
-              ../../../checks/fixtures/runner-native/dotnet.toml
-            ];
-          }
-        ];
-      };
-  deployment = machine.packages.x86_64-linux;
+  # The generated packages for the named instances.
+  packagesFor =
+    instances:
+    (
+      (import ../../../lib/mk-flake.nix {
+        inputs = inputs // {
+          gitlab-runner.packages.x86_64-linux.runnerctl = audited;
+        };
+      })
+        {
+          modules = [
+            ../../../checks/fixtures/configuration.nix
+            {
+              role = "runner";
+              services.gitlabRunner.configFiles = map (
+                name: ../../../checks/fixtures/runner-native/${name}.toml
+              ) instances;
+            }
+          ];
+        }
+    ).packages.x86_64-linux;
+  deployment = packagesFor [
+    "frontend"
+    "dotnet"
+  ];
   fixture = pkgs.writeScriptBin "native-fixture" ''
     #!${pkgs.python3}/bin/python3
     import sys
     sys.path.insert(0, "${./.}")
     from native_fixture import main
     main()
-  '';
-  arch = pkgs.runCommand "native-runner-arch-switch" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-    cp -r ${deployment.arch-switch} "$out"
-    chmod -R u+w "$out"
-    python ${./native_fixture.py} configure \
-      "$out/share/arch-switch/config.json" ${fixture}/bin/native-fixture
-    substituteInPlace "$out/bin/arch-switch" \
-      --replace-fail '${deployment.arch-switch}/share/arch-switch/config.json' "$out/share/arch-switch/config.json"
   '';
   home = pkgs.writeScriptBin "home-switch" ''
     #!${pkgs.python3}/bin/python3
@@ -61,12 +59,24 @@ let
     from native_fixture import home
     home()
   '';
-  wrapper = import ../../../platforms/arch/deployment/package.nix {
-    inherit lib pkgs;
-    deploymentName = "native-runner-deployment";
-    arch-switch = arch;
-    home-switch = home;
-  };
+  # Arch package, home and most core work are fixtures; the Runner is real.
+  wrapperFor =
+    deploymentName: packages:
+    let
+      arch = pkgs.runCommand "native-runner-arch-switch" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+        cp -r ${packages.arch-switch} "$out"
+        chmod -R u+w "$out"
+        python ${./native_fixture.py} configure \
+          "$out/share/arch-switch/config.json" ${fixture}/bin/native-fixture
+        substituteInPlace "$out/bin/arch-switch" \
+          --replace-fail '${packages.arch-switch}/share/arch-switch/config.json' "$out/share/arch-switch/config.json"
+      '';
+    in
+    import ../../../platforms/arch/deployment/package.nix {
+      inherit lib pkgs deploymentName;
+      arch-switch = arch;
+      home-switch = home;
+    };
   # This image tests native manager lifecycle, not the official image contents.
   managerImage = pkgs.dockerTools.buildLayeredImage {
     name = "gitlab/gitlab-runner";
@@ -102,6 +112,7 @@ let
     userdel = "${pkgs.shadow}/bin/userdel";
     groupdel = "${pkgs.shadow}/bin/groupdel";
     rm = "${pkgs.coreutils}/bin/rm";
+    timeout = "${pkgs.coreutils}/bin/timeout";
   };
   setup = pkgs.writeText "native-runner-paths.json" (builtins.toJSON nativePaths);
 in
@@ -151,7 +162,8 @@ pkgs.testers.runNixOSTest {
       pkgs.skopeo
       pkgs.aardvark-dns
       fixture
-      wrapper
+      (wrapperFor "native-runner-deployment" deployment)
+      (wrapperFor "native-runner-without-dotnet" (packagesFor [ "frontend" ]))
       deployment.runnerctl
     ];
     # Keep the vendor source path identical to the Arch platform contract.

@@ -55,7 +55,7 @@ class FeatureTests(unittest.TestCase):
                     "adapter": "/fixture/second-adapter",
                     "manifest": "/fixture/second-manifest",
                 }
-                if name == "gitlab-runner"
+                if name == "gitlab-runner-frontend"
                 else synthetic["adapters"][
                     name if name in ("core", "system", "ai") else "extension"
                 ]
@@ -83,26 +83,33 @@ class FeatureTests(unittest.TestCase):
             )
             self.assertEqual(json.loads(result.stdout), ["dotnet", "frontend"])
 
-    def test_generated_manifest_and_adapter_execute_the_configured_controller(self):
+    def test_each_instance_has_an_adapter_that_plans_only_that_instance(self):
         config = json.loads((ENABLED / "share/arch-switch/config.json").read_text())
-        entry = config["adapters"]["gitlab-runner"]
-        spec = importlib.util.spec_from_file_location(
-            "packaged_runner", entry["adapter"]
-        )
-        assert spec is not None and spec.loader is not None
-        packaged = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(packaged)
-        stdout = io.StringIO()
-        with (
-            patch.object(sys, "argv", [entry["adapter"], entry["manifest"], "plan"]),
-            patch("nix_adapter.native.COMMAND_DIRECTORY", NATIVE_BIN),
-            patch("nix_adapter.cli.os.geteuid", return_value=0),
-            contextlib.redirect_stdout(stdout),
-        ):
-            self.assertEqual(packaged.main(), 0)
-
-        self.assertIn("= dotnet: synthetic configured controller", stdout.getvalue())
-        self.assertIn("= frontend: synthetic configured controller", stdout.getvalue())
+        for instance in ("dotnet", "frontend"):
+            entry = config["adapters"][f"gitlab-runner-{instance}"]
+            spec = importlib.util.spec_from_file_location(
+                "packaged_runner", entry["adapter"]
+            )
+            assert spec is not None and spec.loader is not None
+            packaged = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(packaged)
+            stdout = io.StringIO()
+            with (
+                self.subTest(instance),
+                patch.object(
+                    sys, "argv", [entry["adapter"], entry["manifest"], "plan"]
+                ),
+                patch("nix_adapter.native.COMMAND_DIRECTORY", NATIVE_BIN),
+                patch("nix_adapter.cli.os.geteuid", return_value=0),
+                contextlib.redirect_stdout(stdout),
+            ):
+                self.assertEqual(packaged.main(), 0)
+                self.assertEqual(
+                    stdout.getvalue().count("synthetic configured controller"), 1
+                )
+                self.assertIn(
+                    f"= {instance}: synthetic configured controller", stdout.getvalue()
+                )
 
     def test_enabled_runner_is_independent_of_ai_and_purge_does_not_preflight(self):
         self.select(ENABLED)
