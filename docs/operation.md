@@ -174,8 +174,25 @@ Uninstall keeps Nix and the home generation. To remove them too, do these steps 
 
 ## Progress and diagnostics
 
-Version, status, build results and CLI errors use colors on terminals.
-Redirected output, `NO_COLOR`, `TERM=dumb` and non-empty `CI` disable these colors.
+On a terminal, the style of a word or a line shows what needs attention:
+
+| Style | Meaning | Examples |
+| --- | --- | --- |
+| Green | A good state, an addition or an applied change | `ok`, `+` in a plan, `updated`, `removed` |
+| Yellow | A change that waits for the next run | `~` in a plan, `pending` in `packages` |
+| Bold yellow | Something to read or do | `warn`, `warning:`, `SKIP`, `kept`, a reboot |
+| Bold red | An error | `nacre:`, `!` in a plan |
+| Bold cyan | A heading or a label | `==> Phase 1/2 ... <==` |
+| Cyan | A command to run | `nacre upgrade aur` |
+| Dim | Nothing to do, or an old version | `=` in a plan, a phase that changed nothing |
+| Bold | A count above 0, or the active generation | `2 files updated` |
+
+A diff in the AUR review shows added lines in green and removed lines in red.
+A style never replaces a word, so plain output holds the same text.
+`NO_COLOR`, `TERM=dumb` and a non-empty `CI` disable the styles.
+Redirected output is plain. The `nacre` command decides for stdout and stderr separately.
+A deployment prints its result lines plain if stdout or stderr is redirected, or in verbose mode.
+Nix, pacman, Home Manager and extensions choose their own colors.
 
 Nix reports build progress. Deployment tracks running, finished, skipped and failed tasks. Deployment displays native tool output when necessary. Each of these selects plain logs: verbose mode, redirected stderr, `TERM=dumb`, a `NO_COLOR` value or a non-empty `CI`. Verbose mode reaches Nix, Home Manager and privileged adapters.
 
