@@ -47,6 +47,8 @@ PREFETCH_TRIES, PREFETCH_WAIT = 6, 30
 # The limit in seconds of each command of a download diagnosis.
 DIAGNOSIS_LIMIT = 20
 FINISHED = b"NACRE_RESUME_EXIT"
+# One state of a pacman progress bar, with the end of its line.
+PROGRESS_BAR = re.compile(rb"[^\r\n]*\[[#oCc -]*\] +\d+%[^\r\n]*[\r\n]*")
 ESCAPE = re.compile(rb"\x1b\[[0-9;?]*[A-Za-z]")
 # Nix's final error after its own retries; its retries print `warning:`.
 DOWNLOAD_ERROR = re.compile(rb"error: unable to download '(https?://[^'\s]+)'")
@@ -77,8 +79,9 @@ def output(*args):
 
 
 def log_tail(transcript):
+    """The end of `transcript` without the progress bars of pacman, which hide the cause."""
     return (
-        transcript[-6000:]
+        PROGRESS_BAR.sub(b"", transcript)[-6000:]
         .decode(errors="replace")
         .replace(PASSWORD, "[fixture password]")
     )
