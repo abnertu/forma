@@ -15,7 +15,12 @@ let
   archPatch = config.deployment.platform == "arch" && config.desktop.enable && cfg.patch;
   pkgs = inputs.nixpkgs.legacyPackages.${config.nixpkgs.hostPlatform};
   unstable = inputs.nixpkgs-unstable.legacyPackages.${config.nixpkgs.hostPlatform};
-  inherit (import ./source.nix { pkgs = unstable; }) version release source;
+  inherit (import ./source.nix { pkgs = unstable; })
+    version
+    release
+    marker
+    source
+    ;
   # The PKGBUILD follows Arch's extra/noctalia, with the patched store source
   # in place of the signed Git tag, so the build needs no network or keyring.
   pkgbuild = pkgs.runCommand "noctalia-${version}-${release}-pkgbuild" { } ''
@@ -61,7 +66,7 @@ let
       install -Dm 644 fish-completion "$pkgdir/usr/share/fish/vendor_completions.d/$pkgname.fish"
       install -Dm 644 zsh-completion "$pkgdir/usr/share/zsh/site-functions/_$pkgname"
       install -Dm 644 "$pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-      printf '%s\n' '${builtins.baseNameOf source}' > nacre-source
+      printf '%s\n' '${marker}' > nacre-source
       install -Dm 644 nacre-source "$pkgdir/usr/share/noctalia/nacre-source"
     }
     EOF
@@ -109,7 +114,7 @@ in
     arch.patched = lib.optional archPatch {
       name = "noctalia";
       version = "${version}-${release}";
-      marker = builtins.baseNameOf source;
+      inherit marker;
       pkgbuild = "${pkgbuild}";
     };
     nixos.modules = lib.optional config.desktop.enable {

@@ -15,31 +15,41 @@
 let
   inherit (pkgs) lib;
   pin = lib.importJSON ./source.json;
+  src = {
+    owner = "noctalia-dev";
+    repo = "noctalia";
+    tag = "v${pin.version}";
+    inherit (pin) hash;
+  };
+  patches = map (name: ./. + "/${name}") pin.patches;
+  # Without fuzz, a hunk whose context changed fails instead of moving to a
+  # similar place.
+  patchFlags = [
+    "-p1"
+    "-F0"
+  ];
+  # Upstream adds tests to this list in most releases, so a patch hunk of it
+  # would conflict often.
+  postPatch = lib.optionalString (lib.elem "hyprland-xwayland-floats-need-toplevel.patch" pin.patches) ''
+    substituteInPlace meson.build --replace-fail \
+      "    'hyprland_workspace_backend',"$'\n' \
+      "    'hyprland_toplevel_mapping',"$'\n'"    'hyprland_workspace_backend',"$'\n'
+  '';
 in
 {
   inherit (pin) version;
   release = "${pin.archRelease}.${toString pin.patchRevision}";
+  # The identity of the patched source. The store path of `source` also changes
+  # with each nixpkgs, so it would ask for a rebuild of the same source.
+  marker = builtins.hashString "sha256" (
+    builtins.toJSON {
+      inherit src patchFlags postPatch;
+      patches = map (builtins.hashFile "sha256") patches;
+    }
+  );
   source = pkgs.applyPatches {
     name = "noctalia-${pin.version}-patched-source";
-    src = pkgs.fetchFromGitHub {
-      owner = "noctalia-dev";
-      repo = "noctalia";
-      tag = "v${pin.version}";
-      inherit (pin) hash;
-    };
-    patches = map (name: ./. + "/${name}") pin.patches;
-    # Without fuzz, a hunk whose context changed fails instead of moving to a
-    # similar place.
-    patchFlags = [
-      "-p1"
-      "-F0"
-    ];
-    # Upstream adds tests to this list in most releases, so a patch hunk of it
-    # would conflict often.
-    postPatch = lib.optionalString (lib.elem "hyprland-xwayland-floats-need-toplevel.patch" pin.patches) ''
-      substituteInPlace meson.build --replace-fail \
-        "    'hyprland_workspace_backend',"$'\n' \
-        "    'hyprland_toplevel_mapping',"$'\n'"    'hyprland_workspace_backend',"$'\n'
-    '';
+    src = pkgs.fetchFromGitHub src;
+    inherit patches patchFlags postPatch;
   };
 }
