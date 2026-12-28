@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.33.0 (2026-12-28)
+
+### Features
+
+- **cli**: Number the stages of a deployment as [n/N]
+
+### Fixes
+
+- **demo**: Lock the AUR packages before the hidden upgrade
+
+### Documentation
+
+- **demo**: Record the demo GIFs with the current output colors
+- **demo**: Record the demo GIFs with the stage counters
+
 ## 0.32.1 (2026-12-28)
 
 ### Fixes
