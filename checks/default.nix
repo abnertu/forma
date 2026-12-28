@@ -1,5 +1,4 @@
-# Repository checks: projected assets, workflows, the nacre CLI, deployment
-# ordering, the deployment wrapper's interface and the Justfile.
+# Repository checks: the nacre CLI, deployment ordering, the deployment wrapper's interface and the Justfile.
 {
   pkgs,
   lib,
@@ -10,20 +9,6 @@
   homeGeneration,
 }:
 {
-  home-source-assets = import ./assets.nix { inherit pkgs; };
-  # actionlint also runs shellcheck on each workflow `run` script.
-  workflow =
-    pkgs.runCommand "github-workflow-check"
-      {
-        nativeBuildInputs = [
-          pkgs.actionlint
-          pkgs.shellcheck
-        ];
-      }
-      ''
-            actionlint ${../.github/workflows}/*.yml
-        touch "$out"
-      '';
   nacre-cli =
     let
       nacre = import ../lib/cli/nacre { inherit lib pkgs; };

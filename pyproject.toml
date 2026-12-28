@@ -30,8 +30,18 @@ extend-exclude = ["scripts/blank-lines.py"]
 
 [tool.ruff.lint]
 select = [
-    "E", "W", "F", "I", "B", "UP", "SIM", "RUF",
-    "C901", "PLR0911", "PLR0912", "PLR0915",
+  "E",
+  "W",
+  "F",
+  "I",
+  "B",
+  "UP",
+  "SIM",
+  "RUF",
+  "C901",
+  "PLR0911",
+  "PLR0912",
+  "PLR0915",
 ]
 # The formatter owns line length.
 ignore = ["E501"]
@@ -45,3 +55,13 @@ max-complexity = 10
 "**/adapter.py" = ["E402"]
 # Extends the module path to the nacre module that it shares.
 "platforms/arch/switch.py" = ["E402"]
+
+[tool.rumdl]
+# One paragraph or list item stays on one line. lychee checks the links and
+# anchors, also in HTML, so MD051 and MD057 would repeat it. MD038 would drop the
+# space at the end of a log prefix.
+disable = ["MD013", "MD038", "MD051", "MD057"]
+
+[tool.rumdl.per-file-ignores]
+# A skill starts with its front matter.
+"checks/fixtures/skills/**" = ["MD041"]

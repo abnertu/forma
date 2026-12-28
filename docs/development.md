@@ -16,6 +16,8 @@ Run `just docs` after a change to an option declaration, `nacre --help`, the pac
 
 `just check-fast` builds the format, lint, type, interface and reference checks.
 
+`just fmt` formats the files of each language in place. Paths limit the run, as in `just fmt docs lib`. `source-format` and `source-lint` run the same formatters and the linters. `powershell-source` does both for PowerShell, and runs again only after a change to a PowerShell file. `just check-hyprland` covers Lua.
+
 ## Container test
 
 `just container-test` runs the checked-in install script and [container configuration](../checks/container/configuration.nix) in a disposable systemd Arch container. It verifies these behaviors:

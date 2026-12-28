@@ -34,6 +34,12 @@ check:
       exit 1
     fi
 
+# Format the files of each language; the paths limit the run.
+[no-cd]
+[positional-arguments]
+fmt *paths:
+    nix fmt -- "$@"
+
 # Check formatting and stable interfaces without building the full home.
 check-fast:
     #!/usr/bin/env bash
@@ -42,6 +48,7 @@ check-fast:
     nix_exec build --no-link \
       .#checks.x86_64-linux.source-format \
       .#checks.x86_64-linux.source-lint \
+      .#checks.x86_64-linux.powershell-source \
       .#checks.x86_64-linux.python-types \
       .#checks.x86_64-linux.system-settings-interface \
       .#checks.x86_64-linux.docs-reference
@@ -96,6 +103,7 @@ release version:
     notes=$(nix run nixpkgs#git-cliff -- --unreleased --tag "v$version" --strip all)
     { head -n 2 CHANGELOG.md; printf '%s\n\n' "$notes"; tail -n +3 CHANGELOG.md; } >CHANGELOG.md.new
     mv CHANGELOG.md.new CHANGELOG.md
+    nix fmt -- CHANGELOG.md
     git add VERSION CHANGELOG.md
     git commit -qm "chore(release): v$version"
     git tag -a "v$version" -m "Nacre $version"

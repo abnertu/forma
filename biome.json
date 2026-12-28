@@ -1,0 +1,12 @@
+{
+  "formatter": {
+    "useEditorconfig": true,
+    "lineWidth": 100
+  },
+  "overrides": [
+    {
+      "includes": ["modules/overview/config/**/*.js"],
+      "linter": { "rules": { "correctness": { "noUnusedVariables": "off" } } }
+    }
+  ]
+}

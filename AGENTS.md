@@ -184,15 +184,15 @@ Version releases with [Semantic Versioning 2.0.0](https://semver.org/). `VERSION
 
 ## Validation
 
-Load the `code-quality` skill before you change code.
-Format changed Nix files with `nixfmt <files>`, never with `nix fmt`.
-Format changed Python files with `ruff format <files>`, then with `python3 scripts/blank-lines.py --fix <files>`.
-`scripts/blank-lines.py` is a copy of the file in that skill. Change it there first.
-Run `just docs` after you change an option declaration, `nacre --help`, the package catalog or an inventory.
-An option declaration covers its name, type, default, example and description.
-`just check-fast` runs the `docs-reference` check, which fails while `docs/reference/` is stale.
-Format changed shell files with `shfmt -w <files>`.
-The shfmt options are in `.editorconfig`. For composition, adapter or test changes, run these from the repo root:
+- Load the `code-quality` skill before you change code.
+- Format changed files with `just fmt <files>`. It covers each language of the repo except Lua, which `just check-hyprland` checks.
+- `scripts/source_files.py` lists the formatter and the linter of each language. Add a new file type there, or to its list of files without a tool.
+- `scripts/blank-lines.py` is a copy of the file in that skill. Change it there first.
+- Run `just docs` after you change an option declaration, `nacre --help`, the package catalog or an inventory.
+- An option declaration covers its name, type, default, example and description.
+- `just check-fast` runs the `docs-reference` check, which fails while `docs/reference/` is stale.
+
+For composition, adapter or test changes, run these from the repo root:
 
 ```bash
 just check-fast
@@ -207,4 +207,4 @@ These commands build without activation.
 
 - For deployment or adapter changes, also run `just container-test` when podman is available. It deploys into a disposable container, never into the host.
 - Deployment, preparation, registration, package installation and service operations change live state. Get the user's go-ahead before them.
-- For documentation-only edits, run `nix build .#checks.x86_64-linux.source-lint` and `git diff --check`. The source lint checks relative links and anchors.
+- For documentation-only edits, run `nix build .#checks.x86_64-linux.{source-format,source-lint}` and `git diff --check`. The source lint checks relative links and anchors.

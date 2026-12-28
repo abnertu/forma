@@ -197,7 +197,11 @@
         capabilities = import ./checks/capabilities.nix { inherit lib pkgs inputs; };
         firewall-ruleset = import ./checks/firewall.nix { inherit lib pkgs inputs; };
         gvfs-module-parts = import ./checks/gvfs-module-parts.nix { inherit lib pkgs inputs; };
-        source-format = import ./checks/format.nix { inherit lib pkgs; };
+        inherit (import ./checks/source.nix { inherit lib pkgs; })
+          source-format
+          source-lint
+          powershell-source
+          ;
         # A committed reference that differs from its generator is stale.
         docs-reference = pkgs.runCommand "docs-reference" { } ''
           if ! diff -ru ${./docs/reference} ${docs}/reference; then
@@ -206,7 +210,6 @@
           fi
           touch "$out"
         '';
-        source-lint = import ./checks/lint.nix { inherit lib pkgs; };
         option-descriptions = import ./checks/option-descriptions.nix {
           inherit lib pkgs;
           nacreOptions = machine.lib.options;
@@ -260,6 +263,11 @@
           ;
       });
       checks = vmChecks // packageChecks // otherChecks;
+      sourceTools = import ./checks/source-tools.nix { inherit lib pkgs; };
+      sourceFiles = sourceTools.program {
+        tools = [ pkgs.git ] ++ sourceTools.formatters ++ sourceTools.linters ++ sourceTools.powershell;
+        env = sourceTools.linterEnv // sourceTools.powershellEnv;
+      };
     in
     lib.recursiveUpdate machine {
       lib = {
@@ -336,17 +344,19 @@
             nixAdapter
           ]))
           pkgs.pyright
-          pkgs.ruff
           pkgs.just
           pkgs.nix-output-monitor
-          pkgs.nixfmt
-          pkgs.shellcheck
-          pkgs.shfmt
-        ];
+          sourceFiles
+        ]
+        ++ sourceTools.formatters
+        ++ sourceTools.linters;
       };
 
       checks.${system} = checks;
 
-      formatter.${system} = pkgs.nixfmt;
+      # `nix fmt [path...]` formats the files of each language.
+      formatter.${system} = pkgs.writeShellScriptBin "format" ''
+        exec ${lib.getExe sourceFiles} format "$@"
+      '';
     };
 }
