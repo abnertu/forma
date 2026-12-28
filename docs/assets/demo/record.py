@@ -346,6 +346,14 @@ def prepare_machine(source: str, snapshot: str) -> None:
     wait_for(CONTAINER, "test", "-d", "/run/user/1000")
     build_nacre(CONTAINER, f"{source}#nacre")
     write_checkout(CONTAINER, CHECKOUT, source, snapshot)
+    # A deployment stops while a declared AUR package has no entry in aur.lock.
+    as_demo(CONTAINER, NACRE, "upgrade", "aur", "--yes")
+    as_demo(CONTAINER, "git", "-C", CHECKOUT, "add", "aur.lock")
+    as_demo(
+        CONTAINER,
+        *("git", "-C", CHECKOUT, "commit", "--quiet"),
+        *("-m", "chore(aur): lock the reviewed packages"),
+    )
     # The first deployment installs the base packages. It reports the kernel
     # and runs for minutes, so it stays off camera.
     as_demo(CONTAINER, NACRE, "upgrade", "system")

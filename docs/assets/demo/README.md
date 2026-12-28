@@ -54,9 +54,10 @@ The hidden setup does these steps as `demo` on host `demo`:
 
 1. It builds the `nacre` of the recorded commit and creates the checkout with `nacre install --checkout-only --role minimal`.
 2. It commits [machine/container.nix](machine/container.nix), which turns off the features that a container cannot serve.
-3. It runs `nacre upgrade system`, which installs the base packages and deploys the plain machine.
-4. It runs `nacre plan`, which downloads the package databases that a first plan needs.
-5. It commits [machine/demo.nix](machine/demo.nix) and its import in one commit.
+3. It runs `nacre upgrade aur --yes` and commits `aur.lock`, because a deployment stops at an AUR package without an entry.
+4. It runs `nacre upgrade system`, which installs the base packages and deploys the plain machine.
+5. It runs `nacre plan`, which downloads the package databases that a first plan needs.
+6. It commits [machine/demo.nix](machine/demo.nix) and its import in one commit.
 
 So the camera sees the build and the deployment of the `demo.nix` generation only. Its dependencies are in the warm store.
 
