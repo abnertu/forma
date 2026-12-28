@@ -29,8 +29,45 @@ FLAG_BASE = {
     "version": "1.0-1",
     "extra": "\tsource = https://example.org/x-1.tar.gz\n\tsha256sums = 0123\n",
 }
+# Takes colors, once the environment of a test drops NO_COLOR.
+TERMINAL = "xterm-256color"
+SGR = re.compile(r"\033\[([0-9;]*)m")
 if not NIX:
     raise RuntimeError("nix is required for installer fixtures")
+
+
+def without_styles(output: str) -> str:
+    return SGR.sub("", output)
+
+
+def style_at(output: str, text: str) -> str:
+    """The style of the first `text` in `output` without its codes, "" for none.
+
+    A text with more than one style is an error.
+    """
+    styles: list[str] = []
+    plain = style = ""
+    end = 0
+    for code in SGR.finditer(output):
+        part = output[end : code.start()]
+        plain += part
+        styles += [style] * len(part)
+        style = "" if code[1] in ("", "0") else code[1]
+        end = code.end()
+
+    plain += output[end:]
+    styles += [style] * (len(plain) - len(styles))
+    start = plain.index(text)
+    found = set(styles[start : start + len(text)])
+    if len(found) != 1:
+        raise AssertionError(f"{text!r} has the styles {sorted(found)}")
+
+    return found.pop()
+
+
+def last_code_resets(output: str) -> bool:
+    codes = SGR.findall(output)
+    return not codes or codes[-1] in ("", "0")
 
 
 def table_cells(stdout: str) -> list[list[str]]:
@@ -123,21 +160,46 @@ class NacreTests(unittest.TestCase):
 
     def run_nacre_tty(self, *args, **env):
         master, slave = pty.openpty()
-        try:
-            result = subprocess.run(
-                [NACRE, *args],
-                env=(self.env | env),
-                stdin=subprocess.DEVNULL,
-                stdout=slave,
-                stderr=slave,
-                timeout=10,
-            )
-        finally:
-            os.close(slave)
+        process = subprocess.Popen(
+            [NACRE, *args],
+            env=(self.env | env),
+            stdin=subprocess.DEVNULL,
+            stdout=slave,
+            stderr=slave,
+        )
+        os.close(slave)
 
+        return self.read_terminal(process, master)
+
+    def run_nacre_half_tty(self, piped, *args):
+        """Run nacre with the stream `piped` in a pipe and the other on a
+        terminal; return the text of the pipe and of the terminal."""
+        master, slave = pty.openpty()
+        process = subprocess.Popen(
+            [NACRE, *args],
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE if piped == "stdout" else slave,
+            stderr=subprocess.PIPE if piped == "stderr" else slave,
+            text=True,
+        )
+        os.close(slave)
+        with getattr(process, piped) as pipe:
+            _, terminal = self.read_terminal(process, master)
+
+            return pipe.read(), terminal
+
+    def read_terminal(self, process, master):
+        """The exit status and the output of `process`, read while it runs: a
+        terminal holds less than one long output. Closes `master`."""
         output = bytearray()
+        deadline = time.monotonic() + 10
         try:
             while True:
+                left = max(0, deadline - time.monotonic())
+                if not select.select([master], [], [], left)[0]:
+                    raise TimeoutError(output.decode(errors="replace"))
+
                 try:
                     chunk = os.read(master, 65536)
                 except OSError as error:
@@ -150,10 +212,25 @@ class NacreTests(unittest.TestCase):
                     break
 
                 output.extend(chunk)
+
+            status = process.wait(timeout=10)
         finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+
             os.close(master)
 
-        return result.returncode, output.decode().replace("\r\n", "\n")
+        return status, output.decode().replace("\r\n", "\n")
+
+    def assert_styled(self, output, expected):
+        """`output` holds a style, closes each before its newline, and is
+        `expected` without them."""
+        self.assertRegex(output, SGR)
+        self.assertEqual(without_styles(output), expected)
+        self.assertNotIn("\033", expected)
+        for line in output.splitlines():
+            self.assertTrue(last_code_resets(line), repr(line))
 
     def test_cached_build_reports_artifact_only_after_success(self):
         result = self.run_nacre("build")
@@ -164,28 +241,93 @@ class NacreTests(unittest.TestCase):
         self.assertEqual(failed.stdout, "")
         self.assertFalse(any(call.startswith("deploy") for call in self.recorded()))
 
+    def color_terminal(self):
+        self.env.pop("NO_COLOR", None)
+        self.env["TERM"] = TERMINAL
+
     def test_native_output_colors_follow_terminal_policy(self):
-        self.env.pop("NO_COLOR")
-        self.env["TERM"] = "xterm-256color"
-        self.env["NACRE_ROOT"] = str(self.root)
-        for args in (
-            ("--version",),
-            ("status",),
-            ("build",),
-            ("--dir", str(self.root), "build"),
+        self.color_terminal()
+        self.env |= self.packages_fixture() | {"NACRE_ROOT": str(self.root)}
+        self.script(self.root / "bin/systemctl", "exit 1")
+        self.system_generations("nix-config-system")
+        log = self.root / "var/log/pacman.log"
+        log.parent.mkdir(parents=True)
+        log.write_text(
+            "[2026-01-02T00:00:00+0000] [ALPM] upgraded kitty (0.48.2-1 -> 0.49.2-1)\n"
+        )
+        # The refusal of this checkout names its path, which holds a command.
+        named = self.root / "nacre switch"
+        named.mkdir()
+        (named / "flake.nix").write_text("{}")
+        outputs = {}
+        for command, args in (
+            ("version", ("--version",)),
+            ("help", ("--help",)),
+            ("status", ("status",)),
+            ("checkhealth", ("checkhealth",)),
+            ("packages", ("packages",)),
+            ("changes", ("changes", "--since", "2026-01-01")),
+            ("generations", ("generations",)),
+            ("build", ("build",)),
+            ("no checkout", ("--dir", str(self.root), "build")),
+            ("refusal", ("--dir", str(named), "upgrade", "self")),
         ):
             with self.subTest(args=args):
                 plain = self.run_nacre(*args)
                 expected = plain.stdout + plain.stderr
                 code, colored = self.run_nacre_tty(*args)
+                outputs[command] = colored
                 self.assertEqual(code, plain.returncode)
-                self.assertIn("\033[", colored)
-                self.assertEqual(re.sub(r"\033\[[0-9;]*m", "", colored), expected)
-                self.assertNotIn("\033", expected)
+                self.assert_styled(colored, expected)
                 for disabled in ({"NO_COLOR": ""}, {"TERM": "dumb"}, {"CI": "1"}):
                     code, output = self.run_nacre_tty(*args, **disabled)
                     self.assertEqual(code, plain.returncode)
                     self.assertEqual(output, expected)
+
+        with self.subTest("health states differ"):
+            health = outputs["checkhealth"]
+            self.assertNotEqual(style_at(health, "warn"), style_at(health, "ok"))
+
+        with self.subTest("a hint is one style"):
+            self.assertTrue(style_at(outputs["checkhealth"], "nacre upgrade aur"))
+
+        with self.subTest("the active generation differs"):
+            listing = outputs["generations"]
+            self.assertNotEqual(
+                style_at(listing, "*    7"), style_at(listing, "     5")
+            )
+
+        with self.subTest("a package state has its own style"):
+            for state in ("missing", "pending"):
+                self.assertTrue(style_at(outputs["packages"], state))
+
+        with self.subTest("versions differ"):
+            changes = outputs["changes"]
+            self.assertNotEqual(
+                style_at(changes, "0.48.2-1"), style_at(changes, "0.49.2-1")
+            )
+
+        for command, message in (
+            ("no checkout", "no checkout found"),
+            ("refusal", f"{named}/flake.nix must set the nacre input URL"),
+        ):
+            with self.subTest("an error is plain after its prefix", command=command):
+                error = outputs[command]
+                self.assertTrue(style_at(error, "nacre:"))
+                self.assertEqual(style_at(error, message), "")
+
+    def test_each_stream_follows_its_own_terminal(self):
+        self.color_terminal()
+        self.env["NACRE_ROOT"] = str(self.root)
+        refused = ("--dir", str(self.root), "build")
+        piped, _ = self.run_nacre_half_tty("stdout", "status")
+        self.assertIn("Checkout", piped)
+        self.assertNotIn("\033", piped)
+        _, terminal = self.run_nacre_half_tty("stdout", *refused)
+        self.assertTrue(style_at(terminal, "nacre:"))
+        piped, _ = self.run_nacre_half_tty("stderr", *refused)
+        self.assertIn("nacre: no checkout found", piped)
+        self.assertNotIn("\033", piped)
 
     def test_entrypoint_never_writes_bytecode_beside_its_package(self):
         package = self.root / "nacre"
@@ -2833,38 +2975,17 @@ class NacreTests(unittest.TestCase):
     def run_nacre_answering(self, args, answers, **env):
         """Run nacre on a terminal that has `answers` typed ahead."""
         master, slave = pty.openpty()
-        try:
-            os.write(master, answers.encode())
-            result = subprocess.run(
-                [NACRE, *args],
-                env=(self.env | env),
-                stdin=slave,
-                stdout=slave,
-                stderr=slave,
-                timeout=10,
-            )
-        finally:
-            os.close(slave)
+        os.write(master, answers.encode())
+        process = subprocess.Popen(
+            [NACRE, *args],
+            env=(self.env | env),
+            stdin=slave,
+            stdout=slave,
+            stderr=slave,
+        )
+        os.close(slave)
 
-        output = bytearray()
-        try:
-            while True:
-                try:
-                    chunk = os.read(master, 65536)
-                except OSError as error:
-                    if error.errno != errno.EIO:
-                        raise
-
-                    break
-
-                if not chunk:
-                    break
-
-                output.extend(chunk)
-        finally:
-            os.close(master)
-
-        return result.returncode, output.decode().replace("\r\n", "\n")
+        return self.read_terminal(process, master)
 
     def run_nacre_interrupting(self, args, answers, marker, count, **env):
         """Run nacre on a terminal with `answers` typed ahead. Once the output

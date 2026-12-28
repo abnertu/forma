@@ -16,6 +16,7 @@ from . import hardware, releases
 from .aur import ReviewStopped, require_locked, unlocked, upgrade_aur
 from .common import Refusal, Usage, on_nixos, query, stage_without_commit
 from .deploy import deploy
+from .highlight import fail, not_applied
 from .machine import Machine
 from .mirrors import live_mirrors
 from .rules import NAME, newest_snapshot, valid_date
@@ -227,7 +228,7 @@ class Installer:
         except ReviewStopped:
             names = " ".join(unlocked(self.machine))
             if names:
-                print(f"nacre: {names} stay unlocked{way_on}", file=sys.stderr)
+                fail(f"{names} stay unlocked{way_on}")
 
             raise
 
@@ -251,7 +252,7 @@ class Installer:
             return status
 
         if not self.yes and not self.confirmed(interactive):
-            print("Not applied. Run nacre upgrade system when ready.", file=sys.stderr)
+            not_applied("nacre upgrade system")
             return 0
 
         return deploy(self.machine, "update")

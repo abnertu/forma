@@ -11,7 +11,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn
 
-from .common import config_home, decorated, now, state_home
+from .common import config_home, now, state_home
+from .highlight import decorated
 
 
 def find_flake(explicit: str | None) -> Path | None:

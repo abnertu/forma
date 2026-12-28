@@ -7,11 +7,13 @@ import json
 import os
 import pwd
 import subprocess
+import sys
 from dataclasses import dataclass
 from typing import TypedDict, cast
 
-from .common import ROOT, Refusal, on_nixos, query, styled
+from .common import ROOT, Refusal, on_nixos, query
 from .generations import profile
+from .highlight import Style, styled
 from .machine import Machine
 
 MANAGERS = {
@@ -37,6 +39,14 @@ class Row(TypedDict):
 
 
 ROW_KEYS = set(Row.__annotations__)
+
+
+# The values of the STATE column that differ from the usual one.
+STATE_STYLES = {
+    "missing": Style.ATTENTION,
+    "pending": Style.WAITS,
+    "not in this home": Style.QUIET,
+}
 
 
 class ManifestError(Exception):
@@ -242,6 +252,21 @@ def report(rows: list[Row], state: State) -> dict[str, object]:
     }
 
 
+def styled_state(line: str, state: str) -> str:
+    """A table line that ends with `state`, with the style of that state."""
+    style = STATE_STYLES.get(state)
+    if style is None:
+        return line
+
+    return line.removesuffix(state) + styled(state, style, sys.stdout)
+
+
+def print_heading(title: str, count: int) -> None:
+    """Print the heading of a section; an empty section steps back."""
+    style = Style.HEADING if count else Style.QUIET
+    print("\n" + styled(f"{title} ({count})", style, sys.stdout))
+
+
 def packages(machine: Machine, *, as_json: bool = False) -> int:
     """Print every package, then the unmanaged and duplicate ones."""
     try:
@@ -272,19 +297,19 @@ def packages(machine: Machine, *, as_json: bool = False) -> int:
         for row in rows
     ]
     header, *body = table(records)
-    print(styled(header, "1;36"))
-    print("\n".join(body))
+    print(styled(header, Style.HEADING, sys.stdout))
+    print("\n".join(map(styled_state, body, [record[-1] for record in records[1:]])))
     # Unmanaged and duplicate packages compare pacman state, which NixOS lacks.
     if on_nixos():
         return 0
 
     extra = unmanaged(rows, state)
-    print("\n" + styled(f"Unmanaged ({len(extra)})", "1;36"))
+    print_heading("Unmanaged", len(extra))
     for name in extra:
         print(f"  {name}")
 
     found = duplicates(rows, state)
-    print("\n" + styled(f"Duplicates ({len(found)})", "1;36"))
+    print_heading("Duplicates", len(found))
     for record in table(found) if found else []:
         print(f"  {record}")
 

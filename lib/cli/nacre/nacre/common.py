@@ -5,9 +5,7 @@ from __future__ import annotations
 import datetime
 import os
 import subprocess
-import sys
 from pathlib import Path
-from typing import TextIO
 
 # Tests point this at a temporary root.
 ROOT = Path(os.environ.get("NACRE_ROOT") or "/")
@@ -19,23 +17,6 @@ def on_nixos() -> bool:
 
 
 PENDING_DIR = ROOT / "var/lib/nix-config/arch"
-
-
-def decorated(stream: TextIO) -> bool:
-    """Whether `stream` is a terminal that takes colors and progress bars."""
-    return (
-        stream.isatty()
-        and os.environ.get("TERM", "dumb") != "dumb"
-        and "NO_COLOR" not in os.environ
-        and not os.environ.get("CI")
-    )
-
-
-def styled(text: str, code: str, *, stream: TextIO | None = None) -> str:
-    """Use native terminal colors while keeping redirected output plain."""
-    enabled = decorated(sys.stdout if stream is None else stream)
-
-    return f"\033[{code}m{text}\033[0m" if enabled else text
 
 
 class Usage(Exception):

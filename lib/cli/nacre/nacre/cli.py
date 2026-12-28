@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TextIO
 
 from .aur import ReviewStopped, upgrade_aur
 from .checkhealth import checkhealth
-from .common import Refusal, Usage, config_home, on_nixos, revision, styled
+from .common import Refusal, Usage, config_home, on_nixos, revision
 from .deploy import deploy, forget
 from .generations import list_generations, rollback
+from .highlight import Style, fail, hints, name_commands, styled
 from .install import Installer
 from .machine import Machine, find_flake, record_switch
 from .packages import packages
@@ -80,6 +83,24 @@ PREPARE_MODES = {
 NOCTALIA_ACTIONS = ("capture", "deploy")
 
 
+# A section of USAGE, or the name of a command at the start of its lines.
+USAGE_NAME = re.compile(
+    r"^(?:(?P<section>[A-Z][a-z]+)$|  (?P<command>[a-z]+(?: [a-z]+)*))", re.M
+)
+
+
+def print_usage(stream: TextIO) -> None:
+    """Print USAGE with its sections and commands styled."""
+
+    def name(match: re.Match[str]) -> str:
+        if match["section"]:
+            return styled(match["section"], Style.HEADING, stream)
+
+        return "  " + styled(match["command"], Style.COMMAND, stream)
+
+    print(hints(USAGE_NAME.sub(name, USAGE), stream), end="", file=stream)
+
+
 class HelpRequested(Exception):
     """--help: print usage on stdout and exit 0."""
 
@@ -128,12 +149,14 @@ def run(argv: list[str]) -> int:
     try:
         options = parse_options(argv)
     except HelpRequested:
-        print(USAGE, end="")
+        print_usage(sys.stdout)
         return 0
 
     flake = find_flake(options.flake)
     if options.version:
-        print(styled(f"nacre {VERSION}", "1;36") + f" ({revision(flake or Path('.'))})")
+        version = styled(f"nacre {VERSION}", Style.HEADING, sys.stdout)
+        print(f"{version} ({revision(flake or Path('.'))})")
+
         return 0
 
     if not argv:
@@ -202,7 +225,7 @@ def build(machine: Machine) -> int:
     if not artifact:
         raise Refusal("build returned no deployment path")
 
-    print(styled("Built deployment", "1;32") + f"\n{artifact}")
+    print(f"{styled('Built deployment', Style.GOOD, sys.stdout)}\n{artifact}")
 
     return 0
 
@@ -333,6 +356,10 @@ COMMANDS: dict[str, Callable[[Machine, list[str]], int]] = {
     "hotspot": arch_only("hotspot", hotspot_command),
     "noctalia": noctalia_command,
 }
+# The commands whose second word names the action.
+GROUPS = ("upgrade", "ai", "hotspot", "noctalia")
+# `run` handles install apart from COMMANDS, because it needs no checkout.
+name_commands((*COMMANDS, "install"), GROUPS)
 
 
 def main() -> int:
@@ -340,18 +367,13 @@ def main() -> int:
     try:
         return run(sys.argv[1:])
     except Usage:
-        print(USAGE, end="", file=sys.stderr)
+        print_usage(sys.stderr)
         return 2
     except Refusal as error:
-        print(styled(f"nacre: {error}", "1;31", stream=sys.stderr), file=sys.stderr)
+        fail(str(error))
         return 2
     except FileNotFoundError as error:
-        print(
-            styled(
-                f"nacre: command not found: {error.filename}", "1;31", stream=sys.stderr
-            ),
-            file=sys.stderr,
-        )
+        fail(f"command not found: {error.filename}")
         return 127
     except (ReviewStopped, KeyboardInterrupt):
         return 130

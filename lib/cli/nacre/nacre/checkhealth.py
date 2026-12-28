@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +20,7 @@ from . import guest
 from .aur import lock_path, read_lock, vercmp
 from .common import ROOT, Refusal, config_home, on_nixos, pending_work, query, revision
 from .generations import current_generation, link
+from .highlight import Style, hints, styled
 from .machine import Machine, last_switch
 from .packages import ManifestError, State, duplicates, load_manifest
 
@@ -77,8 +79,12 @@ def checkhealth(machine: Machine) -> int:
     for check in checks:
         finding = check(machine)
         problems += finding.problem is not None
-        state = "warn" if finding.problem else "ok"
-        print(f"{state:<5} {finding.label:<9} {finding.problem or finding.fine}")
+        state, style = (
+            ("warn", Style.ATTENTION) if finding.problem else ("ok", Style.GOOD)
+        )
+        text = hints(finding.problem or finding.fine, sys.stdout)
+        padding = " " * (5 - len(state))
+        print(f"{styled(state, style, sys.stdout)}{padding} {finding.label:<9} {text}")
 
     return 1 if problems else 0
 

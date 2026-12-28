@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import datetime
 import re
+import sys
 
-from .common import ROOT, Refusal, parse_time, pending_work, revision, styled
+from .common import ROOT, Refusal, parse_time, pending_work, revision
 from .generations import current_generation
+from .highlight import Style, pair, styled
 from .machine import Machine, last_switch, record_path
 
 PACMAN_LOG = ROOT / "var/log/pacman.log"
@@ -18,30 +20,29 @@ PACKAGE_EVENT = re.compile(
 ACTIONS = ("upgraded", "downgraded", "installed", "reinstalled", "removed")
 
 
+def field(label: str, value: str) -> None:
+    """Print one line of `status`."""
+    print(f"{styled(f'{label:<13}', Style.HEADING, sys.stdout)}{value}")
+
+
 def status(machine: Machine) -> int:
     """Print the checkout, the last switch, the home generation and pending work."""
-    print(
-        styled("Checkout     ", "1;36") + f"{machine.flake} ({revision(machine.flake)})"
-    )
+    field("Checkout", f"{machine.flake} ({revision(machine.flake)})")
     if (last := last_switch()) is not None:
         when, switched = last
-        print(styled("Last switch  ", "1;36") + f"{when} from {switched}")
+        field("Last switch", f"{when} from {switched}")
     else:
-        print(styled("Last switch  ", "1;36") + styled("not recorded by nacre", "33"))
+        unrecorded = styled("not recorded by nacre", Style.ATTENTION, sys.stdout)
+        field("Last switch", unrecorded)
 
     current = current_generation()
-    print(
-        styled("Home         ", "1;36")
-        + f"generation {current if current is not None else ''}"
-    )
+    field("Home", f"generation {current if current is not None else ''}")
     pending = pending_work()
     if pending:
-        print(
-            styled("Pending      ", "1;36")
-            + styled(f"{' '.join(pending)} (rerun the interrupted command)", "33")
-        )
+        work = f"{' '.join(pending)} (rerun the interrupted command)"
+        field("Pending", styled(work, Style.ATTENTION, sys.stdout))
     else:
-        print(styled("Pending      ", "1;36") + styled("none", "32"))
+        field("Pending", styled("none", Style.GOOD, sys.stdout))
 
     return 0
 
@@ -54,14 +55,18 @@ def changes(since: str | None) -> int:
         print(f"No package changes since {start.isoformat()}.")
         return 0
 
-    print(f"Package changes since {start.isoformat()}")
+    heading = f"Package changes since {start.isoformat()}"
+    print(styled(heading, Style.HEADING, sys.stdout))
     for action in ACTIONS:
         entries = sorted(sections.get(action, []))
         if entries:
             width = max(len(name) for name, _ in entries)
-            print(f"\n{action.capitalize()} ({len(entries)})")
+            heading = f"{action.capitalize()} ({len(entries)})"
+            print("\n" + styled(heading, Style.HEADING, sys.stdout))
             for name, versions in entries:
-                print(f"  {name:<{width}}  {versions}")
+                old, arrow, new = versions.partition(" -> ")
+                shown = pair(old, new, sys.stdout) if arrow else versions
+                print(f"  {name:<{width}}  {shown}")
 
     return 0
 

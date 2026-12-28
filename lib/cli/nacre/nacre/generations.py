@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 from .common import ROOT, Usage, on_nixos, state_home
+from .highlight import Style, fail, styled
 
 GENERATION_LINK = re.compile(r"home-manager-(\d+)-link")
 
@@ -87,7 +88,8 @@ def list_generations() -> int:
     for number in system_generations():
         when = datetime.datetime.fromtimestamp(system_link(number).lstat().st_mtime)
         marker = "*" if number == current else " "
-        print(f"{marker} {number:4}  {when.strftime('%F %T')}")
+        line = f"{marker} {number:4}  {when.strftime('%F %T')}"
+        print(styled(line, Style.STRONG, sys.stdout) if number == current else line)
 
     return 0
 
@@ -102,7 +104,7 @@ def rollback(requested: str | None) -> int:
     if target is None or not system_link(target).is_symlink():
         current = current_system_generation()
         wanted = target if target is not None else f"before {current}"
-        print(f"nacre: no system generation {wanted} to roll back to", file=sys.stderr)
+        fail(f"no system generation {wanted} to roll back to")
 
         return 1
 
@@ -134,7 +136,7 @@ def rollback(requested: str | None) -> int:
     # --update installs the packages of its locked archive date.
     programs = sorted((path / "bin").iterdir())
     if len(programs) != 1:
-        print(f"nacre: system generation {target} has no deployment", file=sys.stderr)
+        fail(f"system generation {target} has no deployment")
         return 1
 
     os.execv(programs[0], [str(programs[0]), "--update"])

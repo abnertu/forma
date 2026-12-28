@@ -14,6 +14,7 @@ from . import releases
 from .aur import lock_before_upgrade, require_locked
 from .common import Refusal, Usage, on_nixos
 from .deploy import advance_snapshot, deploy
+from .highlight import hints, not_applied, pair
 from .machine import Machine
 
 # `inputs.nacre.url = "...";` or `nacre.url = "...";` inside `inputs = { ... }`.
@@ -96,7 +97,7 @@ def upgrade_self(machine: Machine, args: list[str]) -> int:
         interactive
         and input("Apply this plan with nacre switch? [y/N] ").lower().startswith("y")
     ):
-        print("Not applied. Run nacre switch when ready.", file=sys.stderr)
+        not_applied("nacre switch")
         return 0
 
     status = deploy(machine, "switch")
@@ -113,7 +114,10 @@ def upgrade_self(machine: Machine, args: list[str]) -> int:
         return upgrade_system(machine)
 
     print(
-        "Declared packages are missing; run nacre upgrade system to install them.",
+        hints(
+            "Declared packages are missing; run nacre upgrade system to install them.",
+            sys.stderr,
+        ),
         file=sys.stderr,
     )
 
@@ -148,10 +152,8 @@ def pin_newest(machine: Machine) -> None:
     else:
         refresh(machine, flake_file, lock_file, original, new_text)
         new_rev, new_ref = locked(lock_file)
-        print(
-            f"Nacre: {describe(old_rev, old_ref)} -> {describe(new_rev, new_ref)}",
-            file=sys.stderr,
-        )
+        old, new = describe(old_rev, old_ref), describe(new_rev, new_ref)
+        print(f"Nacre: {pair(old, new, sys.stderr)}", file=sys.stderr)
 
 
 def refresh(

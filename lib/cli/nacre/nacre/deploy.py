@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .checkhealth import checkhealth
 from .common import now, revision, stage_without_commit
+from .highlight import Style, pair, styled
 from .machine import Machine, append_record, record_switch
 from .rules import SNAPSHOT, newest_snapshot
 
@@ -34,7 +35,8 @@ def deploy(machine: Machine, mode: str) -> int:
         record_switch(revision(machine.flake), artifact)
 
     if mode == "update":
-        print("\nAfter the update:", file=sys.stderr)
+        heading = styled("After the update:", Style.HEADING, sys.stderr)
+        print(f"\n{heading}", file=sys.stderr)
         sys.stderr.flush()
         checkhealth(machine)
 
@@ -57,7 +59,8 @@ def advance_snapshot(machine: Machine) -> None:
     path.write_text(SNAPSHOT.sub(rf"\g<1>{date}\g<3>", text))
     stage_without_commit(machine.flake, "configuration.nix")
     print(
-        f"arch.snapshot {found[0][1]} -> {date} in configuration.nix; commit it after the update",
+        f"arch.snapshot {pair(found[0][1], date, sys.stderr)} in configuration.nix; "
+        "commit it after the update",
         file=sys.stderr,
     )
 
