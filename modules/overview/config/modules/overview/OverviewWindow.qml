@@ -21,7 +21,7 @@ Item { // Window
     property real xOffset: 0
     property real yOffset: 0
     property int widgetMonitorId: 0
-    
+
     property var targetWindowWidth: (windowData?.size[0] ?? 100) * scale
     property var targetWindowHeight: (windowData?.size[1] ?? 100) * scale
     property bool hovered: false
@@ -35,7 +35,7 @@ Item { // Window
     property bool compactMode: Appearance.font.pixelSize.smaller * 4 > targetWindowHeight || Appearance.font.pixelSize.smaller * 4 > targetWindowWidth
 
     property bool indicateXWayland: windowData?.xwayland ?? false
-    
+
     x: initX
     y: initY
     width: Math.min((windowData?.size[0] ?? 100) * root.scale, availableWorkspaceWidth)
@@ -75,38 +75,36 @@ Item { // Window
             Rectangle {
                 anchors.fill: parent
                 radius: Appearance.rounding.windowRounding * root.scale
-                color: pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.5) : 
-                    hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.7) : 
-                    ColorUtils.transparentize(Appearance.colors.colLayer2)
-                border.color : ColorUtils.transparentize(Appearance.m3colors.m3outline, 0.7)
-                border.width : 1
+                color: pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.5) : hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.7) : ColorUtils.transparentize(Appearance.colors.colLayer2)
+                border.color: ColorUtils.transparentize(Appearance.m3colors.m3outline, 0.7)
+                border.width: 1
             }
 
-        ColumnLayout {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.right: parent.right
-            spacing: Appearance.font.pixelSize.smaller * 0.5
+            ColumnLayout {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.right: parent.right
+                spacing: Appearance.font.pixelSize.smaller * 0.5
 
-            Image {
-                id: windowIcon
-                property var iconSize: {
-                    return Math.min(targetWindowWidth, targetWindowHeight) * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio) / (root.monitorData?.scale ?? 1);
-                }
-                Layout.alignment: Qt.AlignHCenter
-                source: root.iconPath
-                width: iconSize
-                height: iconSize
-                sourceSize: Qt.size(iconSize, iconSize)
+                Image {
+                    id: windowIcon
+                    property var iconSize: {
+                        return Math.min(targetWindowWidth, targetWindowHeight) * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio) / (root.monitorData?.scale ?? 1);
+                    }
+                    Layout.alignment: Qt.AlignHCenter
+                    source: root.iconPath
+                    width: iconSize
+                    height: iconSize
+                    sourceSize: Qt.size(iconSize, iconSize)
 
-                Behavior on width {
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-                }
-                Behavior on height {
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+                    Behavior on width {
+                        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+                    }
+                    Behavior on height {
+                        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+                    }
                 }
             }
         }
-    }
     }
 }

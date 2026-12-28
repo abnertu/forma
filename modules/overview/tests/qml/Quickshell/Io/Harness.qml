@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+
 QtObject {
     property bool exitFirst: false
     property bool failStart: false

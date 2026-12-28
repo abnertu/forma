@@ -1,4 +1,5 @@
 import QtQuick
+
 QtObject {
     id: root
     property bool running: false
@@ -7,9 +8,11 @@ QtObject {
     signal exited(int exitCode, int exitStatus)
     function finish() {
         stdout.text = Harness.output;
-        if (Harness.exitFirst) exited(Harness.code, 0);
+        if (Harness.exitFirst)
+            exited(Harness.code, 0);
         stdout.streamFinished();
-        if (!Harness.exitFirst) exited(Harness.code, 0);
+        if (!Harness.exitFirst)
+            exited(Harness.code, 0);
         running = false;
     }
     function signal(number) {
@@ -18,8 +21,13 @@ QtObject {
         finish();
     }
     onRunningChanged: {
-        if (!running) return;
-        if (Harness.failStart) { running = false; return; }
-        if (!Harness.hang) Qt.callLater(root.finish);
+        if (!running)
+            return;
+        if (Harness.failStart) {
+            running = false;
+            return;
+        }
+        if (!Harness.hang)
+            Qt.callLater(root.finish);
     }
 }

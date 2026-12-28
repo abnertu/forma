@@ -91,7 +91,6 @@ Assign one owner to each resource. Feature modules state requirements through pl
 - Register each feature once in `modules/default.nix`: its policy module, its per-account switches and its gated home parts.
 - Home modules read the machine through `nacreConfig` and the account through `user`.
 - Keep shared home infrastructure in `lib/home/`.
-
 - Put shared options in `lib/configuration-options.nix`. Put feature options in the feature's `module.nix`.
 - Express single-value rules as option types.
 - Express cross-field rules as entries in `lib/configuration-assertions.nix`.
@@ -127,7 +126,6 @@ One configuration gives the same effect on Arch and NixOS. These rules apply on 
 - Nacre leaves data, credentials and runtime state alone.
 - `nacre uninstall` is the exit from Nacre on Arch. It withdraws everything as an empty declaration would, then drops Nacre's records. Day-to-day changes use declarations, never purge.
 - Uninstall leaves no system generation to roll back to. So it keeps the package of an account's login shell and the `wheel` membership. It leaves the home as NixOS does when a Home Manager declaration goes away: the files stay, and `nacre` can deploy again.
-
 - The deployment artifact embeds the exact Home Manager activation package.
 - Complete Arch convergence before activating the embedded home generation. Never evaluate a home again at runtime.
 - The two stages share no rollback transaction.

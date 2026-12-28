@@ -22,14 +22,25 @@ Singleton {
     function request(names) {
         scheduler.request(names);
         // Start, not restart: sustained events cannot postpone refresh forever.
-        if (!flush.running) flush.start();
+        if (!flush.running)
+            flush.start();
     }
 
-    function updateWindowList() { request(["clients"]); }
-    function updateLayers() { request(["layers"]); }
-    function updateMonitors() { request(["monitors"]); }
-    function updateWorkspaces() { request(["workspaces", "activeworkspace"]); }
-    function updateAll() { request(Refresh.queries); }
+    function updateWindowList() {
+        request(["clients"]);
+    }
+    function updateLayers() {
+        request(["layers"]);
+    }
+    function updateMonitors() {
+        request(["monitors"]);
+    }
+    function updateWorkspaces() {
+        request(["workspaces", "activeworkspace"]);
+    }
+    function updateAll() {
+        request(Refresh.queries);
+    }
 
     function accept(query, value) {
         scheduler.complete(query);
@@ -46,12 +57,16 @@ Singleton {
                 workspaceById = index;
                 workspaces = value;
                 workspaceIds = value.map(workspace => workspace.id);
-            } else if (query === "activeworkspace") activeWorkspace = value;
-            else if (query === "monitors") monitors = value;
-            else if (query === "layers") layers = value;
+            } else if (query === "activeworkspace")
+                activeWorkspace = value;
+            else if (query === "monitors")
+                monitors = value;
+            else if (query === "layers")
+                layers = value;
         }
         // Finish a dirty in-flight query once more; no event gets lost.
-        if (!flush.running) flush.start();
+        if (!flush.running)
+            flush.start();
     }
 
     function biggestWindowForWorkspace(workspaceId) {
@@ -65,20 +80,47 @@ Singleton {
     Component.onCompleted: updateAll()
     Connections {
         target: Hyprland
-        function onRawEvent(event) { root.request(Refresh.queriesForEvent(event.name)); }
+        function onRawEvent(event) {
+            root.request(Refresh.queriesForEvent(event.name));
+        }
     }
     Timer {
         id: flush
         interval: 40
         onTriggered: {
-            const processes = {clients: clients, monitors: monitorsQuery, layers: layersQuery,
-                workspaces: workspacesQuery, activeworkspace: activeWorkspaceQuery};
+            const processes = {
+                clients: clients,
+                monitors: monitorsQuery,
+                layers: layersQuery,
+                workspaces: workspacesQuery,
+                activeworkspace: activeWorkspaceQuery
+            };
             root.scheduler.take().forEach(name => processes[name].request());
         }
     }
-    HyprlandQuery { id: clients; query: "clients"; onCompleted: (query, value) => root.accept(query, value) }
-    HyprlandQuery { id: monitorsQuery; query: "monitors"; onCompleted: (query, value) => root.accept(query, value) }
-    HyprlandQuery { id: layersQuery; query: "layers"; onCompleted: (query, value) => root.accept(query, value) }
-    HyprlandQuery { id: workspacesQuery; query: "workspaces"; onCompleted: (query, value) => root.accept(query, value) }
-    HyprlandQuery { id: activeWorkspaceQuery; query: "activeworkspace"; onCompleted: (query, value) => root.accept(query, value) }
+    HyprlandQuery {
+        id: clients
+        query: "clients"
+        onCompleted: (query, value) => root.accept(query, value)
+    }
+    HyprlandQuery {
+        id: monitorsQuery
+        query: "monitors"
+        onCompleted: (query, value) => root.accept(query, value)
+    }
+    HyprlandQuery {
+        id: layersQuery
+        query: "layers"
+        onCompleted: (query, value) => root.accept(query, value)
+    }
+    HyprlandQuery {
+        id: workspacesQuery
+        query: "workspaces"
+        onCompleted: (query, value) => root.accept(query, value)
+    }
+    HyprlandQuery {
+        id: activeWorkspaceQuery
+        query: "activeworkspace"
+        onCompleted: (query, value) => root.accept(query, value)
+    }
 }

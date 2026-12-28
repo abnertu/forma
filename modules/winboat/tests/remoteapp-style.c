@@ -206,8 +206,8 @@ int main(void)
 	{
 		xfc.depth = 32;
 		xfc.visual = vinfo.visual;
-		xfc.attribs.colormap = xfc.colormap = XCreateColormap(
-		    xfc.display, DefaultRootWindow(xfc.display), vinfo.visual, AllocNone);
+		xfc.attribs.colormap = xfc.colormap =
+		    XCreateColormap(xfc.display, DefaultRootWindow(xfc.display), vinfo.visual, AllocNone);
 	}
 	else
 	{

@@ -24,8 +24,8 @@ typedef struct
 } Scenario;
 
 static const DWORD compose_keys[] = {
-	RDP_SCANCODE_KEY_A, RDP_SCANCODE_BACKSPACE, RDP_SCANCODE_DELETE,
-	RDP_SCANCODE_BACKSPACE, RDP_SCANCODE_DELETE, RDP_SCANCODE_BACKSPACE, RDP_SCANCODE_DELETE,
+	RDP_SCANCODE_KEY_A,  RDP_SCANCODE_BACKSPACE, RDP_SCANCODE_DELETE, RDP_SCANCODE_BACKSPACE,
+	RDP_SCANCODE_DELETE, RDP_SCANCODE_BACKSPACE, RDP_SCANCODE_DELETE,
 };
 /* Without a context, xf_keyboard_send_key opens an XIM for each key. That open
  * fails while no input method server runs, so each key goes as a scan code. */
@@ -55,14 +55,13 @@ static unsigned int contexts;
 
 /* Xlib can refuse the callback, for example without a locale database. The patch then
  * opens the input method at each focus. */
-Bool XRegisterIMInstantiateCallback(Display* display, struct _XrmHashBucketRec* rdb,
-                                    char* resName, char* resClass, XIDProc callback,
-                                    XPointer clientData)
+Bool XRegisterIMInstantiateCallback(Display* display, struct _XrmHashBucketRec* rdb, char* resName,
+                                    char* resClass, XIDProc callback, XPointer clientData)
 {
 	if (scenario && scenario->refuseWatch)
 		return False;
-	Bool (*registerCallback)(Display*, struct _XrmHashBucketRec*, char*, char*, XIDProc,
-	                         XPointer) = nullptr;
+	Bool (*registerCallback)(Display*, struct _XrmHashBucketRec*, char*, char*, XIDProc, XPointer) =
+	    nullptr;
 	*(void**)&registerCallback = dlsym(RTLD_NEXT, "XRegisterIMInstantiateCallback");
 	return registerCallback &&
 	       registerCallback(display, rdb, resName, resClass, callback, clientData);
@@ -88,8 +87,8 @@ BOOL freerdp_input_send_unicode_keyboard_event(rdpInput* input, UINT16 flags, UI
 	if (text_index / 2 >= scenario->textCount || scenario->text[text_index / 2] != code ||
 	    flags != (text_index % 2 == 0 ? 0 : KBD_FLAGS_RELEASE))
 	{
-		fprintf(stderr, "Unexpected Unicode unit 0x%x (flags 0x%x) at event %zu.\n", code,
-		        flags, text_index);
+		fprintf(stderr, "Unexpected Unicode unit 0x%x (flags 0x%x) at event %zu.\n", code, flags,
+		        text_index);
 		valid = FALSE;
 	}
 	text_index++;
@@ -198,8 +197,8 @@ int main(int argc, char** argv)
 	if (!xfc.modifierMap)
 		goto done;
 
-	Window window = XCreateSimpleWindow(xfc.display, DefaultRootWindow(xfc.display),
-	                                   10, 10, 500, 180, 0, 0, 0);
+	Window window =
+	    XCreateSimpleWindow(xfc.display, DefaultRootWindow(xfc.display), 10, 10, 500, 180, 0, 0, 0);
 	XSelectInput(xfc.display, window, KeyPressMask | KeyReleaseMask | FocusChangeMask);
 	XMapWindow(xfc.display, window);
 	XSetInputFocus(xfc.display, window, RevertToParent, CurrentTime);
@@ -244,9 +243,8 @@ int main(int argc, char** argv)
 		report_context(&xfc);
 	}
 	if (result)
-		fprintf(stderr,
-		        "Unexpected RDP input (%zu scan code events, %zu Unicode events).\n", key_index,
-		        text_index);
+		fprintf(stderr, "Unexpected RDP input (%zu scan code events, %zu Unicode events).\n",
+		        key_index, text_index);
 done:
 	xf_keyboard_free(&xfc);
 	freerdp_settings_free(xfc.common.context.settings);

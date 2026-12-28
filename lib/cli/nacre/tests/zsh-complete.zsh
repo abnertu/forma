@@ -10,7 +10,7 @@ zpty -w z 'comppostfuncs=(_end); _end() { print -- "${E}done" }'
 zpty -w -n z "$2"$'\t'
 local line out
 while zpty -r z line; do
-  line=${line//$'\r'}
+  line=${line//$'\r'/}
   [[ $line == *$'\x02'done* ]] && break
   [[ $line == *$'\x01'* ]] && out+="${line##*$'\x01'}"$'\n'
 done

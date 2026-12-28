@@ -1002,10 +1002,14 @@ $Tests['empty'] = {
 # of NSIS ends the command line without quotes.
 $Tests['command-line'] = {
     $case = New-Case 'command-line'
-    $runs = [ordered]@{ 'with-arguments' = @('/S', '/quiet'); 'no-arguments' = @()
-        'directory' = @('/S', '/label=a b', '/D=C:\Program Files\X') }
-    $expected = @{ 'with-arguments' = ' /S /quiet '; 'no-arguments' = ' '
-        'directory' = ' /S "/label=a b" /D=C:\Program Files\X' }
+    $runs = [ordered]@{
+        'with-arguments' = @('/S', '/quiet'); 'no-arguments' = @()
+        'directory' = @('/S', '/label=a b', '/D=C:\Program Files\X')
+    }
+    $expected = @{
+        'with-arguments' = ' /S /quiet '; 'no-arguments' = ' '
+        'directory' = ' /S "/label=a b" /D=C:\Program Files\X'
+    }
     $failures = @()
     foreach ($name in $runs.Keys) {
         Add-Served $case "$name.exe" 'signed' | Out-Null

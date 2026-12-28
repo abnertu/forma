@@ -14,7 +14,8 @@ Scope {
     signal completed(string query, var value)
 
     function request() {
-        if (pending) return;
+        if (pending)
+            return;
         streamDone = false;
         exitDone = false;
         exitCode = -1;
@@ -25,11 +26,13 @@ Scope {
     }
 
     function finish() {
-        if (!pending || !streamDone || !exitDone) return;
+        if (!pending || !streamDone || !exitDone)
+            return;
         watchdog.stop();
         pending = false;
         const value = Refresh.parseResult(query, output, exitCode);
-        if (value === null) console.warn("Overview query failed: " + query);
+        if (value === null)
+            console.warn("Overview query failed: " + query);
         completed(query, value);
     }
 

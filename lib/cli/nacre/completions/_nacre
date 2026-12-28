@@ -59,13 +59,15 @@ _nacre() {
             '--yes[apply without asking]' \
             '--force[overwrite uncommitted configuration.nix]' \
             '--checkout-only[write the checkout without deployment]' \
-            '--nacre-input[select the Nacre input]:flake reference' ;;
+            '--nacre-input[select the Nacre input]:flake reference'
+          ;;
         upgrade)
           _arguments -C '1:target:(system self aur)' '*::option:->option' && return
           case $words[1] in
             self) _arguments '--yes[switch without asking]' ;;
             aur) _arguments '--yes[accept each change without a question]' ;;
-          esac ;;
+          esac
+          ;;
         packages) _arguments '--json[print the report as one JSON object]' ;;
         changes) _arguments '--since[ISO date or time]:time:' ;;
         rollback) _arguments '1:generation:_nacre_generations' ;;
@@ -76,8 +78,10 @@ _nacre() {
           case $words[1] in
             capture) _arguments '--dry-run[report without writing]' '--check[exit 3 when live preferences differ]' ;;
             deploy) _arguments '--dry-run[report without changing anything]' '--replace-overrides[replace owned GUI overrides]' '--recover[finish an interrupted replacement]' ;;
-          esac ;;
-      esac ;;
+          esac
+          ;;
+      esac
+      ;;
   esac
 }
 
