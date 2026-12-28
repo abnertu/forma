@@ -1,6 +1,8 @@
 # pyright: standard
 """Drive the ISO launcher against disposable disk images and synthetic devices."""
 
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -189,6 +191,22 @@ else:
         )
         (self.root / "sys/firmware/efi/efivars").rmdir()
         self.refused("UEFI", "--plan")
+
+
+class ContinueTests(unittest.TestCase):
+    def test_a_failed_command_names_the_next_action(self):
+        sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(MODULES)]
+        import install_iso
+
+        error = subprocess.CalledProcessError(1, ["nix", "run"])
+        with (
+            mock.patch.object(install_iso, "resume", side_effect=error),
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
+            self.assertEqual(install_iso.main(["--continue"]), 1)
+
+        self.assertIn("returned non-zero exit status 1", stderr.getvalue())
+        self.assertIn("Run nacre-continue again", stderr.getvalue())
 
 
 class RestoreCheckTests(unittest.TestCase):

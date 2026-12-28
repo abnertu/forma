@@ -210,6 +210,17 @@ def confirm(live: Live, disk: Disk, terminal: bool) -> Disk:
     return disk
 
 
+def continue_installation() -> None:
+    """Continue the installation, and name the next action after a failure."""
+    try:
+        resume()
+    except subprocess.CalledProcessError as error:
+        # Nix does not try each lost download again, so it can end the command.
+        raise BootstrapError(
+            f"{error}\nThe installation is not complete. Run nacre-continue again."
+        ) from error
+
+
 def main(
     argv: list[str], live: Live | None = None, terminal: bool | None = None
 ) -> int:
@@ -236,7 +247,7 @@ def main(
     terminal = bool(sys.stdin.isatty()) if terminal is None else terminal
     try:
         if args.resume:
-            resume()
+            continue_installation()
             return 0
 
         disks = live.disks()
