@@ -34,6 +34,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             "forget": self.forget,
             "purgecheck": self.purge_check,
             "extensions": self.purge_extensions,
+            "withdrawextensions": self.withdraw_removed_extensions,
             "packages": self.record_packages,
             "withdrawpackages": self.withdraw_packages,
             "patchedrecord": self.record_patched,
@@ -53,6 +54,15 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
     def purge_extensions(self) -> None:
         """Run the recorded purge phase of each removed extension."""
         self.withdraw_extensions(purge=True)
+
+    def withdraw_removed_extensions(self) -> None:
+        """Withdraw each extension that the new declaration no longer names.
+
+        arch-switch runs it before the package step: a recorded purge phase can
+        need a package that the same deployment removes.
+        """
+        self.recover_intent()
+        self.withdraw_extensions()
 
     def forget(self) -> None:
         """Drop one record and its original; leave the native state as it is."""
@@ -133,7 +143,6 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             # lost-receipt host, never a fresh one.
             self.save_receipt()
 
-        self.withdraw_extensions()
         for record in self.withdrawn():
             self.withdraw(record)
 

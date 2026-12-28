@@ -505,6 +505,7 @@ class Harness(unittest.TestCase):
     def deploy(self):
         core = self.core()
         core.preflight()
+        core.phases["withdrawextensions"]()
         core.repositories()
         core.converge()
         core.finish()
@@ -1915,6 +1916,9 @@ class EtcTests(EtcHarness):
             self.deploy()
 
         self.assertIn("extension:babu", self.runtime_state())
+        with self.assertRaisesRegex(Conflict, "nacre forget extension:babu"):
+            self.deploy()
+
         self.manifest["forget"] = "extension:babu"
         self.core().forget()
         self.assertIsNone(self.root_link("adapter"))

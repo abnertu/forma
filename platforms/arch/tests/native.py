@@ -165,6 +165,7 @@ if command == "python":
             "purge",
             "purgecheck",
             "extensions",
+            "withdrawextensions",
             "packages",
             "withdrawpackages",
             "patchedrecord",

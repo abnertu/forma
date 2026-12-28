@@ -406,7 +406,7 @@ class ArchSwitchTests(unittest.TestCase):
         )
         self.assertEqual(
             self.adapter_phases(CORE),
-            ["preflight", "repositories", "converge", "finish"],
+            ["preflight", "withdrawextensions", "repositories", "converge", "finish"],
         )
         self.assertLess(
             self.index(lambda call: call == [*SYSTEM, "converge"]),
@@ -1996,18 +1996,20 @@ class ArchSwitchTests(unittest.TestCase):
             any(call[0] in ("pacman", "git", "makepkg") for call in self.commands())
         )
 
-    def test_group_withdraws_after_the_preflights_and_before_packages_and_core(self):
+    def test_withdrawals_follow_the_preflights_and_precede_packages_and_core(self):
         for arguments in ([], ["--update"]):
             with self.subTest(arguments):
                 (self.root / "commands.jsonl").unlink(missing_ok=True)
                 self.invoke(*arguments)
                 calls = self.commands()
+                extensions = calls.index([*CORE, "withdrawextensions"])
                 withdraw = calls.index([*AI, "withdraw"])
                 preflights = [
                     i for i, call in enumerate(calls) if call[3:4] == ["preflight"]
                 ]
                 self.assertEqual(len(preflights), 4)
-                self.assertLess(max(preflights), withdraw)
+                self.assertLess(max(preflights), extensions)
+                self.assertLess(extensions, withdraw)
                 later = [
                     i
                     for i, call in enumerate(calls)

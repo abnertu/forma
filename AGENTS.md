@@ -149,7 +149,7 @@ One configuration gives the same effect on Arch and NixOS. These rules apply on 
 - `aur.lock` moves only after an operator review or `--yes`.
 - `--update` removes a withdrawn package that Nacre installed. A package that existed before Nacre stays. A package that another package needs stays as a dependency.
 - A declared package that existed as a dependency is explicit while declared. Its withdrawal marks it as a dependency again.
-- A resource group withdraws after all preflights and before packages and core change.
+- A removed extension purges, then each resource group withdraws. Both run after all preflights and before packages and core change.
 - Record the intent and each receipt record before its native change, and clear the intent after success. A crash in between then leaves a record that withdrawal can revert.
 - A withdrawn file that changed since Nacre wrote it stops the deployment, so an operator edit is never lost. `nacre forget` leaves it unmanaged.
 - `--uninstall` runs the withdrawal path and skips Home Manager. It removes the packages that Nacre installed. It keeps accounts, registrations and mutable data.

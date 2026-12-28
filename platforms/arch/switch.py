@@ -850,6 +850,8 @@ class Switch:
             self.validate_sudo()
             # Before packages and core: a withdrawal can need a package that
             # goes away, and core can take over a unit that a group releases.
+            # Extensions go first, as in uninstall: they build on the groups.
+            self.require("core", "withdrawextensions")
             for group in self.active_groups(ready):
                 self.require(group["name"], "withdraw")
 
