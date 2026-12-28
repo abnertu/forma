@@ -107,4 +107,4 @@ release version:
     git add VERSION CHANGELOG.md
     git commit -qm "chore(release): v$version"
     git tag -a "v$version" -m "Nacre $version"
-    printf 'Tagged v%s. Push with: git push origin main "v%s"\n' "$version" "$version"
+    printf 'Tagged v%s. Push with: git push --atomic origin main "v%s"\n' "$version" "$version"
