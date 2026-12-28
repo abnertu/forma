@@ -24,20 +24,19 @@ function createScheduler() {
   var dirty = {};
   var running = {};
   return {
-    request: function (names) {
-      names.forEach(function (name) {
+    request: (names) => {
+      names.forEach((name) => {
         dirty[name] = true;
       });
     },
-    take: function () {
-      return queries.filter(function (name) {
+    take: () =>
+      queries.filter((name) => {
         if (!dirty[name] || running[name]) return false;
         delete dirty[name];
         running[name] = true;
         return true;
-      });
-    },
-    complete: function (name) {
+      }),
+    complete: (name) => {
       delete running[name];
     },
   };
@@ -46,34 +45,27 @@ function createScheduler() {
 function parseResult(query, text, code) {
   if (code !== 0) return null;
   try {
-    var value = JSON.parse(text);
-    var object = function (item) {
-      return item !== null && typeof item === "object" && !Array.isArray(item);
-    };
+    const value = JSON.parse(text);
+    const object = (item) => item !== null && typeof item === "object" && !Array.isArray(item);
     if (query === "layers") return object(value) ? value : null;
     if (query === "activeworkspace")
       return object(value) && Number.isInteger(value.id) ? value : null;
     if (!Array.isArray(value)) return null;
     if (query === "clients") {
-      return value.every(function (item) {
-        return (
+      return value.every(
+        (item) =>
           object(item) &&
           typeof item.address === "string" &&
           object(item.workspace) &&
           Number.isInteger(item.workspace.id) &&
           Array.isArray(item.size) &&
           item.size.length === 2 &&
-          item.size.every(Number.isFinite)
-        );
-      })
+          item.size.every(Number.isFinite),
+      )
         ? value
         : null;
     }
-    return value.every(function (item) {
-      return object(item) && Number.isInteger(item.id);
-    })
-      ? value
-      : null;
+    return value.every((item) => object(item) && Number.isInteger(item.id)) ? value : null;
   } catch (_) {
     return null;
   }

@@ -1975,10 +1975,7 @@ Public keys that may log in, by login account. Each key is one
 `authorized_keys` line. Nacre writes them to `/etc/ssh/authorized_keys.d/<account>`.
 Keys in `~/.ssh/authorized_keys` work too.
 
-- Type: `attribute set of list of string matching the pattern [^
-]*[^
-[:space:]][^
-]*`
+- Type: `attribute set of list of string matching the pattern [^\n]*[^\n[:space:]][^\n]*`
 - Default: `{ }`
 - Example:
 

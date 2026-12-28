@@ -10,7 +10,8 @@ if [[ ${1:-} != --session ]]; then
   export XDG_RUNTIME_DIR="$scratch/run" XMODIFIERS=@im=fcitx
   export XDG_SESSION_TYPE=x11 LC_ALL=C.UTF-8 ASAN_OPTIONS=detect_leaks=0
   unset WAYLAND_DISPLAY WAYLAND_SOCKET
-  mkdir -m 700 -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/fcitx5"
+  mkdir -m 700 "$XDG_RUNTIME_DIR"
+  mkdir -p "$XDG_CONFIG_HOME/fcitx5"
   cat >"$XDG_CONFIG_HOME/fcitx5/profile" <<'PROFILE'
 [Groups/0]
 Name=Default
@@ -107,6 +108,7 @@ compose_text() {
   xdotool key --delay 180 s u BackSpace u 3 c l 3 Return
 }
 
+# shellcheck disable=SC2329 # The trap calls it.
 cleanup() {
   if [[ -v probe_pid ]]; then
     kill "$probe_pid" 2>/dev/null || true

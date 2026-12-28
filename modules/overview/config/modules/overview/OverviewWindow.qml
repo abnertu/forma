@@ -1,4 +1,3 @@
-import QtQuick.Effects
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -12,7 +11,8 @@ Item { // Window
     property var toplevel
     property var windowData
     property var monitorData
-    property var scale
+    // The size already includes the scale, so this hides the scale of Item.
+    property var scale // qmllint disable property-override
     property var availableWorkspaceWidth
     property var availableWorkspaceHeight
     property bool restrictToWorkspace: true
@@ -97,10 +97,11 @@ Item { // Window
                     height: iconSize
                     sourceSize: Qt.size(iconSize, iconSize)
 
-                    Behavior on width {
+                    // The layout keeps the size of the icon; these only animate it.
+                    Behavior on width { // qmllint disable Quick.layout-positioning
                         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
                     }
-                    Behavior on height {
+                    Behavior on height { // qmllint disable Quick.layout-positioning
                         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
                     }
                 }

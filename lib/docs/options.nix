@@ -33,7 +33,7 @@ let
 
       ${description entry}
 
-      - Type: `${entry.type}`
+      - Type: `${lib.replaceStrings [ "\n" ] [ "\\n" ] entry.type}`
     ''
     + (if entry ? default then field "Default" entry.default else "- Default: none\n")
     + lib.optionalString (entry ? example) (field "Example" entry.example)

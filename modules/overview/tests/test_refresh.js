@@ -17,7 +17,9 @@ for (const event of ["monitoradded", "monitoraddedv2", "configreloaded", "unknow
   scheduler.request(policy.queriesForEvent(event));
   const requested = Array.from(scheduler.take());
   assert.equal(requested.length, 5);
-  requested.forEach((name) => scheduler.complete(name));
+  requested.forEach((name) => {
+    scheduler.complete(name);
+  });
 }
 const good = [{ address: "0x1", workspace: { id: 1 }, size: [640, 480] }];
 let snapshot = policy.parseResult("clients", JSON.stringify(good), 0);

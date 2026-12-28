@@ -237,7 +237,8 @@ $Result = [ordered]@{ schemaVersion = $SchemaVersion; manifest = 'valid'; proble
 function Write-Log([string]$Message) {
     $line = '{0} {1}' -f ([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')), $Message
     Write-Host $line
-    try { [System.IO.File]::AppendAllText($LogPath, $line + "`r`n", $Utf8) } catch { }
+    try { [System.IO.File]::AppendAllText($LogPath, $line + "`r`n", $Utf8) }
+    catch { Write-Verbose "no log: $_" }
 }
 
 # A result that cannot be saved does not stop the entries. The exit status
@@ -527,7 +528,7 @@ function Save-Installer([string]$Url, [string]$Path) {
         'download-failed'
     } finally {
         foreach ($disposable in @($file, $stream, $response)) {
-            if ($null -ne $disposable) { try { $disposable.Dispose() } catch { } }
+            if ($null -ne $disposable) { try { $disposable.Dispose() } catch { Write-Verbose "no close: $_" } }
         }
     }
 }
@@ -713,7 +714,7 @@ Save-Result
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 try {
     [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]'Tls13'
-} catch { }
+} catch { Write-Verbose "no TLS 1.3: $_" }
 function New-FailedApp($App, [string]$Reason) {
     [ordered]@{ kind = 'app'; name = $App.name; status = 'failed'; reason = $Reason; exitCode = $null; restartNeeded = $false; processesRemain = $false; cleanup = $null }
 }
