@@ -125,8 +125,9 @@ class HostState(CoreStore):
             self.actions += 1
             self.drop_state(key)
         else:
-            print(
-                f"kernel module {module} is in use; {module} stays loaded until reboot"
+            self.result(
+                "-",
+                f"kernel module {module} is in use; {module} stays loaded until reboot",
             )
 
     def groups(self) -> bool:

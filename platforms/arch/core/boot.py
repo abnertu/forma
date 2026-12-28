@@ -112,7 +112,7 @@ class Boot(CoreStore):
                     grub.MENU, generated, mode
                 )
                 self.updates += 1
-                print(f"updated {grub.MENU}")
+                self.result("+", "updated", f" {grub.MENU}")
 
         self.clear("grub")
         self.actions += 1

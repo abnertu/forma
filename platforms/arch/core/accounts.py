@@ -132,7 +132,7 @@ class Accounts(CoreStore):
             ):
                 self.run("usermod", "--expiredate", DISABLED, name)
                 self.actions += 1
-                print(f"disabled system account {name}; it stays")
+                self.result("+", "disabled", f" system account {name}; it stays")
 
             self.drop_state(key)
 
@@ -146,7 +146,7 @@ class Accounts(CoreStore):
             if self.account_expiry(name) == DISABLED:
                 self.run("usermod", "--expiredate", "", name)
                 self.actions += 1
-                print(f"enabled system account {name}")
+                self.result("+", "enabled", f" system account {name}")
 
     def converge_accounts(self) -> None:
         """Record, then create the declared accounts and groups, then save their IDs."""
@@ -158,7 +158,7 @@ class Accounts(CoreStore):
         if not text:
             if self.remove(SYSUSERS):
                 self.updates += 1
-                print(f"removed {SYSUSERS}")
+                self.result("+", "removed", f" {SYSUSERS}")
 
             return
 
@@ -183,7 +183,7 @@ class Accounts(CoreStore):
         changed = self.files.write(SYSUSERS, text)
         if changed:
             self.updates += 1
-            print(f"updated {SYSUSERS}")
+            self.result("+", "updated", f" {SYSUSERS}")
 
         missing = [name for kind, name in wanted if name not in existing[kind]]
         if changed or missing:

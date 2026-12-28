@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,7 @@ from typing import Any
 from unittest.mock import patch
 
 from nix_adapter import (
+    AdapterContext,
     Conflict,
     FakeNative,
     FakeProcess,
@@ -324,6 +326,46 @@ class SystemTests(unittest.TestCase):
 
     def converge(self):
         System(self.d, self.files, self.native).converge()
+
+    def test_color_marks_the_result_and_keeps_the_text(self):
+        def results(color):
+            """The output of a deployment, a repeat, a new zone and a withdrawal."""
+            context = AdapterContext(color=color)
+            self.output.truncate(0)
+            self.output.seek(0)
+            files = {"logind": "[Login]\n"}
+            for changes in (
+                {"files": files, "timeZone": "Asia/Taipei"},
+                {"files": files, "timeZone": "Asia/Taipei"},
+                {"files": files, "timeZone": "UTC"},
+                {"files": {}, "timeZone": None, "locale": None},
+            ):
+                desired = {**self.d, **changes}
+                System(desired, self.files, self.native, context).converge()
+
+            return self.output.getvalue()
+
+        self.write("/usr/share/zoneinfo/Asia/Taipei", "zone")
+        self.write("/usr/share/zoneinfo/UTC", "zone")
+        self.write("/proc/sys/kernel/random/boot_id", "boot-1\n")
+        self.locale()
+        plain, colored = results(False), results(True)
+        self.assertEqual(re.sub(r"\x1b\[[0-9;]*m", "", colored), plain)
+        self.assertNotIn("\x1b", plain)
+        label = "System settings converged:"
+        for line in (
+            r"\x1b\[[0-9;]+mwithdrew\x1b\[0m timezone:.*",
+            rf"{label} \x1b\[[0-9;]+m[1-9]\d*\x1b\[0m files updated, .*",
+            rf"\x1b\[[0-9;]+m{label} 0 files updated, 0 runtime actions\.\x1b\[0m",
+            rf"{label} 0 files updated, \x1b\[[0-9;]+m[1-9]\d*\x1b\[0m runtime actions\.",
+            # The operator acts on this line, so it has one style as a whole.
+            r"\x1b\[[0-9;]+mlogind settings apply after the next boot\.\x1b\[0m",
+        ):
+            self.assertRegex(colored, f"(?m)^{line}$")
+
+        # The language line asks for a new login only after a change.
+        language = [line for line in colored.splitlines() if "System language" in line]
+        self.assertEqual(["\x1b" in line for line in language], [True, False, False])
 
     def test_withdrawn_dropins_go_away_and_their_services_reload(self):
         self.native.unit("systemd-journald.service")["ActiveState"] = "active"

@@ -70,18 +70,25 @@ while (($#)); do
       ;;
   esac
 done
+heading_style='' heading_end=''
+# The CLI styles its headings by the same rule; verbose output stays plain.
+if [[ -t 2 && ${TERM:-dumb} != dumb && ! -v NO_COLOR && -z ${CI:-} ]] &&
+  ((verbose_seen == 0)); then
+  heading_style=$'\e[1;36m' heading_end=$'\e[0m'
+fi
+heading() { printf '\n%s==> %s <==%s\n\n' "$heading_style" "$1" "$heading_end" >&2; }
 if ((plan_seen)); then
-  printf '\n==> Plan: Arch changes <==\n\n' >&2
+  heading 'Plan: Arch changes'
   "$arch_switch" "${arch_switch_args[@]}"
-  printf '\n==> Plan: Home Manager <==\n\n' >&2
+  heading 'Plan: Home Manager'
   exec "$home_switch" "${home_switch_args[@]}"
 fi
-printf '\n==> Phase 1/2: Arch System Convergence <==\n\n' >&2
+heading 'Phase 1/2: Arch System Convergence'
 "$arch_switch" "${arch_switch_args[@]}"
 if ((uninstall_seen || forget_seen)); then
   exit 0
 fi
-printf '\n==> Phase 2/2: Home Manager Activation <==\n\n' >&2
+heading 'Phase 2/2: Home Manager Activation'
 "$home_switch" "${home_switch_args[@]}"
 # Register this deployment as the newest system generation, unless it is the
 # current one; `nacre rollback` switches back to an earlier one.

@@ -41,6 +41,13 @@ as_root() {
     sudo "$@"
   fi
 }
+heading_style='' heading_end=''
+# The CLI styles its headings by the same rule; verbose output stays plain.
+if [[ -t 2 && ${TERM:-dumb} != dumb && ! -v NO_COLOR && -z ${CI:-} ]] &&
+  ((verbose_seen == 0)); then
+  heading_style=$'\e[1;36m' heading_end=$'\e[0m'
+fi
+heading() { printf '\n%s==> %s <==%s\n\n' "$heading_style" "$1" "$heading_end" >&2; }
 debug=()
 stc=()
 if ((verbose_seen)); then
@@ -48,12 +55,12 @@ if ((verbose_seen)); then
   stc=(-E STC_DEBUG=1)
 fi
 if [[ $mode == plan ]]; then
-  printf '\n==> Plan: NixOS activation <==\n\n' >&2
+  heading 'Plan: NixOS activation'
   as_root "${debug[@]}" "$toplevel/bin/switch-to-configuration" dry-activate
   exit 0
 fi
 # An update equals a switch: the lock pins every package.
-printf '\n==> Switch: NixOS activation <==\n\n' >&2
+heading 'Switch: NixOS activation'
 as_root "$toplevel/sw/bin/nix-env" -p /nix/var/nix/profiles/system --set "$toplevel"
 # As nixos-rebuild does: a transient unit survives restarts of the caller's
 # session, network or SSH daemon during the switch.
@@ -64,7 +71,7 @@ as_root "$toplevel/sw/bin/systemd-run" \
   --unit=nacre-switch-to-configuration --wait \
   "$toplevel/bin/switch-to-configuration" switch || status=$?
 if ((verbose_seen)); then
-  printf '\n==> Home Manager activation <==\n\n' >&2
+  heading 'Home Manager activation'
   as_root "$toplevel/sw/bin/journalctl" --boot --no-pager --unit "nacre-home-*" --since -10min >&2 || true
 fi
 exit "$status"

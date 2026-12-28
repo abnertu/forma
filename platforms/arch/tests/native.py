@@ -180,6 +180,9 @@ if command == "python":
             for name in state.get("aur_queue", []):
                 (markers / f"aurbuild-{name}.pending").touch()
 
+        if phase == "purge":
+            print("Nacre is uninstalled.", flush=True)
+
         if phase == "aurrecord":
             for marker in markers.glob("aurbuild-*.pending"):
                 marker.unlink()

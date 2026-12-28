@@ -118,7 +118,11 @@ class Packages(CoreStore):
             name = record["name"]
             if name in shells:
                 if report:
-                    print(f"kept package {name}: it owns the login shell of an account")
+                    self.result(
+                        "-",
+                        "kept",
+                        f" package {name}: it owns the login shell of an account",
+                    )
             elif record["created"] and self.package_installed(name):
                 created.add(name)
 
@@ -134,11 +138,11 @@ class Packages(CoreStore):
         remove, keep = self.removal(created)
         if keep:
             self.run("pacman", "-D", "--asdeps", *sorted(keep))
-            print("kept as dependencies: " + " ".join(sorted(keep)))
+            self.result("-", "kept", " as dependencies: " + " ".join(sorted(keep)))
 
         if remove:
             self.run("pacman", "-Rs", "--noconfirm", *sorted(remove))
-            print("removed packages: " + " ".join(sorted(remove)))
+            self.result("+", "removed", " packages: " + " ".join(sorted(remove)))
 
         self.actions += bool(keep) + bool(remove)
         for key in keys:
@@ -152,7 +156,7 @@ class Packages(CoreStore):
         )
         if restore:
             self.run("pacman", "-D", "--asdeps", *restore)
-            print("marked as dependencies: " + " ".join(restore))
+            self.result("+", "marked", " as dependencies: " + " ".join(restore))
             self.actions += 1
 
         for key in dependencies:
@@ -291,7 +295,7 @@ class Packages(CoreStore):
         keys, restore = self.patched_restores(purge)
         if restore:
             self.run("pacman", "-S", "--noconfirm", *restore)
-            print("restored repository packages: " + " ".join(restore))
+            self.result("+", "restored", " repository packages: " + " ".join(restore))
             self.actions += 1
 
         for key in keys:

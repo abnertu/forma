@@ -62,7 +62,7 @@ class CoreStore(Units[CoreRequest]):
         self.mark(action)
         self.files.write(name, text)
         self.updates += 1
-        print(f"updated {name}")
+        self.result("+", "updated", f" {name}")
 
     def database(self, name: str) -> dict[str, list[str]]:
         """The entries of /etc/passwd or /etc/group in the target root, by name."""

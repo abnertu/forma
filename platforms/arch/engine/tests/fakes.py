@@ -9,7 +9,7 @@ from pathlib import Path
 
 from engine.assets import fingerprint
 from engine.group import GroupAdapter
-from nix_adapter import Conflict, FakeNative, FakeProcess, Files
+from nix_adapter import AdapterContext, Conflict, FakeNative, FakeProcess, Files
 
 STATE = "var/lib/nix-config/arch"
 
@@ -148,6 +148,7 @@ class Machine:
         selector = root / assets["selector"]["path"].lstrip("/")
         selector.symlink_to(assets["selector"]["target"])
         self.host = Host(root, reads)
+        self.context = AdapterContext()
 
     def prepare(self, name: str, text: str) -> Path:
         path = self.root / name.lstrip("/")
@@ -158,7 +159,7 @@ class Machine:
 
     def adapter(self, manifest):
         files = Files(self.root, (os.getuid(), os.getgid()))
-        return GroupAdapter(copy.deepcopy(manifest), files, self.host)
+        return GroupAdapter(copy.deepcopy(manifest), files, self.host, self.context)
 
     def deploy(self, manifest):
         """The phases of one deployment; False when the group is not ready."""

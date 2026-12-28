@@ -80,7 +80,9 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         else:
             raise Conflict(f"Nacre has no record {record}")
 
-        print(f"forgot {record}; the native state stays as it is, unmanaged")
+        self.result(
+            "-", "forgot", f" {record}; the native state stays as it is, unmanaged"
+        )
 
     def required_commands(self) -> set[str]:
         d = self.desired
@@ -171,11 +173,9 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             if unit["start"]:
                 self.start_unit(unit)
 
-        print(
-            f"Core converged: {self.updates} files updated, {self.actions} runtime actions."
-        )
+        self.converged("Core", self.updates)
         if groups_changed:
-            print("Group membership changed; log out and back in.")
+            self.result("-", "Group membership changed; log out and back in.")
 
     def finish(self) -> None:
         d = self.desired
@@ -193,9 +193,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         self.withdraw_runtime()
         # Last: a restart of a network service can end the session.
         self.restart_units()
-        print(
-            f"Core runtime converged: 0 files updated, {self.actions} runtime actions."
-        )
+        self.converged("Core runtime", 0)
 
     def plan(self) -> list[Change]:
         """What converge and finish would change; nothing is changed."""
@@ -328,7 +326,9 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         self.withdraw_packages(purge=True)
         self.withdraw_accounts(set(), set(), purge=True)
         if self.remove(SYSUSERS):
-            print(f"removed {SYSUSERS}; system accounts are disabled and stay")
+            self.result(
+                "+", "removed", f" {SYSUSERS}; system accounts are disabled and stay"
+            )
 
         # The system generations are Nacre's too; their GC roots go with them.
         profiles = self.root / "nix/var/nix/profiles"

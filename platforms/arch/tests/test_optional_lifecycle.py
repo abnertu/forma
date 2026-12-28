@@ -5,6 +5,8 @@ import importlib.util
 import json
 import os
 import pty
+import re
+import select
 import subprocess
 import sys
 import unittest
@@ -49,45 +51,132 @@ class OptionalLifecycleTests(unittest.TestCase):
         )
         self.assertIn("User services converged:", result.stdout)
 
-    def test_empty_no_color_keeps_optional_skip_plain_on_a_terminal(self):
-        self.state["ai_not_ready"] = True
+    def invoke_on_terminal(self, *args, piped="", code=0, env=None):
+        """Run arch-switch from the initial state with its streams on a
+        terminal, except `piped`; return the output of the terminal."""
+        (self.root / "commands.jsonl").unlink(missing_ok=True)
         self.save()
         master, slave = pty.openpty()
+        environment = {
+            key: value
+            for key, value in os.environ.items()
+            if key not in ("NO_COLOR", "CI")
+        }
+        process = subprocess.Popen(
+            self.command(*args),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL if piped == "stdout" else slave,
+            stderr=subprocess.DEVNULL if piped == "stderr" else slave,
+            env=environment
+            | {"ARCH_TEST_ROOT": str(self.root), "TERM": "xterm-256color"}
+            | (env or {}),
+        )
+        os.close(slave)
+        output = bytearray()
         try:
-            result = subprocess.run(
-                self.command(),
-                stdout=subprocess.PIPE,
-                stderr=slave,
-                env={
-                    **os.environ,
-                    "ARCH_TEST_ROOT": str(self.root),
-                    "TERM": "xterm-256color",
-                    "NO_COLOR": "",
-                },
-                timeout=30,
-            )
-            os.close(slave)
-            slave = -1
-            chunks = []
-            while True:
+            # Read while it runs: a terminal holds less than a long output.
+            while select.select([master], [], [], 30)[0]:
                 try:
-                    chunk = os.read(master, 4096)
+                    output += os.read(master, 65536)
                 except OSError:
                     break
 
-                if not chunk:
-                    break
-
-                chunks.append(chunk)
-
-            output = b"".join(chunks)
-            self.assertEqual(result.returncode, 0, output)
-            self.assertIn(b"SKIP optional module ai:", output)
-            self.assertNotIn(b"\x1b[", output)
+            self.assertEqual(process.wait(timeout=30), code, output)
         finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+
             os.close(master)
-            if slave >= 0:
-                os.close(slave)
+
+        return output.decode()
+
+    def adapter_flags(self):
+        return [call[4:] for call in self.commands() if call[0] == "python"]
+
+    def assert_same_text(self, terminal, piped):
+        """`terminal` holds the lines of `piped`, and beside them only progress."""
+        lines = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", terminal).replace("\r", "\n")
+        expected = [
+            line
+            for line in piped.splitlines()
+            if line and not re.match(r"\[(start|done|failed)\] ", line)
+        ]
+        self.assertTrue(expected)
+        shown = [line for line in lines.splitlines() if line.strip()]
+        self.assertEqual([line for line in shown if line in expected], expected)
+        for line in shown:
+            if line not in expected:
+                self.assertRegex(line, r" \d+\.\ds *$")
+
+        for line in terminal.split("\n"):
+            codes = re.findall(r"\x1b\[([0-9;]*)m", line)
+            self.assertIn(codes[-1] if codes else "0", ("", "0"), repr(line))
+
+    def test_terminal_colors_reach_each_adapter_phase(self):
+        self.config["extensions"][0]["purge"] = True
+        self.write_config()
+        self.state["aur"] = {"c" * 40: base.aur_commit("extra", "1.0-1")}
+        initial = {**self.state}
+        for args in ((), ("--update",), ("--uninstall",), ("--plan",)):
+            with self.subTest(args=args):
+                self.state = {**initial}
+                terminal = self.invoke_on_terminal(*args)
+                flags = self.adapter_flags()
+                self.assertGreater(len(flags), 1)
+                self.assertEqual(flags, [["--color"]] * len(flags))
+                self.save()
+                piped = subprocess.run(
+                    self.command(*args),
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    env={**os.environ, "ARCH_TEST_ROOT": str(self.root)},
+                    check=True,
+                )
+                self.assert_same_text(terminal, piped.stdout)
+
+        for piped, env in (
+            ("stdout", {}),
+            ("stderr", {}),
+            ("", {"NO_COLOR": ""}),
+            ("", {"CI": "1"}),
+            ("", {"TERM": "dumb"}),
+        ):
+            with self.subTest(piped=piped, env=env):
+                self.state = {**initial}
+                self.invoke_on_terminal(piped=piped, env=env)
+                flags = self.adapter_flags()
+                self.assertEqual(flags, [[]] * len(flags))
+
+        self.state = {**initial}
+        self.assertNotIn("\x1b", self.invoke_on_terminal("--verbose"))
+        flags = self.adapter_flags()
+        self.assertEqual(flags, [["--verbose"]] * len(flags))
+
+    def test_terminal_marks_skips_user_services_and_each_line_of_a_failure(self):
+        styled = r"(?m)\x1b\[[0-9;]+m{}.*\x1b\[0m\r$"
+        self.assertRegex(
+            self.invoke_on_terminal(),
+            r"User services converged: 0 files updated, \x1b\[[0-9;]+m1\x1b\[0m ",
+        )
+        self.state |= {
+            "user_services": self.config["userServices"],
+            "ai_not_ready": True,
+        }
+        terminal = self.invoke_on_terminal()
+        for text in ("User services converged: 0 files", "SKIP optional module ai:"):
+            self.assertRegex(terminal, styled.format(text))
+
+        plain = self.invoke_on_terminal(env={"NO_COLOR": ""})
+        self.assertIn("SKIP optional module ai:", plain)
+        self.assertNotIn("\x1b", plain)
+        self.config["pacman"].append("absent")
+        self.write_config()
+        self.state = {"groups": ["wheel"], "missing": ["absent"]}
+        terminal = self.invoke_on_terminal(code=3)
+        for text in ("declared Arch packages are missing;", "  absent"):
+            self.assertRegex(terminal, styled.format(text))
 
     def test_verbose_reaches_both_privileged_adapters(self):
         self.invoke("--verbose")

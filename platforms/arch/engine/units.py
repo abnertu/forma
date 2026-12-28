@@ -425,11 +425,8 @@ class Units[R: Resources](Etc[R]):
                 self.systemd.stop(name)
 
             self.actions += 1
-            print(
-                f"{verb}d {name}, as before Nacre"
-                if verb == "disable"
-                else f"stopped {name}, as before Nacre"
-            )
+            done = "disabled" if verb == "disable" else "stopped"
+            self.result("+", done, f" {name}, as before Nacre")
 
         self.drop_state(key)
 
@@ -492,7 +489,7 @@ class Units[R: Resources](Etc[R]):
             self.mark(reload_action(name))
             self.systemd.reload(name)
             self.actions += 1
-            print(f"reloaded {name}, as before Nacre")
+            self.result("+", "reloaded", f" {name}, as before Nacre")
 
         for name in set(self.receipt["reloads"]) - declared:
             self.apply("reloads", name, None)

@@ -360,7 +360,8 @@ class Etc[R: Resources](Store[R]):
             self.mark_readers(entry)
             self.write_content(entry, files)
             self.updates += 1
-            print(f"{'overwrote drifted' if drifted else 'updated'} {entry['path']}")
+            kind, words = ("-", "overwrote drifted") if drifted else ("+", "updated")
+            self.result(kind, words, f" {entry['path']}")
 
         self.records[key] = new
         self.save_receipt()
@@ -434,7 +435,7 @@ class Etc[R: Resources](Store[R]):
 
             if record["original"] is None:
                 self.remove(record["path"])
-                print(f"removed {record['path']}")
+                self.result("+", "removed", f" {record['path']}")
             else:
                 self.restore(record)
 
@@ -465,13 +466,15 @@ class Etc[R: Resources](Store[R]):
                 follow_symlinks=False,
             )
 
-        print(f"restored {record['path']}")
+        self.result("+", "restored", f" {record['path']}")
         if original["package"]:
             owner = self.package_owner(record["path"])
             if owner and owner[1] != original["version"]:
-                print(
-                    f"warning: the restored {record['path']} predates "
-                    f"{owner[0]} {owner[1]}; merge the package changes by hand"
+                self.result(
+                    "-",
+                    "warning:",
+                    f" the restored {record['path']} predates "
+                    f"{owner[0]} {owner[1]}; merge the package changes by hand",
                 )
 
     def plan_etc(self) -> list[Change]:

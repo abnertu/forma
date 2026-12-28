@@ -2,6 +2,8 @@
 """Execute deployment entry points with isolated fake stages only."""
 
 import os
+import pty
+import re
 import shlex
 import shutil
 import subprocess
@@ -115,6 +117,75 @@ class DeploymentTests(unittest.TestCase):
                         if current == root
                         else [],
                     )
+
+    def test_headings_follow_the_terminal_of_stderr(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("arch", "home"):
+                (root / name).write_text(f"#!{shutil.which('bash')}\n")
+                (root / name).chmod(0o755)
+
+            script = (
+                f"set -euo pipefail\ndeployment_name=fixture\narch_switch={root}/arch\nhome_switch={root}/home\n"
+                + registration(root)
+                + DEPLOY
+            )
+            terminal = {
+                key: value
+                for key, value in os.environ.items()
+                if key not in ("NO_COLOR", "CI")
+            } | {"TERM": "xterm-256color"}
+
+            def headings(*args, **env):
+                """The output on a terminal at stderr, with stdout in a pipe."""
+                master, slave = pty.openpty()
+                process = subprocess.Popen(
+                    ["bash", "-c", script, "deploy", *args],
+                    stdout=subprocess.DEVNULL,
+                    stderr=slave,
+                    env=terminal | env,
+                )
+                os.close(slave)
+                output = b""
+                try:
+                    while chunk := os.read(master, 65536):
+                        output += chunk
+                except OSError:
+                    pass
+                finally:
+                    os.close(master)
+
+                self.assertEqual(process.wait(timeout=10), 0, output)
+
+                return output.decode().replace("\r\n", "\n")
+
+            for args in ((), ("--plan",)):
+                with self.subTest(args=args):
+                    plain = subprocess.run(
+                        ["bash", "-c", script, "deploy", *args],
+                        capture_output=True,
+                        text=True,
+                        env=terminal,
+                        check=True,
+                    ).stderr
+                    self.assertEqual(plain.count("\n==> "), 2)
+                    colored = headings(*args)
+                    self.assertEqual(
+                        len(
+                            re.findall(
+                                r"(?m)^\x1b\[[0-9;]+m==> .* <==\x1b\[0m$", colored
+                            )
+                        ),
+                        2,
+                    )
+                    self.assertEqual(re.sub(r"\x1b\[[0-9;]*m", "", colored), plain)
+                    for flags, env in (
+                        (("--verbose",), {}),
+                        ((), {"NO_COLOR": ""}),
+                        ((), {"CI": "1"}),
+                        ((), {"TERM": "dumb"}),
+                    ):
+                        self.assertEqual(headings(*args, *flags, **env), plain)
 
     def test_forget_runs_only_arch_with_the_record(self):
         with tempfile.TemporaryDirectory() as directory:

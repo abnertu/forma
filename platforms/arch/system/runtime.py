@@ -25,6 +25,7 @@ from nix_adapter import (
     replace_keys,
 )
 from nix_adapter.files import SYSTEMD_BASES
+from nix_adapter.plan import STYLES, styled
 from nix_adapter.system import (
     check_discard_support,
     get_hostname,
@@ -130,6 +131,23 @@ class System(BaseAdapter[SystemRequest]):
         )
         self._receipt: Receipt | None = None
 
+    def result(self, kind: str, words: str, rest: str = "") -> None:
+        """Print a result line whose `words` have the plan style of `kind`: `+`
+        for an applied change, `-` for what the operator must know or do."""
+        print(styled(words, STYLES[kind], color=self.context.color) + rest)
+
+    def converged(self, label: str, updates: int) -> None:
+        """Print the counts of a phase: one above 0 stands out, and a line of
+        zeros steps back."""
+        color = self.context.color
+        files, actions = (
+            styled(str(count), "1", color=color and count > 0)
+            for count in (updates, self.actions)
+        )
+        line = f"{label} converged: {files} files updated, {actions} runtime actions."
+        quiet = color and not updates and not self.actions
+        print(styled(line, STYLES["="], color=quiet))
+
     @property
     def phases(self) -> dict[str, Callable[[], None]]:
         return {"forget": self.forget, "purgecheck": self.purge_check}
@@ -179,7 +197,9 @@ class System(BaseAdapter[SystemRequest]):
             raise Conflict(f"Nacre has no record {request}")
 
         self.drop(request)
-        print(f"forgot {request}; the native state stays as it is, unmanaged")
+        self.result(
+            "-", "forgot", f" {request}; the native state stays as it is, unmanaged"
+        )
 
     def desired_dropins(self) -> dict[str, str]:
         """The path of each declared drop-in, by setting name."""
@@ -319,7 +339,7 @@ class System(BaseAdapter[SystemRequest]):
             if name in units:
                 self.run("systemctl", "try-restart", units[name])
             elif name == "logind":
-                print("logind settings apply after the next boot.")
+                self.result("-", "logind settings apply after the next boot.")
 
         return removed
 
@@ -361,7 +381,7 @@ class System(BaseAdapter[SystemRequest]):
             self.remove(record["path"])
 
         self.actions += 1
-        print(f"withdrew {key}")
+        self.result("+", "withdrew", f" {key}")
 
     def plan_withdrawn(self) -> list[Change]:
         """The withdrawal of each setting that the manifest no longer declares."""
@@ -676,8 +696,9 @@ class System(BaseAdapter[SystemRequest]):
         self.preflight(installed=True)
         d = self.desired
         self.withdraw()
+        language_changed = False
         if (locale := d["locale"]) is not None:
-            self.converge_locale(locale)
+            language_changed = self.converge_locale(locale)
 
         if (zone := d["timeZone"]) is not None:
             self.converge_timezone(zone)
@@ -697,11 +718,13 @@ class System(BaseAdapter[SystemRequest]):
         if (hotspot := d["hotspot"]) is not None:
             Hotspot(self, hotspot).converge()
 
-        print(
-            f"System settings converged: {self.updates} files updated, {self.actions} runtime actions."
-        )
+        self.converged("System settings", self.updates)
         if d["locale"] is not None:
-            print("System language applies to new login sessions.")
+            line = "System language applies to new login sessions."
+            if language_changed:
+                self.result("-", line)
+            else:
+                print(line)
 
     def absent_locales(self, names: list[str]) -> list[str]:
         """The locales of `names` that `locale -a` does not list."""
@@ -711,8 +734,11 @@ class System(BaseAdapter[SystemRequest]):
 
         return [name for name in names if locale_key(name) not in available]
 
-    def converge_locale(self, value: Locale) -> None:
-        """Generate the declared locales and set the system language."""
+    def converge_locale(self, value: Locale) -> bool:
+        """Generate the declared locales and set the system language.
+
+        Return whether the language changed.
+        """
         f = self.files
         locale_gen_path = LOCALE_GEN
         self.write(
@@ -735,13 +761,15 @@ class System(BaseAdapter[SystemRequest]):
 
         locale_conf_path = LOCALE_CONF
         original = self.remember_file("locale:conf", locale_conf_path)
-        self.write(
+        changed = self.write(
             locale_conf_path,
             self.locale_conf(locale_conf_path, value["lang"]),
             "locale",
         )
         self.record_file("locale:conf", locale_conf_path, original)
         f.clear("locale")
+
+        return changed
 
     def converge_timezone(self, zone: str) -> None:
         """Point /etc/localtime at `zone` through timedated."""
@@ -847,7 +875,9 @@ class System(BaseAdapter[SystemRequest]):
         if is_ntp_synchronized(native=self.native):
             print("Time synchronization: synchronized.")
         else:
-            print("Time synchronization: waiting for network synchronization.")
+            self.result(
+                "-", "Time synchronization: waiting for network synchronization."
+            )
 
     def converge_journald(self, *, restart: bool) -> None:
         """Restart journald when its drop-in changed or it is not active.
@@ -882,7 +912,7 @@ class System(BaseAdapter[SystemRequest]):
         if self.write(vconsole_path, self.console(console), "console") or f.pending(
             "console"
         ):
-            print("Console configuration is prepared for the next boot.")
+            self.result("-", "Console configuration is prepared for the next boot.")
 
         self.record_file("console:vconsole", vconsole_path, original)
         f.clear("console")
@@ -1017,6 +1047,7 @@ class System(BaseAdapter[SystemRequest]):
                 if previous[1] != digest:
                     f.mark("power", receipt)
 
-                print(
-                    "Power event configuration pending: reboot required; desktop inhibitors still apply."
+                self.result(
+                    "-",
+                    "Power event configuration pending: reboot required; desktop inhibitors still apply.",
                 )

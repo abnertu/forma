@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import io
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -15,7 +16,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[2])]
 sys.path[:0] = [str(Path(__file__).resolve().parent)]
 
 from fakes import Machine  # noqa: E402
-from nix_adapter import Conflict  # noqa: E402
+from nix_adapter import AdapterContext, Conflict  # noqa: E402
 
 STATE = "var/lib/nix-config/arch"
 UNIT = "systemd/system/demo.service"
@@ -118,7 +119,8 @@ class Stop(BaseException):
 
 class Harness(unittest.TestCase):
     def setUp(self):
-        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.output = io.StringIO()
+        self.enterContext(contextlib.redirect_stdout(self.output))
         self.enterContext(patch("engine.group.time.sleep"))
         self.machine = self.new_machine()
         self.host = self.machine.host
@@ -194,6 +196,37 @@ class GroupTests(Harness):
         self.assertEqual(
             self.host.running["proxy.service"], [None, "main\n", "site 2\n"]
         )
+
+    def test_color_marks_the_result_and_keeps_the_text(self):
+        def results(color):
+            """The output of a deployment, a repeat, a start and a withdrawal."""
+            self.machine = self.new_machine()
+            self.machine.context = AdapterContext(color=color)
+            self.output.truncate(0)
+            self.output.seek(0)
+            self.machine.deploy(group())
+            self.machine.deploy(group())
+            self.machine.host.systemctl("stop", "demo.service")
+            self.machine.deploy(group())
+            self.machine.uninstall(group())
+
+            return self.output.getvalue()
+
+        plain, colored = results(False), results(True)
+        self.assertEqual(re.sub(r"\x1b\[[0-9;]*m", "", colored), plain)
+        self.assertNotIn("\x1b", plain)
+        for line in (
+            # The first word has a style, and the path has none.
+            r"\x1b\[[0-9;]+mupdated\x1b\[0m /etc/demo/config",
+            r"\x1b\[[0-9;]+mremoved\x1b\[0m /etc/demo/config",
+            # Only a count above 0 stands out; a line of zeros steps back whole.
+            r"Demo converged: \x1b\[[0-9;]+m[1-9]\d*\x1b\[0m files updated, "
+            r"\x1b\[[0-9;]+m[1-9]\d*\x1b\[0m runtime actions\.",
+            r"Demo converged: 0 files updated, "
+            r"\x1b\[[0-9;]+m[1-9]\d*\x1b\[0m runtime actions\.",
+            r"\x1b\[[0-9;]+mDemo converged: 0 files updated, 0 runtime actions\.\x1b\[0m",
+        ):
+            self.assertRegex(colored, f"(?m)^{line}$")
 
     def restarts(self):
         return [

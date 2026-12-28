@@ -121,7 +121,7 @@ class Routes(Store[Group]):
         if (port, target) not in (self.served() or set()):
             raise Conflict(f"Tailscale Serve route on port {port} did not converge")
 
-        print(f"added the Tailscale Serve route on port {port}")
+        self.result("+", "added", f" the Tailscale Serve route on port {port}")
 
     def withdraw_routes(self, *, purge: bool = False) -> None:
         for key in self.withdrawn_routes(purge=purge):
@@ -137,7 +137,11 @@ class Routes(Store[Group]):
             if (record["port"], record["target"]) in served:
                 self.run("tailscale", "serve", f"--https={record['port']}", "off")
                 self.actions += 1
-                print(f"removed the Tailscale Serve route on port {record['port']}")
+                self.result(
+                    "+",
+                    "removed",
+                    f" the Tailscale Serve route on port {record['port']}",
+                )
 
             self.drop_state(key)
 

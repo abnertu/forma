@@ -63,7 +63,9 @@ class GroupAdapter(Routes, AssetChecks[Group]):
         else:
             raise Conflict(f"Nacre has no record {record}")
 
-        print(f"forgot {record}; the native state stays as it is, unmanaged")
+        self.result(
+            "-", "forgot", f" {record}; the native state stays as it is, unmanaged"
+        )
 
     def recorded_before(self) -> bool:
         """Whether an earlier deployment changed anything for this group."""
@@ -168,10 +170,7 @@ class GroupAdapter(Routes, AssetChecks[Group]):
             self.await_answer(check)
 
         self.converge_routes()
-        print(
-            f"{self.desired['label']} converged: {self.updates} files updated, "
-            f"{self.actions} runtime actions."
-        )
+        self.converged(self.desired["label"], self.updates)
 
     def await_answer(self, check: Check) -> None:
         """Raise `Conflict` unless the address answers within its tries."""

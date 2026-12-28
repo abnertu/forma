@@ -29,7 +29,7 @@ from urllib.parse import urlsplit
 
 from nix_adapter import Progress
 from nix_adapter.cli import OPTIONAL_NOT_READY
-from nix_adapter.plan import STYLES
+from nix_adapter.plan import STYLES, styled
 
 # nacre owns the module; the package keeps the layout of the repository.
 sys.path.append(str(Path(__file__).resolve().parents[2] / "lib/cli/nacre/nacre"))
@@ -318,7 +318,7 @@ class Switch:
         # The AUR servers that let a fetch of this run reach its limit.
         self.unanswered: set[str] = set()
         self.refresh = SudoRefresh(str(self.bin / "sudo"), config["sudoRefresh"])
-        # Plan markers keep the adapters' colors on an interactive terminal.
+        # Its own lines and each adapter have colors on an interactive terminal.
         self.color = (
             not verbose
             and sys.stdout.isatty()
@@ -359,6 +359,13 @@ class Switch:
         self.native("sudo", "-v")
         self.refresh.start()
 
+    def styled(self, text: str, kind: str) -> str:
+        """Each line of `text` in the plan style of `kind`, on a terminal."""
+        return "\n".join(
+            styled(line, STYLES[kind], color=self.color and bool(line))
+            for line in text.split("\n")
+        )
+
     def say(self, line: str, *, error: bool = False) -> None:
         """Print one line, to stderr when `error` is set."""
         with self.progress.external_output():
@@ -366,18 +373,17 @@ class Switch:
 
     def plan_line(self, kind: str, text: str) -> None:
         """Print a plan line, colored by its kind on a terminal."""
-        line = f"{kind} {text}"
-        self.say(f"\033[{STYLES[kind]}m{line}\033[0m" if self.color else line)
+        self.say(self.styled(f"{kind} {text}", kind))
 
     def skip(self, name: str, reason: str) -> None:
         """Report that optional module `name` is skipped, and why."""
         line = f"SKIP optional module {name}: {reason}"
-        self.say(f"\033[1;33m{line}\033[0m" if self.color else line, error=True)
+        self.say(self.styled(line, "-"), error=True)
 
     def report(self, title: str, details: str) -> None:
         """Print `details` under the heading `title` on stderr, if there are any."""
         if details.strip():
-            heading = f"\033[1;31m{title}:\033[0m" if self.color else f"{title}:"
+            heading = self.styled(f"{title}:", "!")
             self.say(heading + "\n" + details.rstrip("\n"), error=True)
 
     def adapter(self, name: str, phase: str, manifest: str | None = None) -> int:
@@ -395,7 +401,7 @@ class Switch:
         if self.verbose:
             args.append("--verbose")
 
-        if phase == "plan" and self.color:
+        if self.color:
             args.append("--color")
 
         return self.native("sudo", *args, check=False).returncode
@@ -985,9 +991,10 @@ class Switch:
         status = 0
         for run in range(1, runs + 1):
             if run > 1:
-                self.say(
+                line = (
                     f"The database refresh failed; refreshing again ({run} of {runs})"
                 )
+                self.say(self.styled(line, "-"))
 
             status = self.pacman_run("--sync", *refresh)
             if status == 0:
@@ -1061,10 +1068,8 @@ class Switch:
                 errors.append(fetched.stderr.strip())
                 if fetched.returncode == EXPIRED:
                     self.unanswered.add(server)
-                    self.say(
-                        f"{server} does not answer; this run does not ask it again",
-                        error=True,
-                    )
+                    line = f"{server} does not answer; this run does not ask it again"
+                    self.say(self.styled(line, "-"), error=True)
             else:
                 self.report(f"AUR fetch error for {base}", "\n".join(errors))
                 raise Failure(f"no AUR server has commit {commit} of {base}")
@@ -1305,13 +1310,15 @@ class Switch:
         if status == 0:
             return
 
-        self.say("A mirror failed; downloading the rest from the archive date")
+        line = "A mirror failed; downloading the rest from the archive date"
+        self.say(self.styled(line, "-"))
         for run in range(1, ARCHIVE_DOWNLOADS + 1):
             if run > 1:
-                self.say(
+                line = (
                     "The archive download failed; downloading the rest again "
                     f"({run} of {ARCHIVE_DOWNLOADS})"
                 )
+                self.say(self.styled(line, "-"))
 
             status = self.download_run(
                 transaction, "--config", str(self.archive_config())
@@ -1451,9 +1458,9 @@ class Switch:
                 self.native("systemctl", "--user", "enable", service)
                 actions += 1
 
-        self.say(
-            f"User services converged: 0 files updated, {actions} runtime actions."
-        )
+        count = styled(str(actions), "1", color=self.color and actions > 0)
+        line = f"User services converged: 0 files updated, {count} runtime actions."
+        self.say(line if actions else self.styled(line, "="))
 
 
 def srcinfo_sections(
@@ -1756,7 +1763,7 @@ def main(argv: list[str]) -> int:
             return 0
         except Failure as failure:
             if str(failure):
-                switch.say(str(failure), error=True)
+                switch.say(switch.styled(str(failure), "!"), error=True)
 
             return failure.code
         except KeyboardInterrupt:
