@@ -329,8 +329,9 @@ class BenchmarkTests(unittest.TestCase):
     def test_monitor_failure_terminates_the_run(self):
         self.install_binary(
             "import pathlib,time\n"
+            "print('before monitor failure', flush=True)\n"
             f"pathlib.Path({str(self.used_file)!r}).unlink()\n"
-            "print('before monitor failure', flush=True)\ntime.sleep(10)\n"
+            "time.sleep(10)\n"
         )
         self.assertEqual(self.cli(), 1)
         row = json.loads(self.output.read_text())["rows"][0]
