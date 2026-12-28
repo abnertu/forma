@@ -96,7 +96,7 @@ jobs:
       - name: Download the Pinned Arch ISO
         if: steps.iso_cache.outputs.cache-hit != 'true'
         run: |
-          curl --fail --location --show-error --silent --retry 3 \
+          curl --fail --location --show-error --silent --retry 3 --max-time 600 \
             --output "$RUNNER_TEMP/arch.iso" \
             https://archive.archlinux.org/iso/2026.11.01/archlinux-2026.11.01-x86_64.iso
       - name: Build the Tagged Launcher
