@@ -83,6 +83,7 @@ Its Arch name is the pacman package that `nacre packages` reports as a duplicate
 | `inxi` | base | default | `inxi` |  |
 | `iproute2` | base | required | `iproute2` |  |
 | `iw` | hotspot | required | `iw` |  |
+| `jq` | herdr | required | `jq` |  |
 | `jq` | profile-base | default | `jq` |  |
 | `just` | profile-base | default | `just` |  |
 | `kbd` | console | required | `kbd` |  |

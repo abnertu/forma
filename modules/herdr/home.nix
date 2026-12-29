@@ -14,8 +14,9 @@ let
   herdr = lib.getExe pkgs.herdr;
 in
 {
-  # Herdr keeps its plugin registry in the same directory, so link only the file.
+  # Herdr keeps its plugin registry in the same directory, so link only the files.
   xdg.configFile."herdr/config.toml".source = baseline ../../files/home/.config/herdr/config.toml;
+  xdg.configFile."herdr/focus.sh".source = baseline ../../files/home/.config/herdr/focus.sh;
 
   # The command and the plugin use this one directory, so a development link
   # replaces both.

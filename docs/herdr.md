@@ -22,9 +22,18 @@ Nacre links `~/.config/herdr/config.toml` as a read-only file. The Herdr setting
 }
 ```
 
-The prefix is `alt` and the backtick key, because the Herdr default `ctrl+b` is page-up in Neovim. Press the prefix and then `?` to see all keys. The theme follows the palette of the terminal.
+The theme follows the palette of the terminal.
 
-In a terminal without the Kitty keyboard protocol, `Esc` and a backtick within 100 ms also count as the prefix.
+### Keys
+
+The prefix is `ctrl+space`. Press the prefix and then `space` to see all keys. The frequent actions also accept the second key with `ctrl` held, because an input method can take a plain letter.
+
+`ctrl+h`, `ctrl+j`, `ctrl+k` and `ctrl+l` need no prefix. They focus the next pane in that direction. These limits apply:
+
+- Neovim gets the key first. orbit.nvim moves between its windows, and focuses the next pane at its edge. Another Neovim configuration keeps the key.
+- fzf gets the key, so `ctrl+j` and `ctrl+k` select an entry.
+- All other programs lose these keys. For a new line in Claude Code, press `shift+enter`.
+- A key that you press within about 10 ms after such a key can reach Neovim first.
 
 ### Remote Control label
 

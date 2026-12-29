@@ -7,9 +7,11 @@
   # unit, session, alias or configuration file starts or loads.
   config.packageInventory.herdr = {
     enable = lib.any (account: account.profiles.dev.enable) (builtins.attrValues config.users.users);
-    # pcw is a Python script that starts Process Compose.
+    # pcw is a Python script that starts Process Compose. The focus script reads
+    # the answers of Herdr with jq.
     required = [
       "herdr"
+      "jq"
       "process-compose"
       "python"
     ];
