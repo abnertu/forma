@@ -232,6 +232,22 @@ Whether to enable the graphical home composition.
 - Default: `false`
 - Example: `true`
 
+### `desktop.fonts.chinese`
+
+Font family for Chinese text. fontconfig prefers it behind the Latin fonts. Install its package. `null` writes no rule.
+
+- Type: `null or string matching the pattern [A-Za-z0-9][A-Za-z0-9 ._-]*`
+- Default: `"Noto Sans TC" while noto-fonts-tc-vf is installed, else null`
+- Example: `"Noto Sans SC"`
+
+### `desktop.fonts.interface`
+
+Font family for Latin interface text. fontconfig prefers it for sans-serif, and Qt programs use it. Install its package. `null` writes no rule.
+
+- Type: `null or string matching the pattern [A-Za-z0-9][A-Za-z0-9 ._-]*`
+- Default: `"Inter" while inter-font is installed, else null`
+- Example: `"Noto Sans"`
+
 ### `desktop.hyprpolkitagent.enable`
 
 Whether to enable the Hyprland Polkit authentication agent.

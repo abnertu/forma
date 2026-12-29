@@ -17,6 +17,51 @@ let
     config.resolvedPackages ? ${name}
     && config.resolvedPackages.${name}.install
     && !config.resolvedPackages.${name}.home;
+  inherit (config.desktop) fonts;
+  fontFamily = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9][A-Za-z0-9 ._-]*");
+  # The binding stays weak, so a rule in the home of a user comes first.
+  preferSansSerif = description: family: ''
+    <?xml version="1.0"?>
+    <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+    <fontconfig>
+      <description>${description}</description>
+      <alias>
+        <family>sans-serif</family>
+        <prefer><family>${family}</family></prefer>
+      </alias>
+    </fontconfig>
+  '';
+  # The number 55 puts the interface rule behind the home rules of 50-user.conf
+  # and before 60-latin.conf.
+  # On Arch, 65-droid-sans.conf of ttf-droid puts a font of 2012 first for
+  # Chinese text. Dependencies keep that package installed. The number 64 puts
+  # the Chinese rule behind the Latin fonts of 60-latin.conf and before that file.
+  fontRules =
+    lib.optionalAttrs (fonts.interface != null) {
+      "55-nix-config-interface.conf" =
+        preferSansSerif "Prefer ${fonts.interface} for interface text" fonts.interface;
+    }
+    // lib.optionalAttrs (fonts.chinese != null) {
+      "64-nix-config-chinese.conf" =
+        preferSansSerif "Prefer ${fonts.chinese} for Chinese text" fonts.chinese;
+    };
+  # nixpkgs has Noto Sans CJK TC, not the Noto Sans TC family. fontconfig must
+  # load this alias after the Chinese rule, or Chinese text gets a Japanese font.
+  nixosFontRules =
+    fontRules
+    // lib.optionalAttrs (installed "noto-fonts-tc-vf") {
+      "65-nix-config-noto-tc.conf" = ''
+        <?xml version="1.0"?>
+        <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+        <fontconfig>
+          <description>Use Noto Sans CJK TC for Noto Sans TC</description>
+          <alias binding="same">
+            <family>Noto Sans TC</family>
+            <prefer><family>Noto Sans CJK TC</family></prefer>
+          </alias>
+        </fontconfig>
+      '';
+    };
   # On NixOS, each native fcitx5-* package is a fcitx5 addon, except the parts
   # that NixOS's fcitx5 always bundles.
   fcitx5Addons = lib.filter (
@@ -114,6 +159,35 @@ in
         description = "Executable of the Hyprland Polkit authentication agent.";
       };
     };
+    fonts = {
+      interface = lib.mkOption {
+        type = fontFamily;
+        default = if installed "inter-font" then "Inter" else null;
+        defaultText = lib.literalExpression ''"Inter" while inter-font is installed, else null'';
+        example = "Noto Sans";
+        description = "Font family for Latin interface text. fontconfig prefers it for sans-serif, and Qt programs use it. Install its package. `null` writes no rule.";
+      };
+      chinese = lib.mkOption {
+        type = fontFamily;
+        default = if installed "noto-fonts-tc-vf" then "Noto Sans TC" else null;
+        defaultText = lib.literalExpression ''"Noto Sans TC" while noto-fonts-tc-vf is installed, else null'';
+        example = "Noto Sans SC";
+        description = "Font family for Chinese text. fontconfig prefers it behind the Latin fonts. Install its package. `null` writes no rule.";
+      };
+      toolkit = lib.mkOption {
+        type = lib.types.str;
+        default =
+          if fonts.interface != null then
+            fonts.interface
+          else if fonts.chinese != null then
+            fonts.chinese
+          else
+            "Sans Serif";
+        readOnly = true;
+        internal = true;
+        description = "Font family that the Qt settings name.";
+      };
+    };
     hyprpolkitagent.enable = enabledByDefault "the Hyprland Polkit authentication agent";
     overview.enable = enabledByDefault "the Quickshell workspace overview";
     tailscaleTray.enable = enabledByDefault "the Tailscale tray icon";
@@ -129,22 +203,11 @@ in
         "-${config.desktop.paths.bin}/agetty --autologin ${config.deployment.username} --noclear %I $TERM"
       ];
     };
-    # On Arch, 65-droid-sans.conf of ttf-droid puts a font of 2012 first for
-    # Chinese text. Dependencies keep that package installed. The number 64 puts
-    # this rule behind the Latin fonts of 60-latin.conf and before that file.
-    environment.etc = lib.mkIf (desktop && !nixos && installed "noto-fonts-tc-vf") {
-      "fonts/conf.d/64-nix-config-chinese.conf".text = baseline ''
-        <?xml version="1.0"?>
-        <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-        <fontconfig>
-          <description>Prefer Noto Sans TC for Chinese text</description>
-          <alias>
-            <family>sans-serif</family>
-            <prefer><family>Noto Sans TC</family></prefer>
-          </alias>
-        </fontconfig>
-      '';
-    };
+    environment.etc = lib.mkIf (desktop && !nixos) (
+      lib.mapAttrs' (
+        name: text: lib.nameValuePair "fonts/conf.d/${name}" { text = baseline text; }
+      ) fontRules
+    );
     # The packages that the NixOS module below owns and loads. As pacman does
     # on Arch, an installed child also loads its parent.
     nixos.modulePackages = lib.mkIf desktop (
@@ -201,18 +264,13 @@ in
               addons = map (name: nixPackage unstable config.resolvedPackages.${name}) fcitx5Addons;
             };
           };
-          # nixpkgs has Noto Sans CJK TC, not the Noto Sans TC family that the
-          # bundled Qt settings name.
-          fonts.fontconfig.localConf = lib.mkIf (installed "noto-fonts-tc-vf") ''
-            <?xml version="1.0"?>
-            <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-            <fontconfig>
-              <alias binding="same">
-                <family>Noto Sans TC</family>
-                <prefer><family>Noto Sans CJK TC</family></prefer>
-              </alias>
-            </fontconfig>
-          '';
+          fonts.fontconfig = {
+            # The default family has binding="same", so the weak rules would lose to it.
+            defaultFonts.sansSerif = lib.mkIf (fontRules != { }) (baseline [ ]);
+            confPackages = lib.mapAttrsToList (
+              name: text: pkgs.writeTextDir "etc/fonts/conf.d/${name}" text
+            ) nixosFontRules;
+          };
           programs.thunar = {
             enable = installed "thunar";
             plugins =

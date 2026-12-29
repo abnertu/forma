@@ -72,6 +72,17 @@ pkgs.testers.runNixOSTest {
         for family in ("Noto Sans CJK TC", "Hack"):
             assert family in families, f"font family {family} missing: {families}"
 
+    with subtest("interface text uses Inter, and Chinese text a Traditional Chinese font"):
+        matches = {
+            pattern: user(f"fc-match '{pattern}' family").strip()
+            for pattern in ("sans-serif:lang=en", "system-ui:lang=en", "sans-serif:charset=4e2d")
+        }
+        assert matches == {
+            "sans-serif:lang=en": "Inter",
+            "system-ui:lang=en": "Inter",
+            "sans-serif:charset=4e2d": "Noto Sans CJK TC",
+        }, matches
+
     with subtest("fcitx5 offers chewing and hangul to GTK and Qt clients"):
         # fcitx5-remote reports 0 while no input field has focus; the bus name shows that it runs.
         machine.wait_until_succeeds("su - fixture -c '${session} busctl --user status org.fcitx.Fcitx5'", timeout=60)

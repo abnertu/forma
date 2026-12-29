@@ -57,7 +57,8 @@ A system rollback also rolls back that home.
   - `gvfs-wsdd`: the `wsdd` program.
 - gvfs on NixOS also has the `afp`, `afp-browse` and `archive` backends, which Arch does not ship.
 - `pipewire-audio` is part of PipeWire on NixOS. A withdrawal does not remove it.
-- nixpkgs has no Noto Sans TC. `noto-fonts-tc-vf` installs Noto Sans CJK TC, and fontconfig substitutes it for Noto Sans TC.
+- nixpkgs has no Noto Sans TC. `noto-fonts-tc-vf` installs Noto Sans CJK TC, and fontconfig substitutes it for Noto Sans TC. For other fonts, set `desktop.fonts` to the family name of nixpkgs, such as `Noto Sans CJK SC`.
+- Nacre empties `fonts.fontconfig.defaultFonts.sansSerif`, so that `desktop.fonts` has an effect. If you set this NixOS option, its fonts come first.
 - The desktop stack comes from the `nixpkgs-unstable` input of Nacre: Hyprland, hyprpolkitagent, its portal, Quickshell, Noctalia, UWSM and Vicinae. The bundled configuration targets the versions that Arch ships.
 - The Qt 6 plugins that this stack loads come from the same input: the qt6ct style and the fcitx5 input context. fcitx5, its addons and `fcitx5-configtool` follow them. The GTK and Qt 5 input modules stay on the stable release.
 - nixpkgs has no `ttf-droid` and no `zen-browser`. NixOS skips them.

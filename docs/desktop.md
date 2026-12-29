@@ -29,17 +29,27 @@ Set `programs.sunshine.desktopOnly = true;` to offer only Desktop to Moonlight.
 Sunshine keeps its native configuration, credentials, and paired devices.
 Remove this setting to return to Sunshine's own application list.
 
-## Chinese text
+## Fonts
 
-On Arch, sans-serif Chinese text uses Noto Sans TC while `noto-fonts-tc-vf` is installed. Nacre writes the rule to `/etc/fonts/conf.d/64-nix-config-chinese.conf`. Text that a program tags as Simplified Chinese, Japanese or Korean keeps its font. A font that `~/.config/fontconfig/fonts.conf` prefers comes first.
-
-To withdraw the rule:
+Two options set the fonts of the interface:
 
 ```nix
-environment.etc."fonts/conf.d/64-nix-config-chinese.conf".enable = false;
+desktop.fonts.interface = "Inter";
+desktop.fonts.chinese = "Noto Sans TC";
 ```
 
-To replace the rule, set `text` of the same entry to another fontconfig file.
+These values are the defaults while `inter-font` and `noto-fonts-tc-vf` are installed. For another font, install its package. Then set the option to the name of the font family. Set an option to `null` to write no rule.
+
+- Programs and web pages that ask for `sans-serif`, or for a font that is not installed, use the interface font.
+- Chinese text uses the Chinese font. In text that a program tags as Traditional Chinese, Latin letters use it too.
+- Text that a program tags as Simplified Chinese, Japanese or Korean keeps its font.
+- Qt programs use the interface font, or the Chinese font while `interface` is `null`.
+- GTK programs keep Adwaita Sans, which is based on Inter. Ghostty and Noctalia have their own font settings.
+- A font that `~/.config/fontconfig/fonts.conf` prefers comes first.
+
+On Arch, the rules are `55-nix-config-interface.conf` and `64-nix-config-chinese.conf` in `/etc/fonts/conf.d/`. To replace a rule, set `text` of its `environment.etc` entry to another fontconfig file.
+
+A running program changes its font after a restart.
 
 ## Windows applications
 

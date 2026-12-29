@@ -4,6 +4,7 @@
 {
   config,
   lib,
+  nacreConfig,
   ...
 }:
 let
@@ -14,12 +15,26 @@ let
     recursive = baseline true;
   };
   file = name: { source = baseline (sourceRoot + "/.config/${name}"); };
+  # Size 12 and weight Regular, in the QFont format of each Qt version. Qt 5
+  # rejects the format of Qt 6.
+  qtFontSuffix = {
+    "5" = "12,-1,5,50,0,0,0,0,0,Regular";
+    "6" = "12,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,Regular,0,0";
+  };
   # qt5ct and qt6ct need an absolute path to the palette Noctalia generates.
   qtConfig =
     version:
-    builtins.replaceStrings [ "@configHome@" ] [ config.xdg.configHome ] (
-      builtins.readFile (sourceRoot + "/.config/qt${version}ct/qt${version}ct.conf")
-    );
+    let
+      source = builtins.readFile (sourceRoot + "/.config/qt${version}ct/qt${version}ct.conf");
+    in
+    assert lib.assertMsg (lib.hasInfix "[Fonts]\n" source) "qt${version}ct.conf has no [Fonts] section";
+    builtins.replaceStrings
+      [ "@configHome@" "[Fonts]\n" ]
+      [
+        config.xdg.configHome
+        "[Fonts]\ngeneral=\"${nacreConfig.desktop.fonts.toolkit},${qtFontSuffix.${version}}\"\n"
+      ]
+      source;
 in
 {
   xdg.configFile = lib.genAttrs [ "cava" "ghostty" "gtk-3.0" "gtk-4.0" "swappy" ] directory // {
