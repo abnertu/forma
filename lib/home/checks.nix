@@ -61,6 +61,7 @@ let
 in
 {
   overview-refresh = import ../../modules/overview/checks.nix { inherit pkgs; };
+  herdr-focus = import ../../modules/herdr/checks.nix { inherit pkgs; };
   noctalia-config = import ../../modules/noctalia/preferences/checks.nix {
     inherit pkgs adapterPython;
   };

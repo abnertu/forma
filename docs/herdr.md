@@ -26,14 +26,16 @@ The theme follows the palette of the terminal.
 
 ### Keys
 
-The prefix is `ctrl+space`. Press the prefix and then `space` to see all keys. The frequent actions also accept the second key with `ctrl` held, because an input method can take a plain letter.
+The prefix is `ctrl+space`. Press the prefix and then `space` to see all keys. The frequent actions also accept the second key with `ctrl` held, because an input method can take a plain letter. To send `ctrl+space` to a program, press the prefix two times.
+
+The default trigger key of fcitx5 is also `ctrl+space`. If fcitx5 takes the prefix, set another `Hotkey/TriggerKeys` in its settings.
 
 `ctrl+h`, `ctrl+j`, `ctrl+k` and `ctrl+l` need no prefix. They focus the next pane in that direction. These limits apply:
 
-- Neovim gets the key first. orbit.nvim moves between its windows, and focuses the next pane at its edge. Another Neovim configuration keeps the key.
+- Neovim and Vim get the key first. orbit.nvim moves between its windows, and focuses the next pane at its edge. Another configuration keeps the key.
 - fzf gets the key, so `ctrl+j` and `ctrl+k` select an entry.
 - All other programs lose these keys. For a new line in Claude Code, press `shift+enter`.
-- A key that you press within about 10 ms after such a key can reach Neovim first.
+- The move takes about 5 ms. A key that you press within about 10 ms after it can still go to the old pane or window.
 
 ### Remote Control label
 

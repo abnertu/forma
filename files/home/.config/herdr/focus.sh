@@ -11,8 +11,9 @@ pane=$HERDR_ACTIVE_PANE_ID
 # foreground process counts. A headless Neovim, as in a test run, reads no keys.
 if "$herdr" pane process-info --pane "$pane" | jq --exit-status '
   any(.result.process_info.foreground_processes[];
-    (.name | IN("nvim", "vim", "vi", "fzf"))
-    and (any(.argv[]?; IN("--headless", "-l", "-es")) | not))
+    .name == "fzf"
+    or (.name | IN("nvim", "vim", "vi", "vimdiff", "view"))
+      and (any(.argv[]?; IN("--headless", "-l", "-es", "-Es")) | not))
 ' >/dev/null 2>&1; then
   "$herdr" pane send-keys "$pane" "$2" >/dev/null 2>&1 && exit
 fi
