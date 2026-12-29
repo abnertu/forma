@@ -26,6 +26,18 @@ The prefix is `alt` and the backtick key, because the Herdr default `ctrl+b` is 
 
 In a terminal without the Kitty keyboard protocol, `Esc` and a backtick within 100 ms also count as the prefix.
 
+### Remote Control label
+
+The sidebar row of a Claude Code agent shows the pane token `rc` after the agent name. Nacre supplies no reporter for this token. Without a report, the row shows only the agent name.
+
+To set the token, run this command in the pane, for example from the status line script of Claude Code:
+
+```bash
+herdr pane report-metadata "$HERDR_PANE_ID" --source user:claude-remote-control --token rc=/rc
+```
+
+The token stays until a report clears it or the pane closes. To clear it when Remote Control is off, replace `--token rc=/rc` with `--clear-token rc`.
+
 ## Plugin
 
 Each activation links the plugin into the Herdr registry. Herdr owns that registry, so these limits apply:
