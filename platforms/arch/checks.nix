@@ -142,8 +142,7 @@ in
   '';
   # The interruption tests repeat a deployment for each point where it can stop.
   engine-tests = pkgs.runCommand "engine-tests" { nativeBuildInputs = [ adapterPython ]; } ''
-    python ${./.}/engine/tests/test_group.py GroupTests
-    python ${./.}/engine/tests/test_group.py InterruptedTests
+    python ${./.}/engine/tests/test_group.py
     touch "$out"
   '';
   system-settings-tests =

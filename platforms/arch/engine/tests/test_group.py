@@ -290,6 +290,16 @@ class GroupTests(Harness):
         self.machine.deploy(group("2"))
         self.assertIn(("restart", "demo.service"), self.restarts())
 
+    def test_slow_service_gets_more_tries_before_its_route(self):
+        answers = [(22, ""), (22, ""), (0, "")]
+        with (
+            patch.object(self.host, "curl", side_effect=answers),
+            patch("engine.group.CHECK_DELAY", 0),
+        ):
+            self.machine.deploy(group())
+
+        self.assertNotEqual(self.host.serve, {})
+
     def test_silent_service_stops_the_run_before_its_route(self):
         self.host.silent.add("http://127.0.0.1:8080/")
         with self.assertRaisesRegex(Conflict, "demo does not answer"):

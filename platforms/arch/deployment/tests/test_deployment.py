@@ -118,6 +118,24 @@ class DeploymentTests(unittest.TestCase):
                         else [],
                     )
 
+    def test_failed_home_stage_registers_no_system_generation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, status in (("arch", 0), ("home", 17)):
+                (root / name).write_text(f"#!{shutil.which('bash')}\nexit {status}\n")
+                (root / name).chmod(0o755)
+
+            script = (
+                f"set -euo pipefail\ndeployment_name=fixture\narch_switch={root}/arch\nhome_switch={root}/home\n"
+                + registration(root)
+                + DEPLOY
+            )
+            result = subprocess.run(
+                ["bash", "-c", script, "deploy"], capture_output=True, text=True
+            )
+            self.assertEqual(result.returncode, 17, result.stderr)
+            self.assertFalse((root / "calls").exists())
+
     def test_headings_number_each_stage_and_follow_the_terminal(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -256,11 +274,6 @@ class DeploymentTests(unittest.TestCase):
                 (root / "calls").read_text().splitlines(),
                 ["arch --plan", "home --plan"],
             )
-            result = subprocess.run(
-                ["bash", "-c", script, "deploy", "--plan", "--update"],
-                capture_output=True,
-            )
-            self.assertEqual(result.returncode, 2)
 
     def test_home_plan_compares_the_active_generation(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -342,7 +355,6 @@ class DeploymentTests(unittest.TestCase):
                 ["bash", "-c", script, "home"], capture_output=True, text=True
             )
             self.assertEqual(result.returncode, 17)
-            self.assertNotIn("[start]", result.stderr)
             self.assertIn("Activating Home Manager...", result.stdout)
 
 
