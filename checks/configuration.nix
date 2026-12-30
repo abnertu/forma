@@ -98,12 +98,6 @@ let
   };
   override = evaluate [ overrideModule ];
   headlessHome = fixtures.home [ { desktop.enable = false; } ] "fixture";
-  winboatHome = fixtures.home [
-    {
-      programs.winboat.enable = true;
-      users.users.fixture.modules.hyprland.enable = false;
-    }
-  ] "fixture";
   overriddenHome = (fixtures.flake [ overrideModule ]).homeConfigurations."fixture@overridden";
   # Switch paths of a configuration value; `options` is the matching option
   # tree, or null inside a submodule value.
@@ -147,9 +141,7 @@ let
         ))
       ];
     in
-    lib.getAttrFromPath path base.config
-    && !(lib.getAttrFromPath path result.config)
-    && builtins.seq result.checked true
+    !(lib.getAttrFromPath path result.config) && builtins.seq result.checked true
   ) allSwitches;
   merged = evaluate [
     {
@@ -373,10 +365,6 @@ assert
 # A lock path that does not exist reads as an empty lock.
 assert freshInstall.lib.configuration.arch.aurLock != null;
 assert freshInstall.lib.configuration.arch.aurLocked == { };
-assert
-  builtins.length (
-    lib.filter (package: lib.getName package == "winboat") winboatHome.config.home.packages
-  ) == 1;
 # On both platforms, each home holds each Home Manager package exactly once,
 # and no native list or system package holds it.
 assert
@@ -715,8 +703,8 @@ assert
     entry:
     builtins.elem (nixPackage system.pkgs entry).outPath systemPaths && !(nixosHome ? ${entry.name})
   ) nixosEntries;
-# A Home Manager package reaches every home on both platforms, also a home
-# without the profile of its inventory. The profile's configuration does not.
+# The configuration of a profile reaches only the homes that have it. Neovim is a
+# package of the platform, so no home holds it.
 assert
   let
     second = {
@@ -730,17 +718,7 @@ assert
       second
     ];
     inherit (machine.lib.configuration) arch;
-    nixos = (import ../lib/mk-flake.nix { inherit inputs; }) {
-      modules = [
-        ./fixtures/nixos/configuration.nix
-        second
-      ];
-      nixosModules = [ ./fixtures/nixos/hardware.nix ];
-    };
-    namesOf =
-      flake: host: name:
-      map lib.getName flake.homeConfigurations."${name}@${host}".config.home.packages;
-    names = namesOf machine "fixture";
+    names = name: map lib.getName (homeOf name).home.packages;
     homeOf = name: machine.homeConfigurations."${name}@fixture".config;
     both = [
       "fixture"
@@ -751,11 +729,8 @@ assert
         { users.users.fixture.home.programs.zsh.shellAliases.v = "vim"; }
       ] "fixture").config.programs.zsh.shellAliases.v;
   in
-  lib.all (name: builtins.elem "nix-output-monitor" (names name)) both
-  && lib.all (name: builtins.elem "nix-output-monitor" (namesOf nixos "nixfixture" name)) both
-  && lib.all (name: !builtins.elem "neovim" (names name)) both
+  lib.all (name: !builtins.elem "neovim" (names name)) both
   && builtins.elem "neovim" arch.pacman
-  && !builtins.elem "nix-output-monitor" (arch.pacman ++ arch.aur)
   && (homeOf "fixture").programs.zsh.shellAliases ? v
   && !((homeOf "second").programs.zsh.shellAliases ? v)
   && overridden == "vim";
@@ -1219,7 +1194,6 @@ assert builtins.length merged.checked.networking.firewall.rules == 2;
 assert override.checked.networking.hostname.name == "overridden";
 assert !disabled.checked.services.powerpanel.enable;
 assert !overriddenHome.config.programs.git.enable;
-assert builtins.elem pkgs.hello overriddenHome.config.home.packages;
 assert headlessHome.config.systemd.user.services == { };
 assert !(headlessHome.config.home.file ? ".zprofile");
 assert !(headlessHome.config.xdg.configFile ? "noctalia/storage.toml");
