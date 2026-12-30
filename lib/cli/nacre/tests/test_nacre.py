@@ -467,19 +467,24 @@ class NacreTests(unittest.TestCase):
         self.assertFalse(any(call.startswith("deploy") for call in self.recorded()))
 
     def test_upgrade_system_moves_the_locked_date_to_yesterday(self):
-        yesterday = (
-            datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=1)
-        ).isoformat()
+        def yesterday():
+            today = datetime.datetime.now(datetime.UTC).date()
+
+            return (today - datetime.timedelta(days=1)).isoformat()
+
         configuration = self.flake / "configuration.nix"
-        for before, after in (
-            ("2020-01-01", yesterday),
-            ("2999-01-01", "2999-01-01"),
-        ):
+        for before in ("2020-01-01", "2999-01-01"):
             with self.subTest(before=before):
                 configuration.write_text(f'{{\n  arch.snapshot = "{before}";\n}}\n')
+                # The day can change during the command.
+                dates = {yesterday()}
                 result = self.run_nacre("upgrade", "system", NACRE_ROOT=str(self.root))
+                dates.add(yesterday())
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn(f'arch.snapshot = "{after}";', configuration.read_text())
+                [locked] = re.findall(
+                    r'arch\.snapshot = "(.*)";', configuration.read_text()
+                )
+                self.assertIn(locked, {before} if before > max(dates) else dates)
                 self.assertIn("deploy --update", self.recorded())
 
     def test_iso_bootstrap_keeps_the_date_of_its_base_installation(self):
@@ -3603,17 +3608,6 @@ class NacreTests(unittest.TestCase):
 
         return machine, env
 
-    def test_install_runs_again_in_a_checkout_without_a_commit(self):
-        machine, env = self.new_machine()
-        result = self.run_nacre(
-            "--dir", str(machine), "install", "--snapshot", "2026-01-03", "--yes", **env
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(
-            'arch.snapshot = "2026-01-03";', (machine / "configuration.nix").read_text()
-        )
-        self.assertEqual(self.deploys(), ["deploy --plan", "deploy --update"])
-
     def test_install_keeps_an_edit_in_a_checkout_without_a_commit(self):
         machine, env = self.new_machine()
         (machine / "configuration.nix").write_text("# local edits\n")
@@ -3660,10 +3654,12 @@ class NacreTests(unittest.TestCase):
                 "--dir", str(machine), "install", "--snapshot", snapshot, "--yes", **env
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-
-        self.assertIn(
-            'arch.snapshot = "2026-01-04";', (machine / "configuration.nix").read_text()
-        )
+            self.assertIn(
+                f'arch.snapshot = "{snapshot}";',
+                (machine / "configuration.nix").read_text(),
+            )
+            self.assertEqual(self.deploys(), ["deploy --plan", "deploy --update"])
+            self.calls.unlink()
 
     def tearDown_install(self):
         shutil.rmtree(self.flake / ".git", ignore_errors=True)
