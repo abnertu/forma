@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.0 (2026-12-30)
+
+### Features
+
+- **keyring**: Add a patch for the abort on the first call of a client
+- **keyring**: Build the patched gnome-keyring on Arch
+
 ## 0.34.0 (2026-12-30)
 
 Read this before the first deployment:
