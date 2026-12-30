@@ -3,7 +3,6 @@
 { lib, ... }:
 {
   systemd.services.nacre-demo.enable = false;
-  environment.etc."nacre-container-test.conf".enable = false;
   environment.etc."nacre-container-blob.bin".enable = false;
   environment.etc."nacre-container-link".enable = false;
   environment.etc."nacre-container-adopted".enable = false;

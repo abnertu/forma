@@ -20,8 +20,7 @@
     "net.bridge.bridge-nf-call-iptables" = lib.mkForce null;
     "net.ipv4.tcp_congestion_control" = lib.mkForce null;
   };
-  # A file under /etc that the withdrawal generation removes again.
-  environment.etc."nacre-container-test.conf".text = "declared by the container test\n";
+  # Files under /etc that the withdrawal generation removes again.
   # A binary file, a link, and a link over an operator link that the
   # script creates for the login user and group wheel; withdrawal restores it.
   environment.etc."nacre-container-blob.bin".source = ./blob.bin;
