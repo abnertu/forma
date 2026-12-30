@@ -36,6 +36,61 @@ in
     tools = sourceTools.linters;
     env = sourceTools.linterEnv;
   } [ "source-files lint --skip PowerShell" ];
+  # The two checks above pass when source_files.py or blank-lines.py reports
+  # nothing. Each case adds one violation, and its language must report it.
+  source-gate =
+    pkgs.runCommand "source-gate"
+      {
+        nativeBuildInputs = [
+          (sourceTools.program {
+            tools = sourceTools.formatters ++ sourceTools.linters;
+            env = sourceTools.linterEnv;
+          })
+        ];
+        tree = fileset.toSource {
+          root = ../.;
+          fileset = fileset.intersection tracked (
+            fileset.unions [
+              ../scripts/blank-lines.py
+              ../scripts/source_files.py
+              ../pyproject.toml
+              ../statix.toml
+            ]
+          );
+        };
+      }
+      ''
+        export HOME=$TMPDIR
+        cp -r --no-preserve=mode "$tree" tree
+        cd tree
+        reports() {
+          local mode=$1 language=$2 file=$3
+          cat >"$file"
+          if source-files "$mode" "$file" >report 2>&1; then
+            echo "$mode accepts the violation in $file" >&2
+            exit 1
+          fi
+          grep -Fx "==> $language" report || {
+            cat report >&2
+            exit 1
+          }
+        }
+        reports check-format Nix layout.nix <<<'{a=1;}'
+        reports check-format QML layout.qml <<<'Item{}'
+        # ruff accepts this layout: only blank-lines.py reports it.
+        reports check-format Python layout.py <<'EOF'
+        import sys
+
+        if sys.argv:
+            print(1)
+        print(2)
+        EOF
+        reports lint Nix unused.nix <<<'{ unused }: 1'
+        reports lint Python unused.py <<<'import sys'
+        reports lint Bash unquoted.sh <<<'#!/bin/bash
+        rm $1'
+        touch "$out"
+      '';
   # PSScriptAnalyzer can hang.
   powershell-source =
     check "powershell-source" powershell

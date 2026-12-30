@@ -221,6 +221,7 @@
           source-format
           source-lint
           powershell-source
+          source-gate
           ;
         # A committed reference that differs from its generator is stale.
         docs-reference = pkgs.runCommand "docs-reference" { } ''
