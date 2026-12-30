@@ -7,11 +7,11 @@ let
   inherit (inputs.nixpkgs) lib;
   mkFlake = import ../../../lib/mk-flake.nix { inherit inputs; };
   desktop =
-    sessionLock:
+    module:
     mkFlake {
       modules = [
         ../../../checks/fixtures/nixos-desktop/configuration.nix
-        { desktop = { inherit sessionLock; }; }
+        module
         {
           # As an autostart unit without an order: its enablement would make the
           # target wait for it.
@@ -24,7 +24,9 @@ let
       ];
     };
   # An own look that names a PAM service which refuses each password.
-  ownLook = (desktop { configFile = ../../../checks/fixtures/hyprlock.conf; }).lib.configuration;
+  ownLook =
+    (desktop { desktop.sessionLock.configFile = ../../../checks/fixtures/hyprlock.conf; })
+    .lib.configuration;
   # The answer of a systemctl that hangs, with a child that keeps the output open.
   hangingSystemctl = pkgs.writeShellScriptBin "systemctl" ''
     ${pkgs.coreutils}/bin/sleep 600 &
@@ -91,12 +93,12 @@ let
         assert (count(LOCKER), count(LOOP)) == (1, 1), machine.succeed("ps -u fixture -f")
   '';
   test =
-    name: sessionLock: testScript:
+    name: module: testScript:
     pkgs.testers.runNixOSTest {
       inherit name;
       node.pkgsReadOnly = false;
       nodes.machine = {
-        imports = [ (desktop sessionLock).nixosModules.default ];
+        imports = [ (desktop module).nixosModules.default ];
         users.users.fixture.initialPassword = "synthetic";
         # The test VM turns timesyncd off; Nacre's timesyncd settings need it.
         services.timesyncd.enable = lib.mkForce true;
@@ -140,6 +142,8 @@ in
         machine.screenshot("wrong-password")
         assert_locked()
         unlock()
+        # The package of nixpkgs, which `keyring` replaces, creates the keyring.
+        machine.wait_until_succeeds("test -s /home/fixture/.local/share/keyrings/login.keyring", timeout=10)
         # A binding that the lock only held back would open its terminal now.
         machine.sleep(5)
         assert terminals() == [], terminals()
@@ -186,7 +190,8 @@ in
             unlock()
 
   '';
-  keyring = test "nixos-session-keyring" { } ''
+  # Without the patch, the daemon sometimes aborts on a read of this test.
+  keyring = test "nixos-session-keyring" { services.gnomeKeyring.patch = true; } ''
     SECRETS = "org.freedesktop.secrets /org/freedesktop/secrets"
     LOGIN = "/org/freedesktop/secrets/collection/login"
 
@@ -302,7 +307,7 @@ in
             assert shells == "", shells
             machine.sleep(1)
   '';
-  idle = test "nixos-session-idle" { idleTimeout = 8; } ''
+  idle = test "nixos-session-idle" { desktop.sessionLock.idleTimeout = 8; } ''
     machine.wait_for_unit("multi-user.target")
 
     with subtest("an idle time under the lock adds no second locker"):

@@ -196,6 +196,22 @@
         noctalia-package = (import ./modules/noctalia/overlay.nix { inherit inputs; } pkgs pkgs).noctalia;
       };
       otherChecks = {
+        # The session bus is private, and nothing leaves the sandbox.
+        gnome-keyring-clients =
+          pkgs.runCommand "gnome-keyring-clients"
+            {
+              nativeBuildInputs = [
+                pkgs.dbus
+                pkgs.python3
+                pkgs.systemd
+              ];
+            }
+            ''
+              dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
+                python ${./modules/keyring/tests/test_clients.py} \
+                ${(import ./modules/keyring/source.nix { inherit pkgs; }).package}/bin/gnome-keyring-daemon
+              touch "$out"
+            '';
         configuration = import ./checks/configuration.nix { inherit lib pkgs inputs; };
         runner-public-files = import ./modules/gitlab-runner/tests/public-files.nix { inherit lib pkgs; };
         runner-integration = runnerFixture.check;

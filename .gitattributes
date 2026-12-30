@@ -3,3 +3,6 @@
 
 # Generated: collapsed in diffs and left out of language statistics.
 flake.lock linguist-generated
+
+# The context lines of a patch keep the whitespace of their source.
+*.patch -whitespace
