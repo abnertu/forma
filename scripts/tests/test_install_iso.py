@@ -2,6 +2,7 @@
 """Drive the ISO launcher against disposable disk images and synthetic devices."""
 
 import contextlib
+import datetime
 import io
 import json
 import os
@@ -488,6 +489,45 @@ class RestoreTests(unittest.TestCase):
             BootstrapError, "XDG_CONFIG_HOME must be an absolute path"
         ):
             self.restore(self.root(), {"XDG_CONFIG_HOME": "relative/config"})
+
+
+class Clock(datetime.datetime):
+    """The first half hour of 2026-12-07 in UTC."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 7, 0, 30, tzinfo=datetime.UTC).astimezone(tz)
+
+
+class SnapshotTests(unittest.TestCase):
+    def snapshot(self, environment: dict[str, str]) -> str:
+        """The archive date that an installation takes on 2026-12-07."""
+        sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(MODULES)]
+        from iso_bootstrap import installation_snapshot
+
+        with (
+            mock.patch("rules.datetime.datetime", Clock),
+            mock.patch.dict(os.environ, environment),
+        ):
+            if "NACRE_TEST_SNAPSHOT" not in environment:
+                os.environ.pop("NACRE_TEST_SNAPSHOT", None)
+
+            return installation_snapshot()
+
+    def test_an_installation_takes_yesterday(self):
+        self.assertEqual(self.snapshot({}), "2026-12-06")
+
+    def test_the_vm_test_names_a_completed_date(self):
+        for date in ("2026-12-06", "2026-11-30"):
+            with self.subTest(date):
+                self.assertEqual(self.snapshot({"NACRE_TEST_SNAPSHOT": date}), date)
+
+    def test_refuses_a_date_that_the_archive_cannot_have(self):
+        from iso_bootstrap import BootstrapError
+
+        for date in ("", "2026-12-07", "2026-02-30", "yesterday"):
+            with self.subTest(date), self.assertRaises(BootstrapError):
+                self.snapshot({"NACRE_TEST_SNAPSHOT": date})
 
 
 if __name__ == "__main__":

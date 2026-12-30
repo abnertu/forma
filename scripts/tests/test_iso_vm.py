@@ -337,10 +337,18 @@ def copy_public_source(repo, core):
             shutil.copy2(source, core / path, follow_symlinks=False)
 
 
+def locked_snapshot(repo):
+    """The archive date of checks/arch.json, which the installations use."""
+    return subprocess.check_output(
+        [sys.executable, repo / "scripts/arch_pin.py", "snapshot"], text=True
+    ).strip()
+
+
 def write_restore_configuration(core, config):
     """The fixture machine with an older literal date, which the ISO moves."""
     shutil.copyfile(core / "checks/fixtures/iso-workstation.nix", config)
-    committed = datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=3)
+    locked = datetime.date.fromisoformat(locked_snapshot(core))
+    committed = locked - datetime.timedelta(days=3)
     config.write_text(
         config.read_text().replace(
             "  networking.hotspot.enable = false;\n",
@@ -576,7 +584,7 @@ def guest_command(case, code, iso=None, memory=MEMORY[False]):
     return command
 
 
-def install(guest, port, revision, public):
+def install(guest, port, revision, public, snapshot):
     guest.expect("archiso login:")
     guest.send("root")
     guest.expect("To install")
@@ -586,7 +594,10 @@ def install(guest, port, revision, public):
     if revision:
         options += f" --repo http://10.0.2.2:{port}/machine.git --revision {revision}"
 
-    guest.send(f"bash <(curl -fsSL http://10.0.2.2:{port}/install.sh) {options}")
+    guest.send(
+        f"NACRE_TEST_SNAPSHOT={snapshot} "
+        f"bash <(curl -fsSL http://10.0.2.2:{port}/install.sh) {options}"
+    )
     guest.expect("Type ERASE /dev/vda nacre-fixture")
     next_asset = public / "next-install.sh"
     next_asset.write_text("#!/bin/sh\nexit 97\n")
@@ -602,6 +613,8 @@ def install(guest, port, revision, public):
     serial = 'GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200"'
     guest.shell(
         "mount /dev/vda2 /mnt && mount /dev/vda1 /mnt/efi && "
+        f"grep -q 'archive.archlinux.org/repos/{snapshot.replace('-', '/')}/' "
+        "/mnt/etc/pacman.d/mirrorlist && "
         "install -d /mnt/etc/default/grub.d && "
         f"printf '%s\\n' {shlex.quote(serial)} > /mnt/etc/default/grub.d/10-fixture-serial.cfg && "
         "printf '%s\\n' 'Defaults:fixture verifypw=never' '%wheel ALL=(ALL:ALL) NOPASSWD: ALL' "
@@ -1024,7 +1037,7 @@ def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=Fa
                 with Guest(
                     guest_command(case, firmware, iso, memory), network
                 ) as guest:
-                    install(guest, port, revision, public)
+                    install(guest, port, revision, public, locked_snapshot(repo))
 
                 if revision:
                     with Guest(

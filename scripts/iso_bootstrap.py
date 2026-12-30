@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 from urllib.parse import urlsplit
 
-from rules import NAME, SNAPSHOT, newest_snapshot
+from rules import NAME, SNAPSHOT, newest_snapshot, valid_date
 
 # scripts/install.sh reads this state and runs nacre-continue
 # (bootstrap_state and continue_command).
@@ -325,12 +325,26 @@ def rank_mirrors() -> None:
         print("warning: reflector failed; keeping the live mirrorlist", file=sys.stderr)
 
 
+def installation_snapshot() -> str:
+    """The archive date of the base and of the first deployment: yesterday.
+
+    The VM test sets NACRE_TEST_SNAPSHOT to a locked date, so that its result
+    changes only with a commit.
+    """
+    newest = newest_snapshot()
+    date = os.environ.get("NACRE_TEST_SNAPSHOT", newest)
+    if not valid_date(date) or date > newest:
+        raise BootstrapError(f"NACRE_TEST_SNAPSHOT needs a date up to {newest}")
+
+    return date
+
+
 def provision(disk: str, sequence: int, request: Request, archive: Path) -> None:
     """Install a fresh GPT system after the caller confirms the target."""
     from hardware import cpu_microcode
 
     # The base and the first deployment then install the same package versions.
-    request = replace(request, snapshot=newest_snapshot())
+    request = replace(request, snapshot=installation_snapshot())
     rank_mirrors()
     root = Path(tempfile.mkdtemp(prefix="nix-config-install-", dir="/mnt"))
     mounted = False
