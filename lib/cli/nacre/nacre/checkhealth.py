@@ -397,7 +397,7 @@ def check_patched(machine: Machine) -> Finding:
             *machine.nix_args,
             machine.target("lib.configuration.arch.patched"),
             "--apply",
-            "map (p: { inherit (p) name version marker; })",
+            "map (p: { inherit (p) name version marker option; })",
         ],
         capture_output=True,
         text=True,
@@ -433,7 +433,7 @@ def check_patched(machine: Machine) -> Finding:
             problems.append(
                 f"{name}: the repository has {repository}, the patch follows {follows}; "
                 f"adopt a Nacre that follows {repository}, "
-                "or set desktop.noctalia.patch = false"
+                f"or set {package['option']} = false"
             )
         elif order < 0:
             # An archive date can lag the release that the build follows.

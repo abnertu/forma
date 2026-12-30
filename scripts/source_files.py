@@ -278,6 +278,8 @@ WITHOUT_TOOL = (
     ".gitattributes",
     ".gitignore",
     "*.conf",
+    # A copy of the file of Arch.
+    "modules/keyring/gnome-keyring.install",
     "*.ini",
     "*.env.in",
     "*.Caddyfile",

@@ -190,18 +190,29 @@ in
     };
     patched = mkOption {
       type = types.listOf (
-        types.submodule {
-          options = {
-            name = mkOption { type = types.str; };
-            version = mkOption { type = types.str; };
-            marker = mkOption { type = types.str; };
-            pkgbuild = mkOption { type = types.str; };
-          };
-        }
+        types.submodule (
+          { config, ... }: {
+            options = {
+              name = mkOption { type = types.str; };
+              version = mkOption { type = types.str; };
+              marker = mkOption { type = types.str; };
+              pkgbuild = mkOption { type = types.str; };
+              program = mkOption {
+                type = types.str;
+                default = config.name;
+              };
+              unit = mkOption {
+                type = types.nullOr types.str;
+                default = null;
+              };
+              option = mkOption { type = types.str; };
+            };
+          }
+        )
       );
       default = [ ];
       internal = true;
-      description = "Native packages that Nacre builds from a rendered PKGBUILD: name, version, source marker and PKGBUILD directory. A feature module adds its own.";
+      description = "Native packages that Nacre builds from a rendered PKGBUILD: name, version, source marker, PKGBUILD directory, the program whose `--version` proves the build (by default the name), the user unit to restart, and the switch that turns the build off. A feature module adds its own.";
     };
     systemUnits = mkOption {
       type = types.listOf types.str;

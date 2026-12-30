@@ -435,7 +435,7 @@ elif command == "makepkg":
         version = f"{fields['pkgver']}-{fields['pkgrel']}"
         (out / f"{name}-{version}-x86_64.pkg.tar.zst").touch()
         (out / f"{name}-debug-{version}-x86_64.pkg.tar.zst").touch()
-elif command == "noctalia":
+elif command == "noctalia-shell":
     sys.exit(1 if state.get("noctalia_broken") else 0)
 elif command == "curl":
     pass

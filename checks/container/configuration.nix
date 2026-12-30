@@ -3,8 +3,9 @@
 {
   networking.hotspot.enable = false;
   # The lifecycle test exercises the patched-package mechanism with a patched
-  # tree (package.nix); Build Patched Noctalia builds the real package.
+  # fdupes (package.nix); Build Patched Packages builds the real ones.
   desktop.noctalia.patch = false;
+  services.gnomeKeyring.patch = false;
   hardware.bluetooth.enable = false;
   hardware.initramfs.enable = false;
   # systemd skips both units under ConditionVirtualization=!container.

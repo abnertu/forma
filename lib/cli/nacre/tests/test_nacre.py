@@ -965,7 +965,14 @@ class NacreTests(unittest.TestCase):
         declared = self.root / "patched.json"
         declared.write_text(
             json.dumps(
-                [{"name": "noctalia", "version": "5.6.0-2.1", "marker": "source-1"}]
+                [
+                    {
+                        "name": "noctalia",
+                        "version": "5.6.0-2.1",
+                        "marker": "source-1",
+                        "option": "fixture.patch",
+                    }
+                ]
             )
         )
         marker = self.root / "usr/share/noctalia/nacre-source"
@@ -993,7 +1000,7 @@ class NacreTests(unittest.TestCase):
                 "source-1",
                 "5.6.0-3",
                 "repository has 5.6.0-3, the patch follows 5.6.0-2; "
-                "adopt a Nacre that follows",
+                "adopt a Nacre that follows 5.6.0-3, or set fixture.patch = false",
             ),
             (
                 "noctalia 5.6.0-2.1",

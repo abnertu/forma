@@ -155,7 +155,9 @@ aur [
   pacman-contrib.nix = false;
   realtime-privileges.nix = false;
   rtirq.nix = false;
-  # Build tools of the patched Noctalia package.
+  # Build tools of the patched packages.
+  docbook-xsl.nix = false;
+  glib2-devel.nix = false;
   nlohmann-json.nix = "nlohmann_json";
   ttf-dejavu.nix = "dejavu_fonts";
 }

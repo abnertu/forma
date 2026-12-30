@@ -5,15 +5,20 @@ let
   fixtureLock = builtins.fromJSON (builtins.readFile ../fixtures/aur.lock);
 in
 {
-  packages.tree = { };
-  # The update replaces the repository tree with this build; the withdrawal
+  packages.fdupes = { };
+  # The repository has a newer version with the same epoch, so an update without
+  # the hold would replace this build.
+  # The update replaces the repository fdupes with this build; the withdrawal
   # generation drops both, so its update removes the package.
   arch.patched = [
     {
-      name = "tree";
-      version = "0.0.1-1";
+      name = "fdupes";
+      version = "1:0.0.1-1";
       marker = "nacre-fixture-1";
-      pkgbuild = "${./patched-tree}";
+      pkgbuild = "${./patched-fdupes}";
+      # The package has no command of its own name.
+      program = "nacre-fdupes";
+      option = "fixture.patch";
     }
   ];
   # A synthetic AUR split base (aur-fixture), which the script seeds as the

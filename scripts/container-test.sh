@@ -330,12 +330,12 @@ svc=$(podman exec "$name" getent passwd nacre-svc) || fail 'systemd-sysusers did
 (($(cut -d: -f3 <<<"$svc") < 1000)) || fail 'nacre-svc has no system UID'
 [[ $(podman exec "$name" stat -c %G /etc/nacre-container-svc.conf) == nacre-svc ]] ||
   fail 'the /etc file of the system group has another group'
-# The update builds the declared patched tree in place of the repository one.
-[[ $(podman exec "$name" pacman -Q tree) == 'tree 0.0.1-1' ]] ||
-  fail 'the update did not install the patched tree build'
-[[ $(podman exec "$name" cat /usr/share/tree/nacre-source) == nacre-fixture-1 ]] ||
-  fail 'the patched tree build has no declared source marker'
-podman exec "$name" tree --version >/dev/null || fail 'the patched tree build does not run'
+# The update builds the declared patched fdupes in place of the repository one.
+[[ $(podman exec "$name" pacman -Q fdupes) == 'fdupes 1:0.0.1-1' ]] ||
+  fail 'the update did not install the patched fdupes build'
+[[ $(podman exec "$name" cat /usr/share/fdupes/nacre-source) == nacre-fixture-1 ]] ||
+  fail 'the patched fdupes build has no declared source marker'
+podman exec "$name" nacre-fdupes --version >/dev/null || fail 'the patched fdupes build does not run'
 # A debug package is no declaration: the update must not install one.
 packages=$(podman exec "$name" pacman -Qq) || fail 'query failed: pacman -Qq'
 debug=$(grep -- '-debug$' <<<"$packages" || true)
@@ -498,13 +498,13 @@ fi
   fail 'the repeat deployment replaced Vencord preferences'
 
 step 'A second update builds no package again'
-installed=$(podman exec "$name" pacman -Qi tree | grep '^Install Date')
+installed=$(podman exec "$name" pacman -Qi fdupes | grep '^Install Date')
 deploy update-again.log --update || {
   show update-again.log
   fail 'the second update failed'
 }
 if grep -Fq 'Making package:' "$work/update-again.log" ||
-  [[ $(podman exec "$name" pacman -Qi tree | grep '^Install Date') != "$installed" ]]; then
+  [[ $(podman exec "$name" pacman -Qi fdupes | grep '^Install Date') != "$installed" ]]; then
   show update-again.log
   fail 'the second update built a package again'
 fi
@@ -603,14 +603,14 @@ previous=$(podman exec "$name" readlink "$profile" | sed -E 's/-([0-9]+)-link$/ 
   fail 'the previous system generation is not the full deployment'
 
 step 'An update withdraws the package that Nacre installed'
-podman exec "$name" pacman -Q tree >/dev/null || fail 'the declared package tree is missing'
+podman exec "$name" pacman -Q fdupes >/dev/null || fail 'the declared package fdupes is missing'
 deploy_from "$withdrawn" withdrawn-update.log --update || {
   show withdrawn-update.log
   fail 'withdrawal update failed'
 }
-if probe '0 1' podman exec "$name" pacman -Q tree; then
+if probe '0 1' podman exec "$name" pacman -Q fdupes; then
   last_log="withdrawn-update.log"
-  fail 'the withdrawn package tree stayed'
+  fail 'the withdrawn package fdupes stayed'
 fi
 if probe '0 1' podman exec "$name" pacman -Q nacre-aur-fixture-a; then
   last_log="withdrawn-update.log"
@@ -651,8 +651,8 @@ podman exec "$name" pacman -Q >/dev/null || fail 'pacman is unusable after unins
 podman exec "$name" cat /etc/pacman.d/mirrorlist 2>&1 |
   cmp -s - <(python3 "$source_root/scripts/arch_pin.py" mirrorlist) ||
   fail 'uninstall did not restore the mirrorlist from before Nacre'
-if probe '0 1' podman exec "$name" pacman -Q tree; then
-  fail 'uninstall kept the package tree that Nacre installed'
+if probe '0 1' podman exec "$name" pacman -Q fdupes; then
+  fail 'uninstall kept the package fdupes that Nacre installed'
 fi
 if probe '0 1' podman exec "$name" test -e /var/lib/nix-config/arch; then fail 'uninstall kept pending state'; fi
 if probe '0 1' podman exec "$name" grep -q 'BEGIN nix-config' /etc/nix/nix.conf /etc/pacman.conf; then

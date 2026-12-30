@@ -70,16 +70,7 @@ let
       install -Dm 644 nacre-source "$pkgdir/usr/share/noctalia/nacre-source"
     }
     EOF
-    # Arch's flags stay; only the package options and checks change.
-    cat > "$out/makepkg.conf" <<'EOF'
-    source /etc/makepkg.conf
-    for conf in /etc/makepkg.conf.d/*.conf; do
-      [[ -f $conf ]] && source "$conf"
-    done
-    OPTIONS=(strip docs !libtool !staticlibs emptydirs zipman purge !debug !lto)
-    BUILDENV=(!distcc color !ccache check !sign)
-    PKGEXT='.pkg.tar.zst'
-    EOF
+    cp ${../../platforms/arch/files/patched-makepkg.conf} "$out/makepkg.conf"
   '';
 in
 {
@@ -116,6 +107,9 @@ in
       version = "${version}-${release}";
       inherit marker;
       pkgbuild = "${pkgbuild}";
+      program = "noctalia";
+      unit = "noctalia.service";
+      option = "desktop.noctalia.patch";
     };
     nixos.modules = lib.optional config.desktop.enable {
       nixpkgs.overlays = [

@@ -148,6 +148,12 @@ class Patched(TypedDict):
     # The store name of the patched source, which the package installs.
     marker: str
     pkgbuild: str
+    # The command whose `--version` proves the build.
+    program: str
+    # The user unit that runs the package and restarts after the install.
+    unit: str | None
+    # The switch that turns the build off, for the hint of checkhealth.
+    option: str
 
 
 class AurEntry(TypedDict):
@@ -527,7 +533,9 @@ class Switch:
                 query.stdout.strip() == f"{name} {patched['version']}"
                 and marker.is_file()
                 and marker.read_text().strip() == patched["marker"]
-                and self.native(name, "--version", capture=True, check=False).returncode
+                and self.native(
+                    patched["program"], "--version", capture=True, check=False
+                ).returncode
                 == 0
             )
             if not current:
@@ -1423,7 +1431,10 @@ class Switch:
             self.validate_sudo()
             self.require("core", "patchedrecord")
             self.root_command("pacman", "--upgrade", "--noconfirm", str(package))
-            if self.native(name, "--version", check=False).returncode != 0:
+            if (
+                self.native(patched["program"], "--version", check=False).returncode
+                != 0
+            ):
                 self.root_command("pacman", "--sync", "--noconfirm", name)
                 self.require("core", "patcheddrop")
 
@@ -1431,9 +1442,10 @@ class Switch:
                     f"the patched {name} package does not start; the repository package is back"
                 )
 
-            self.native(
-                "systemctl", "--user", "try-restart", f"{name}.service", check=False
-            )
+            if patched["unit"]:
+                self.native(
+                    "systemctl", "--user", "try-restart", patched["unit"], check=False
+                )
         finally:
             remove_tree(work)
 

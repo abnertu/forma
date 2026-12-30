@@ -264,7 +264,7 @@ class ArchSwitchTests(unittest.TestCase):
             "curl",
             "bsdtar",
             "makepkg",
-            "noctalia",
+            "noctalia-shell",
         ]:
             executable = self.root / "bin" / command
             executable.write_text(
@@ -526,6 +526,8 @@ class ArchSwitchTests(unittest.TestCase):
                 "version": "5.6.0-2.1",
                 "marker": "source-1",
                 "pkgbuild": str(pkgbuild),
+                "program": "noctalia-shell",
+                "unit": "noctalia.service",
             }
         ]
         self.write_config()
@@ -685,6 +687,14 @@ class ArchSwitchTests(unittest.TestCase):
         self.save()
         self.invoke("--update")
         self.assertEqual(len(self.sudo_events("sudo-prompts")), 2)
+
+    def test_patched_build_without_a_unit_restarts_nothing(self):
+        self.declare_patched()
+        self.config["patched"][0]["unit"] = None
+        self.write_config()
+        self.invoke("--update")
+        self.assertEqual(self.state["noctalia"], "noctalia 5.6.0-2.1")
+        self.assertFalse(any("try-restart" in call for call in self.commands()))
 
     def test_patched_build_follows_the_xdg_cache(self):
         self.declare_patched()
