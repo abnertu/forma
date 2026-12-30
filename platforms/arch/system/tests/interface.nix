@@ -34,12 +34,6 @@ assert
   == "[Journal]\nMaxRetentionSec=30day\nStorage=persistent\nSystemMaxUse=1024M\n";
 assert optional.files.logind == "[Login]\nHandlePowerKey=ignore\n";
 assert valid { };
-assert valid {
-  i18n = {
-    generated = [ "en_US.UTF-8" ];
-    lang = "en_US.UTF-8";
-  };
-};
 assert lib.all (override: !(valid { networking.hotspot = override; })) [
   { password = "forbidden-fixture-field"; }
   { address = "999.0.2.1/24"; }

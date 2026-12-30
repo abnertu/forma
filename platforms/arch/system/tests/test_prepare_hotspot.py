@@ -62,6 +62,7 @@ elif args[:2] == ["connection", "load"]:
     save()
     if state["load"] == "slow":
         import time
+        (here / "loaded").touch()
         time.sleep(30)
 elif args[:3] == ["connection", "show", "uuid"]:
     sys.exit(0 if any(uid == args[3] for uid, _ in state["connections"]) else 10)
@@ -364,11 +365,10 @@ class PrepareHotspotTests(unittest.TestCase):
         os.write(master, b"12345678\n")
         self.read_until(master, "Repeat the password: ")
         os.write(master, b"12345678\n")
-        while not any(c[:2] == ["connection", "load"] for c in self.calls()):
+        while not (self.bin / "loaded").exists():
             self.assertIsNone(process.poll())
             select.select([], [], [], 0.05)
 
-        select.select([], [], [], 0.5)
         process.send_signal(signal.SIGTERM)
         code, output = self.finish(process)
         self.assertEqual(code, 1, output)

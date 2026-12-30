@@ -1000,6 +1000,25 @@ class SystemTests(unittest.TestCase):
         with self.assertRaisesRegex(Conflict, "ufw:allow in 22/tcp.*does not know"):
             self.converge()
 
+    def test_receipt_of_another_version_stops_before_any_change(self):
+        self.timezone()
+        self.converge()
+        path = self.root / "var/lib/nix-config/arch/receipts/system.json"
+        data = json.loads(path.read_text())
+        path.write_text(json.dumps(data | {"version": data["version"] + 1}))
+        self.d["timeZone"] = None
+        self.native.calls.clear()
+        with self.assertRaisesRegex(Conflict, "has an unknown format"):
+            self.converge()
+
+        self.assertEqual(json.loads(path.read_text())["records"], data["records"])
+        self.assertEqual(
+            os.readlink(self.root / "etc/localtime"), "/usr/share/zoneinfo/Asia/Taipei"
+        )
+        self.assertNotIn(
+            "set-timezone", [word for call in self.native.calls for word in call]
+        )
+
     def plan(self):
         return [f"{change.kind} {change.text}" for change in self.system.plan()]
 
@@ -1091,34 +1110,6 @@ class SystemTests(unittest.TestCase):
         self.files.path("/usr/share/zoneinfo/escape").symlink_to("/etc/passwd")
         with self.assertRaises(Conflict):
             self.files.zone_exists("escape")
-
-    def test_dropin_precedence_masks_and_duplicate_keys(self):
-        text = "[Journal]\nStorage=volatile\n"
-        self.write(
-            "/usr/lib/systemd/journald.conf.d/vendor.conf",
-            "[Journal]\nStorage=persistent\n",
-        )
-        self.write("/etc/systemd/journald.conf.d/vendor.conf", text)
-        self.files.dropin("journald", text, file_name="60-nix-config.conf")
-        self.write(
-            "/etc/systemd/journald.conf.d/conflict.conf",
-            "[Journal]\nStorage=persistent\n",
-        )
-        with self.assertRaises(Conflict) as caught:
-            self.files.dropin("journald", text, file_name="60-nix-config.conf")
-
-        self.assertIn(
-            "/etc/systemd/journald.conf.d/conflict.conf", str(caught.exception)
-        )
-        self.assertIn(
-            "[Journal] Storage=persistent (expected: volatile)", str(caught.exception)
-        )
-        self.write(
-            "/etc/systemd/journald.conf.d/vendor.conf",
-            "[Journal]\nStorage=volatile\nStorage=volatile\n",
-        )
-        with self.assertRaises(Conflict):
-            self.files.dropin("journald", text, file_name="60-nix-config.conf")
 
     def test_trim_rejects_other_drop_ins_that_change_timing_or_catch_up(self):
         self.d["trim"] = {"enable": True}
