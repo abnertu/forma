@@ -13,6 +13,7 @@ let
     import ./home/overlays.nix { inherit inputs config; }
   );
   inherit (config) deployment;
+  inherit (config.programs.git) credentialStore;
   user = users.${deployment.username} or null;
   homes = map (value: value.homeDirectory) (builtins.attrValues users);
   etcNames = builtins.attrNames (lib.filterAttrs (_: entry: entry.enable) config.environment.etc);
@@ -371,6 +372,19 @@ in
           image: !lib.elem ".." (lib.splitString "/" image)
         ) config.hardware.initramfs.images;
         message = "initramfs images must stay under /boot";
+      }
+      {
+        assertion = credentialStore != "gnome-keyring" || config.services.gnomeKeyring.active;
+        message = "programs.git.credentialStore = \"gnome-keyring\" needs desktop.enable and services.gnomeKeyring.enable";
+      }
+      {
+        assertion = credentialStore != "pass" || config.programs.pass.enable;
+        message = "programs.git.credentialStore = \"pass\" needs programs.pass.enable";
+      }
+      {
+        assertion =
+          credentialStore == "none" || (config.resolvedPackages.git-credential-manager.install or false);
+        message = "programs.git.credentialStore = \"${credentialStore}\" needs packages.git-credential-manager";
       }
     ]
     ++ accountAssertions

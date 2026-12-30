@@ -1,4 +1,5 @@
-# The idle lock of the deployment user. It runs the same program as the lock at
+# The units that wait for the unlock, and the idle lock, of the deployment user.
+# The idle lock runs the same program as the lock at
 # the start, so a second locker never stacks on the first.
 {
   config,
@@ -10,10 +11,14 @@
 let
   baseline = (import ../../lib/baseline.nix lib).tree;
   inherit (nacreConfig.desktop) sessionLock paths;
-  enable =
-    sessionLock.active
-    && sessionLock.idleTimeout != null
-    && config.home.username == nacreConfig.deployment.username;
+  enable = active && sessionLock.idleTimeout != null;
+  active = sessionLock.active && config.home.username == nacreConfig.deployment.username;
+  waitingUnits =
+    lib.optional (
+      nacreConfig.programs.vesktop.enable
+      && (nacreConfig.users.users.${config.home.username}.modules.graphical-session.enable or false)
+    ) "vesktop.service"
+    ++ sessionLock.waitingUnits;
   configuration = pkgs.writeText "hypridle.conf" ''
     listener {
         timeout = ${toString sessionLock.idleTimeout}
@@ -39,4 +44,25 @@ in
     };
     Install.WantedBy = [ "graphical-session.target" ];
   });
+
+  # session-start creates the file and session-lock removes it. Without the
+  # order after the target, the target would wait for these units, and Sunshine
+  # for the target: nobody could unlock from a distance.
+  xdg.configFile = lib.mkIf active (
+    lib.listToAttrs (
+      map (
+        unit:
+        lib.nameValuePair "systemd/user/${unit}.d/nix-config-unlock.conf" (baseline {
+          text = ''
+            [Unit]
+            After=graphical-session.target
+
+            [Service]
+            TimeoutStartSec=infinity
+            ExecStartPre=${paths.bin}/bash -c 'while [ -e "%t/nix-config-session-locked" ]; do ${paths.bin}/sleep 1; done'
+          '';
+        })
+      ) waitingUnits
+    )
+  );
 }

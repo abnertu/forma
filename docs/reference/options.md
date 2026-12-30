@@ -392,6 +392,20 @@ Seconds without input until the session locks. `null` never locks an idle sessio
 - Default: `null`
 - Example: `600`
 
+### `desktop.sessionLock.waitingUnits`
+
+User services that start after the first unlock of a session. A program that asks for a secret before that leaves a dialog open. Vesktop always waits.
+
+- Type: `list of string matching the pattern [^/[:space:]]+\.service`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "app-nm\\x2dapplet@autostart.service"
+  ]
+  ```
+
 ### `desktop.tailscaleTray.enable`
 
 Whether to enable the Tailscale tray icon.
@@ -1654,6 +1668,21 @@ Source tree of the set, such as a flake input.
 - Type: `absolute path`
 - Default: none
 
+### `programs.git.credentialStore`
+
+Where Git Credential Manager keeps the credentials of Git over HTTPS, in each account with the `dev` profile. `gnome-keyring` applies to the deployment user; other accounts use Pass or nothing. `none` writes no credential setting.
+
+- Type: `one of "gnome-keyring", "pass", "none"`
+- Default: ``gnome-keyring` with `services.gnomeKeyring` on a desktop, else `pass` with `programs.pass`, else `none``
+
+### `programs.pass.enable`
+
+Whether to enable Pass, the GPG password store, in each account with the `dev` profile.
+
+- Type: `boolean`
+- Default: `false`
+- Example: `true`
+
 ### `programs.sunshine.desktopOnly`
 
 Whether to enable a Sunshine app list with only the desktop.
@@ -1875,6 +1904,14 @@ Whether to enable deployment of the declared GitLab Runner instances.
 
 - Type: `boolean`
 - Default: `false`
+- Example: `true`
+
+### `services.gnomeKeyring.enable`
+
+Whether to enable gnome-keyring as the Secret Service of the desktop session.
+
+- Type: `boolean`
+- Default: `true`
 - Example: `true`
 
 ### `services.journald.enable`
@@ -3086,7 +3123,7 @@ Whether to enable the base shell, Git and command-line tools.
 
 ### `users.users.<name>.profiles.dev.enable`
 
-Whether to enable the development tools: Neovim, Herdr, GitHub CLI, Node.js and pass.
+Whether to enable the development tools: Neovim, Herdr, GitHub CLI, Node.js and Git credentials.
 
 - Type: `boolean`
 - Default: `true`

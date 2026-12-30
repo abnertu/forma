@@ -10,7 +10,7 @@
   dev = {
     module = ./dev/home.nix;
     packages = ./dev/packages.nix;
-    description = "the development tools: Neovim, Herdr, GitHub CLI, Node.js and pass";
+    description = "the development tools: Neovim, Herdr, GitHub CLI, Node.js and Git credentials";
   };
   workstation = {
     module = ./workstation/home.nix;

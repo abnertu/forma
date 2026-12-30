@@ -1,6 +1,7 @@
 # The session lock on a NixOS desktop whose account has a password: tty1 starts
 # a locked compositor, and only the password opens it. `start` tests the lock at
-# the start, `recovery` its failures and restarts, `idle` the idle lock.
+# the start, `recovery` its failures and restarts, `idle` the idle lock,
+# `keyring` the secrets behind the lock.
 { inputs, pkgs }:
 let
   inherit (inputs.nixpkgs) lib;
@@ -11,6 +12,15 @@ let
       modules = [
         ../../../checks/fixtures/nixos-desktop/configuration.nix
         { desktop = { inherit sessionLock; }; }
+        {
+          # As an autostart unit without an order: its enablement would make the
+          # target wait for it.
+          desktop.sessionLock.waitingUnits = [ "waiting.service" ];
+          users.users.fixture.home.systemd.user.services.waiting = {
+            Service.ExecStart = "/run/current-system/sw/bin/sleep infinity";
+            Install.WantedBy = [ "graphical-session.target" ];
+          };
+        }
       ];
     };
   # An own look that names a PAM service which refuses each password.
@@ -91,6 +101,7 @@ let
         services.timesyncd.enable = lib.mkForce true;
         # The test VM boots its kernel directly; it has no boot loader to install.
         boot.loader.grub.enable = lib.mkForce false;
+        environment.systemPackages = [ pkgs.libsecret ];
         virtualisation.memorySize = 4096;
         virtualisation.cores = 4;
         virtualisation.diskSize = 4096;
@@ -153,6 +164,55 @@ in
             wait_for_lock()
             unlock()
 
+  '';
+  keyring = test "nixos-session-keyring" { } ''
+    SECRETS = "org.freedesktop.secrets /org/freedesktop/secrets"
+    LOGIN = "/org/freedesktop/secrets/collection/login"
+
+
+    def assert_open():
+        alias = user(f"busctl --user call {SECRETS} org.freedesktop.Secret.Service ReadAlias s default")
+        assert LOGIN in alias, alias
+        # The first question starts the service, which then adds its collections.
+        locked = f"busctl --user get-property org.freedesktop.secrets {LOGIN} org.freedesktop.Secret.Collection Locked"
+        machine.wait_until_succeeds(in_session(locked) + " | grep -qx 'b false'", timeout=15)
+
+
+    def state(unit):
+        return machine.execute(in_session(f"systemctl --user is-active {unit}"))[1].strip()
+
+
+    machine.wait_for_unit("multi-user.target")
+
+    with subtest("a wrong password creates no keyring, and only listed units wait"):
+        wait_for_lock()
+        machine.send_chars("wrong\n")
+        machine.sleep(5)
+        machine.succeed("test -z \"$(find /home/fixture/.local/share/keyrings -type f 2>/dev/null)\"")
+        assert state("graphical-session.target") == "active"
+        assert state("waiting.service") == "activating"
+
+    with subtest("the login password creates and opens the keyring, then the units start"):
+        # The locker must fail once without a start of the units.
+        machine.succeed(f"pkill -KILL -u fixture -f '{LOCKER}'")
+        machine.sleep(2)
+        wait_for_lock()
+        assert state("waiting.service") == "activating"
+        unlock()
+        machine.wait_until_succeeds(in_session("systemctl --user is-active waiting.service"), timeout=10)
+        assert_open()
+        machine.succeed("""su - fixture -c '${session} sh -c "printf synthetic | secret-tool store --label=test test one"'""")
+
+    with subtest("the keyring follows a new login password, also after a restart"):
+        machine.succeed("su - fixture -c 'printf \"synthetic\\nother-Synthetic-7\\nother-Synthetic-7\\n\" | ${session} passwd'")
+        machine.shutdown()
+        machine.start()
+        machine.wait_for_unit("multi-user.target")
+        wait_for_lock()
+        machine.send_chars("other-Synthetic-7\n")
+        machine.wait_until_fails(f"pgrep -u fixture -f '{LOCKER}'", timeout=30)
+        assert_open()
+        assert user("secret-tool lookup test one") == "synthetic"
   '';
   recovery = test "nixos-session-recovery" { } ''
     machine.wait_for_unit("multi-user.target")

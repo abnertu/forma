@@ -64,6 +64,7 @@ class StartTests(unittest.TestCase):
                 "HOME": str(self.home),
                 "PATH": os.environ["PATH"],
                 "SHELL": str(self.bin / "shell"),
+                "XDG_RUNTIME_DIR": str(self.home),
             }
             os.execve(
                 BASH,
@@ -108,6 +109,9 @@ class StartTests(unittest.TestCase):
         }.items():
             with self.subTest(status=status):
                 self.assertEqual(self.start(status), expected)
+                # The units that wait for the unlock look at this file.
+                gate = self.home / "nix-config-session-locked"
+                self.assertEqual(gate.exists(), expected == [self.LOCKED])
 
     def test_skip_file_opens_one_session_and_gives_no_shell(self):
         self.skip.touch()

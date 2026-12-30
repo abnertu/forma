@@ -122,8 +122,9 @@ The flake rebuilds configuration. Deployment creates no backups. Back up irrepla
 
 | State | Location | Loss consequence |
 | --- | --- | --- |
-| GPG private keys | `~/.gnupg/` | Password store and Git credentials cannot be decrypted |
-| Password store | `~/.password-store/` | Stored passwords are lost |
+| Keyring | `~/.local/share/keyrings/` | Secrets of applications and Git credentials are lost |
+| GPG private keys | `~/.gnupg/` | Password store cannot be decrypted |
+| Password store, with Pass | `~/.password-store/` | Stored passwords are lost |
 | SSH keys | `~/.ssh/` | Keys must be replaced at every authorized service |
 | Noctalia storage key and encrypted data | Key: `~/.local/share/noctalia/file-key-v1/master-key` | A newly generated key cannot decrypt old data |
 | Hotspot connection | `/etc/NetworkManager/system-connections/` | Recreate it with `nacre hotspot prepare` and the old password |

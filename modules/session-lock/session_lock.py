@@ -26,6 +26,7 @@ from pathlib import Path
 CONFIG = "/etc/nix-config/hyprlock.conf"
 REASONS = {"start": "Locked at start", "idle": "Locked after idle"}
 RETRY_SECONDS = 1
+SECRETS = "/org/freedesktop/secrets"
 HYPRCTL_TIMEOUT = 2
 QUERY_TIMEOUT = 0.3
 """Seconds for all queries of one status line. hyprlock runs the commands of its
@@ -220,6 +221,9 @@ def lock(reason: str) -> int:
             reason, runtime, runtime / f"session-lock-{instance}.typing"
         )
         if failure is None:
+            # The units that wait for the unlock start now.
+            (runtime / "nix-config-session-locked").unlink(missing_ok=True)
+
             return 0
 
         if compositor_gone(runtime / "hypr" / instance):
@@ -231,13 +235,15 @@ def lock(reason: str) -> int:
         time.sleep(RETRY_SECONDS)
 
 
-def query(*commands: Sequence[str]) -> list[str]:
-    """Run the commands side by side. A failed or slow one gives an empty text.
+def query(*commands: Sequence[str], timeout: float = QUERY_TIMEOUT) -> list[str | None]:
+    """Run the commands side by side. A failed one gives an empty text.
+
+    A slow one gives nothing, because its answer is not known.
 
     Each command has its own pipe and process group. A child that outlives its
     parent would otherwise keep hyprlock waiting for the end of the output.
     """
-    deadline = time.monotonic() + QUERY_TIMEOUT
+    deadline = time.monotonic() + timeout
     children: list[subprocess.Popen[str] | None] = []
     for command in commands:
         try:
@@ -255,9 +261,9 @@ def query(*commands: Sequence[str]) -> list[str]:
         except OSError:
             children.append(None)
 
-    outputs: list[str] = []
+    outputs: list[str | None] = []
     for child in children:
-        output = ""
+        output: str | None = ""
         if child is not None:
             try:
                 # A command that ended in time keeps its output, also when
@@ -266,6 +272,7 @@ def query(*commands: Sequence[str]) -> list[str]:
                     timeout=max(0.02, deadline - time.monotonic())
                 )
             except subprocess.TimeoutExpired:
+                output = None
                 with contextlib.suppress(ProcessLookupError):
                     os.killpg(child.pid, signal.SIGKILL)
 
@@ -275,6 +282,48 @@ def query(*commands: Sequence[str]) -> list[str]:
         outputs.append(output)
 
     return outputs
+
+
+def publish_keyring() -> None:
+    """End a keyring service that does not publish its new login keyring.
+
+    PAM runs this without an environment, and opens the keyring again after it.
+    """
+    runtime = f"/run/user/{os.getuid()}"
+    os.environ["PATH"] = "/run/current-system/sw/bin:/usr/bin"
+    os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={runtime}/bus"
+    login = f"{SECRETS}/collection/login"
+    # A question must not start the service.
+    busctl = ["busctl", "--user", "--auto-start=no"]
+    ask = [*busctl, "get-property", "org.freedesktop.secrets"]
+    collections, locked, owner = query(
+        [*ask, SECRETS, "org.freedesktop.Secret.Service", "Collections"],
+        [*ask, login, "org.freedesktop.Secret.Collection", "Locked"],
+        [
+            *busctl,
+            "call",
+            "org.freedesktop.DBus",
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "GetConnectionUnixProcessID",
+            "s",
+            "org.freedesktop.secrets",
+        ],
+        timeout=HYPRCTL_TIMEOUT,
+    )
+    listed = f'"{login}"' in (collections or "")
+    # Only an error proves that the object is missing. A service that is slow
+    # to answer must stay, because the applications are connected to it.
+    if not listed or locked != "" or not owner:
+        return
+
+    process = int(owner.split()[-1])
+    deadline = time.monotonic() + HYPRCTL_TIMEOUT
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(process, signal.SIGTERM)
+        while time.monotonic() < deadline:
+            os.kill(process, 0)
+            time.sleep(0.05)
 
 
 def dot(color: str, text: str) -> str:
@@ -300,7 +349,7 @@ def session_line(_arguments: argparse.Namespace) -> str:
         ]
     )
 
-    return f"{desktop} · UWSM" if units.strip() else desktop
+    return f"{desktop} · UWSM" if (units or "").strip() else desktop
 
 
 def system_line(_arguments: argparse.Namespace) -> str:
@@ -328,10 +377,10 @@ def notices_line(arguments: argparse.Namespace) -> str:
         ["systemctl", "--user", *failed],
     )
     notices: list[str] = []
-    if network.strip() in ("disconnected", "network off"):
+    if (network or "").strip() in ("disconnected", "network off"):
         notices.append(dot(arguments.error, "No network"))
 
-    count = len(system.splitlines()) + len(user.splitlines())
+    count = len(((system or "") + (user or "")).splitlines())
     if count:
         noun = "service" if count == 1 else "services"
         notices.append(dot(arguments.warning, f"{count} {noun} failed"))
@@ -363,11 +412,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="session-lock", description=__doc__)
     parser.add_argument("--reason", choices=REASONS, default="start")
     parser.add_argument("--status", choices=LINES, help="print one status line")
+    parser.add_argument(
+        "--publish-keyring", action="store_true", help="repair a new keyring, for PAM"
+    )
     parser.add_argument("--port", type=int, default=47989, help="Sunshine's base port")
     for color in ("accent", "warning", "error"):
         parser.add_argument(f"--{color}", default="ffffff", help="color of a dot")
 
     arguments = parser.parse_args()
+    if arguments.publish_keyring:
+        publish_keyring()
+
+        return 0
+
     if arguments.status is None:
         return lock(arguments.reason)
 

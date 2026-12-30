@@ -179,6 +179,7 @@
         nixos-lifecycle = import ./platforms/nixos/tests/lifecycle.nix { inherit inputs pkgs; };
         nixos-desktop = import ./platforms/nixos/tests/desktop.nix { inherit inputs pkgs; };
         nixos-session-lock = sessionLock.start;
+        nixos-session-keyring = sessionLock.keyring;
         nixos-session-recovery = sessionLock.recovery;
         nixos-session-idle = sessionLock.idle;
       };

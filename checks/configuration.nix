@@ -804,7 +804,7 @@ assert
   in
   homeRow "fzf" == homeEntry "fzf" both
   && homeRow "git" == homeEntry "git" both
-  && homeRow "password-store" == homeEntry "password-store" [ "fixture" ]
+  && homeRow "password-store" == null
   && homeRow "zsh" == homeEntry "zsh" both
   && (row "zsh").kind == "required"
   && homeRow "bat" == homeEntry "bat" [ "fixture" ]
@@ -980,10 +980,71 @@ assert
 assert plainAndDefault (c: c.xdg.configFile."nvim".source) (v: {
   xdg.configFile."nvim".source = v;
 }) ./fixtures;
-# profiles/dev: the password store.
-assert plainAndDefault (c: c.programs.password-store.enable) (v: {
-  programs.password-store.enable = v;
-}) false;
+# modules/git-credentials: the store of each option case, as the home writes it.
+assert
+  let
+    credential =
+      module: name: (fixtures.home [ module ] name).config.programs.git.settings.credential or { };
+    storeOf = module: (credential module "fixture").credentialStore or null;
+    pass.programs.pass.enable = true;
+    noKeyring.services.gnomeKeyring.enable = false;
+    second.users.users.second = fixtures.login {
+      homeDirectory = "/home/second";
+      profiles = [ "dev" ];
+    };
+  in
+  storeOf { } == "secretservice"
+  && storeOf pass == "secretservice"
+  &&
+    storeOf {
+      imports = [
+        pass
+        noKeyring
+      ];
+    } == "gpg"
+  && storeOf noKeyring == null
+  && storeOf { programs.git.credentialStore = "none"; } == null
+  && storeOf { packages.git-credential-manager.enable = false; } == null
+  && storeOf { desktop.enable = false; } == null
+  &&
+    storeOf {
+      imports = [
+        pass
+        { programs.git.credentialStore = "pass"; }
+      ];
+    } == "gpg"
+  # The helpers of the system configuration end at the empty value.
+  && lib.head (credential { } "fixture").helper == ""
+  # Nothing unlocks the keyring of another account.
+  && credential second "second" == { }
+  &&
+    (credential {
+      imports = [
+        second
+        pass
+      ];
+    } "second").credentialStore == "gpg"
+  &&
+    storeOf { users.users.fixture.home.programs.git.settings.credential.credentialStore = "cache"; }
+    == "cache";
+assert
+  etcFailed { programs.git.credentialStore = "pass"; } == [
+    "programs.git.credentialStore = \"pass\" needs programs.pass.enable"
+  ];
+assert
+  etcFailed {
+    programs.git.credentialStore = "gnome-keyring";
+    packages.git-credential-manager.enable = false;
+  } == [
+    "programs.git.credentialStore = \"gnome-keyring\" needs packages.git-credential-manager"
+  ];
+assert
+  etcFailed {
+    programs.git.credentialStore = "gnome-keyring";
+    services.gnomeKeyring.enable = false;
+  } == [
+    "programs.git.credentialStore = \"gnome-keyring\" needs desktop.enable and services.gnomeKeyring.enable"
+  ];
 # modules/fcitx5/home.nix: an input-method variable.
 assert plainAndDefault (c: c.home.sessionVariables.QT_IM_MODULE) (v: {
   home.sessionVariables.QT_IM_MODULE = v;

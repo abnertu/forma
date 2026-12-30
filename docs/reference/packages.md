@@ -57,6 +57,7 @@ Its Arch name is the pacman package that `nacre packages` reports as a duplicate
 | `gimp` | workstation-tools | default | `gimp` |  |
 | `git-credential-manager` | profile-dev | default | `git-credential-manager-bin` (AUR) |  |
 | `glibc` | locale | required | `glibc` |  |
+| `gnome-keyring` | keyring | required | `gnome-keyring` |  |
 | `grim` | desktop | required | `grim` |  |
 | `gum` | profile-base | default | `gum` |  |
 | `gvfs` | desktop | default | `gvfs` |  |

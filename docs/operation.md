@@ -67,6 +67,7 @@ To try local Nacre changes, pass `--override-input nacre path:<checkout>` to `pl
 - Missing kernel modules.
 - Failed or unstarted units.
 - A session that started without its [lock](desktop.md#session-lock), or whose next start is unlocked.
+- A locked [keyring](desktop.md#keyring), or another program that serves the secrets.
 - Uncaptured Noctalia preferences.
 - Backup files beside managed home files.
 - A development link whose local source is missing.

@@ -14,6 +14,7 @@ let
   inherit (config.deployment) username;
   inherit (config.desktop.paths) bin;
   sunshine = config.programs.sunshine;
+  keyring = config.services.gnomeKeyring;
   nixos = config.deployment.platform == "nixos";
   enabledByDefault = description: lib.mkEnableOption description // { default = true; };
   # A path literal of the flake, or a store path. A path in a home could be
@@ -22,6 +23,14 @@ let
     path: builtins.isPath path || lib.hasPrefix "${builtins.storeDir}/" "${path}"
   );
   python = if nixos then "${pkgs.python3}/bin/python3" else "${bin}/python3";
+  # The first line creates a missing keyring. gnome-keyring 51 never publishes
+  # that one on the bus when its service ran before, so the second line ends the
+  # service then. The third line opens the keyring in the new service.
+  keyringLines = lib.concatStringsSep "\n" [
+    "auth     optional   ${keyring.pamModule}"
+    "auth     optional   pam_exec.so quiet /etc/nix-config/session-lock --publish-keyring"
+    "auth     optional   ${keyring.pamModule} auto_start"
+  ];
   # hyprlock tells the format of an image by its extension.
   wallpaperName = "nix-config/lock-wallpaper.${lib.last (lib.splitString "." "${appearance.wallpaper}")}";
   look =
@@ -51,6 +60,12 @@ in
       default = null;
       example = 600;
       description = "Seconds without input until the session locks. `null` never locks an idle session.";
+    };
+    waitingUnits = mkOption {
+      type = types.listOf (types.strMatching "[^/[:space:]]+\\.service");
+      default = [ ];
+      example = [ "app-nm\\x2dapplet@autostart.service" ];
+      description = "User services that start after the first unlock of a session. A program that asks for a secret before that leaves a dialog open. Vesktop always waits.";
     };
     configFile = mkOption {
       type = types.nullOr flakePath;
@@ -143,9 +158,11 @@ in
         # `requisite` ends the stack at a wrong password. `login` is not included,
         # because its pam_faillock would lock the account, also for the right
         # password in Moonlight and for sudo. pam_unix delays each failure.
+        # With `required`, a wrong password would create a keyring.
         "pam.d/nix-config-session-lock".text = baseline ''
           #%PAM-1.0
           auth     requisite  pam_unix.so
+          ${lib.optionalString keyring.active keyringLines}
           account  required   pam_unix.so
         '';
         "nix-config/session-start" = {

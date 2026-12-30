@@ -851,7 +851,7 @@ class NacreTests(unittest.TestCase):
         # The platform installs the packages of a profile, not the home.
         self.assertEqual(rows["neovim"][1:3], ["neovim", "pacman"])
         self.assertEqual(rows["gh"][1:3], ["github-cli", "pacman"])
-        for name in ("fzf", "git", "password-store", "zsh"):
+        for name in ("fzf", "git", "zsh"):
             with self.subTest(name):
                 self.assertEqual(home[name][1:4], ["-", "Home Manager", "home-manager"])
                 self.assertEqual(home[name][5], "in this home")
@@ -891,6 +891,44 @@ class NacreTests(unittest.TestCase):
         skip.parent.mkdir(parents=True, exist_ok=True)
         skip.write_text("")
         self.assertIn(str(skip), finding(LOCK="--locked-cmd x"))
+        getty = self.root / "etc/systemd/system/getty@tty1.service.d"
+        getty.mkdir(parents=True)
+        (getty / "overrides.conf").write_text("[Service]\nUser=another\n")
+        self.assertTrue(finding(LOCK="").startswith("ok"))
+
+    def test_checkhealth_reports_a_keyring_that_stays_locked(self):
+        bin_dir = self.root / "bin"
+        self.script(
+            bin_dir / "busctl",
+            'case "$*" in *GetConnectionUnixProcessID*) echo "$OWNER" ;; '
+            '*" Locked") echo "$LOCKED" ;; esac',
+        )
+        self.script(bin_dir / "ps", 'echo "$PROGRAM"')
+        service = self.root / "etc/pam.d/passwd"
+        service.parent.mkdir(parents=True)
+        service.write_text("password optional pam_gnome_keyring.so\n")
+
+        def finding(owner="u 12", locked="b false", program="gnome-keyring-d") -> str:
+            result = self.run_nacre(
+                "checkhealth",
+                NACRE_ROOT=str(self.root),
+                OWNER=owner,
+                LOCKED=locked,
+                PROGRAM=program,
+            )
+            (line,) = (
+                line
+                for line in result.stdout.splitlines()
+                if line.split()[1:2] == ["keyring"]
+            )
+
+            return line
+
+        self.assertTrue(finding().startswith("ok"))
+        self.assertTrue(finding(owner="").startswith("ok"))
+        self.assertIn("is locked", finding(locked="b true"))
+        self.assertIn("no login keyring", finding(locked=""))
+        self.assertIn("keepassxc serves", finding(program="keepassxc"))
 
     def test_checkhealth_reports_duplicate_managers(self):
         env = self.packages_fixture() | {"NACRE_ROOT": str(self.root)}
@@ -3789,6 +3827,7 @@ class NacreTests(unittest.TestCase):
                 "failed",
                 "started",
                 "lock",
+                "keyring",
                 "noctalia",
                 "leftover",
                 "develop",

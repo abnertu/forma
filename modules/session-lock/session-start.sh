@@ -11,10 +11,14 @@ bin=$1
 passwd=$2
 locker=/etc/nix-config/session-lock
 skip=$HOME/.local/state/nix-config/session-lock-skip
+# While this file exists, the units of desktop.sessionLock.waitingUnits wait.
+locked=$XDG_RUNTIME_DIR/nix-config-session-locked
 
 # First of all: a skip file that is written in a running session must stay for
 # the next real start.
 "$bin/systemctl" --user --quiet is-active graphical-session.target && exit 0
+
+"$bin/rm" -f -- "$locked"
 
 # No keyboard signal can end or stop the start, and Ctrl+S cannot hang its output.
 "$bin/stty" -isig -ixon
@@ -47,6 +51,7 @@ if [[ $passwordless == false ]]; then
     # Without the second `--`, start-hyprland drops the arguments and the
     # session starts unlocked.
     session+=" -- --locked-cmd $locker"
+    : >"$locked"
   fi
 
   exec "$SHELL" -lc "$session"

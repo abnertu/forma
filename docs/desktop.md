@@ -2,7 +2,7 @@
 
 tty1 logs the deployment user in and starts Hyprland through UWSM. The session starts [locked](#session-lock). The platform provides native graphical binaries: Arch packages or the NixOS system. See [NixOS](nixos.md) for the NixOS differences. Home Manager supplies configuration and user services. Each application has one startup owner. Activation starts new units, restarts changed units and stops removed units. Unchanged services continue to run.
 
-Noctalia owns the StatusNotifier watcher. Tray applications wait for it. Vicinae accepts a late watcher. Vesktop keeps compatibility flags in its own service. Sunshine captures through Wayland `wlr`. The overview configuration deploys with the `graphical-session` switch while `desktop.overview.enable` is true. The development profile uses GPG-backed `pass` for password storage and Git credentials.
+Noctalia owns the StatusNotifier watcher. Tray applications wait for it. Vicinae accepts a late watcher. Vesktop keeps compatibility flags in its own service. Sunshine captures through Wayland `wlr`. The overview configuration deploys with the `graphical-session` switch while `desktop.overview.enable` is true.
 
 ## Session lock
 
@@ -27,7 +27,7 @@ desktop.sessionLock = {
 };
 ```
 
-- `enable` is `true` by default. Set it to `false` to start an open session.
+- `enable` is `true` by default. Set it to `false` to start an open session. Then restart the session, because the running one still refers to the removed lock. Do the same after `nacre uninstall`.
 - `idleTimeout` also locks after that number of seconds without input. The default is `null`, which never locks an idle session.
 - `appearance` sets the colors, the wallpaper, the clock and the status lines. The text uses `desktop.fonts.interface`.
 - `appearance.show.remote` shows a connected Moonlight client. If you changed the port in Sunshine, set `programs.sunshine.port` to the same number.
@@ -48,6 +48,39 @@ uwsm stop
 `uwsm stop` ends the running session. The next session starts unlocked and shows a notice. The session after it is locked again.
 
 While the compositor itself cannot start, tty1 tries again each 2 seconds and shows no shell. Log in on tty2 or over SSH.
+
+## Keyring
+
+gnome-keyring keeps the secrets of the applications and the Git credentials. The password that opens the session lock also opens the keyring. The first unlock creates it. When you change your password with `passwd`, the keyring takes the new password too.
+
+- After a restart of the machine, no program can read a secret until you unlock the session. Git over HTTPS has no credentials in that time.
+- A new session without a restart of the machine keeps the keyring open.
+- After the first deployment, restart the machine and unlock the session before you sign in anywhere. A program that asks earlier offers to create a keyring. Close that dialog, because a keyring with another password stays locked.
+- A program that asks for a secret before the unlock leaves a dialog open. Vesktop waits for the unlock. Add other autostart programs to `desktop.sessionLock.waitingUnits`:
+
+  ```nix
+  desktop.sessionLock.waitingUnits = [ "app-nm\\x2dapplet@autostart.service" ];
+  ```
+
+- Without the session lock, nothing opens the keyring. The first program that needs a secret then asks for the password at each start.
+- Remmina, pgAdmin and the NetworkManager applet can save passwords in the keyring.
+- To use another Secret Service, such as KeePassXC, set `services.gnomeKeyring.enable = false;`.
+
+`nacre checkhealth` reports a locked keyring and another Secret Service. If the keyring has an old password, install Seahorse and change the password of the `Login` keyring to your login password. If you do not know the old password, its secrets are lost. Then move `~/.local/share/keyrings` away and restart the session.
+
+### Git credentials
+
+`programs.git.credentialStore` selects where Git Credential Manager keeps the credentials of Git over HTTPS:
+
+| Value | Store | Default |
+| --- | --- | --- |
+| `gnome-keyring` | The keyring of the deployment user | On a desktop with the keyring |
+| `pass` | Pass, encrypted with GPG | With `programs.pass.enable`, without the keyring |
+| `none` | Nacre writes no credential setting | Otherwise |
+
+The option applies to accounts with the `dev` profile. Other accounts than the deployment user use Pass or nothing, because nothing opens their keyring. Your own Git settings win. A helper in `~/.gitconfig` runs in addition; set the option to `none` to use only that helper.
+
+A new store starts empty, so sign in once for each host. Set `programs.pass.enable = true;` to install Pass. Nacre never changes `~/.password-store` or `~/.gnupg`.
 
 ## Themes
 

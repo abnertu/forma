@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import pwd
 import shutil
 import subprocess
 import sys
@@ -54,6 +55,7 @@ def checkhealth(machine: Machine) -> int:
             check_failed_units,
             check_idle_units,
             check_lock,
+            check_keyring,
             check_noctalia,
             check_backups,
             check_development,
@@ -67,6 +69,7 @@ def checkhealth(machine: Machine) -> int:
             check_failed_units,
             check_idle_units,
             check_lock,
+            check_keyring,
             check_noctalia,
             check_backups,
             check_development,
@@ -208,6 +211,12 @@ def check_lock(_: Machine) -> Finding:
     if not (ROOT / "etc/nix-config/session-start").exists():
         return Finding("lock", None, "the session lock is off")
 
+    # Only the session that tty1 starts has the lock.
+    getty = ROOT / "etc/systemd/system/getty@tty1.service.d/overrides.conf"
+    name = pwd.getpwuid(os.getuid()).pw_name
+    if getty.exists() and f"User={name}" not in getty.read_text().splitlines():
+        return Finding("lock", None, "the session lock is for another account")
+
     skip = Path.home() / ".local/state/nix-config/session-lock-skip"
     state = (query("passwd", "--status") or "").split()[1:2]
     command = query(
@@ -229,6 +238,48 @@ def check_lock(_: Machine) -> Finding:
         problem = "this session started unlocked; the next one starts locked"
 
     return Finding("lock", problem, "the session starts locked")
+
+
+def check_keyring(_: Machine) -> Finding:
+    """Whether gnome-keyring serves the secrets, and its login keyring is open.
+
+    Only the state is read, never an item or its label.
+    """
+    service = ROOT / "etc/pam.d/passwd"
+    if not service.exists() or "pam_gnome_keyring" not in service.read_text():
+        return Finding("keyring", None, "the keyring is off")
+
+    # The question starts no service, in contrast to one to the name itself.
+    owner = query(
+        *("busctl", "--user", "call", "org.freedesktop.DBus"),
+        *("/org/freedesktop/DBus", "org.freedesktop.DBus"),
+        *("GetConnectionUnixProcessID", "s", "org.freedesktop.secrets"),
+    )
+    if not owner:
+        return Finding("keyring", None, "no program has asked for a secret")
+
+    program = (query("ps", "-o", "comm=", "-p", owner.split()[-1]) or "").strip()
+    locked = query(
+        *("busctl", "--user", "get-property", "org.freedesktop.secrets"),
+        "/org/freedesktop/secrets/collection/login",
+        *("org.freedesktop.Secret.Collection", "Locked"),
+    )
+    problem = None
+    # NixOS wraps the program, so its name starts with a dot there.
+    if not program.lstrip(".").startswith("gnome-keyring"):
+        problem = (
+            f"{program or 'another program'} serves the secrets; "
+            "stop it or set services.gnomeKeyring.enable = false"
+        )
+    elif not locked:
+        problem = "no login keyring exists; the next unlock of the session creates it"
+    elif locked.split() == ["b", "true"]:
+        problem = (
+            "the login keyring is locked; unlock the session, "
+            "or give the keyring the login password"
+        )
+
+    return Finding("keyring", problem, "the login keyring is open")
 
 
 def check_noctalia(machine: Machine) -> Finding:
