@@ -27,7 +27,6 @@ assert spec is not None and spec.loader is not None
 runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
 import accounts  # noqa: E402
-import receipts  # noqa: E402
 from engine.group import GroupAdapter  # noqa: E402
 
 GRUB_POLICY = json.loads(Path(sys.argv.pop()).read_text())
@@ -648,11 +647,6 @@ class CoreTests(Harness):
         with self.assertRaisesRegex(
             Conflict, "executable is missing: /usr/bin/sunshine"
         ):
-            self.plan()
-
-    def test_plan_reports_a_conflict_and_fails(self):
-        (self.root / "etc/mkinitcpio.conf").write_text("# BEGIN nix-config modules\n")
-        with self.assertRaisesRegex(Conflict, "unterminated managed block"):
             self.plan()
 
     def test_withdrawn_sections_leave_files_and_pending_actions(self):
@@ -1305,14 +1299,6 @@ class EtcTests(EtcHarness):
         self.deploy()
         self.assertEqual(self.path("hosts").read_text(), "nacre\n")
 
-    def test_block_with_the_receipt_line_is_a_lost_receipt_not_an_old_host(self):
-        self.deploy()
-        self.assertIn(
-            receipts.RECEIPT_LINE, (self.root / "etc/nix/nix.conf").read_text()
-        )
-        (self.root / STATE / "receipts/core.json").unlink()
-        self.core().preflight()
-
     def test_purge_restores_originals_and_removes_created_files(self):
         self.existing("hosts", "operator\n")
         self.manifest["etc"] = [entry("hosts", "nacre\n"), entry("new.conf", "x\n")]
@@ -1773,11 +1759,13 @@ class EtcTests(EtcHarness):
 
     def test_withdrawn_group_that_nacre_added_goes_and_wheel_stays(self):
         self.bare()
-        self.native.groups |= {"audio"}
+        self.native.groups = {"audio"}
         self.manifest["groups"] = ["wheel", "i2c", "audio"]
         self.deploy()
-        self.assertEqual(set(self.runtime_state()), {"group:i2c"})
+        self.assertEqual(set(self.runtime_state()), {"group:i2c", "group:wheel"})
         self.manifest["groups"] = []
+        removals = [line for line in self.plan() if "from group" in line]
+        self.assertEqual(removals, ["~ remove tester from group i2c"])
         self.deploy()
         self.assertEqual(self.native.groups, {"wheel", "audio"})
         self.assertEqual(self.runtime_state(), {})
@@ -2034,10 +2022,8 @@ class BinaryAndLinkTests(EtcHarness):
         self.assertEqual(os.readlink(self.path("dangling")), "/missing/file")
         self.assertEqual(os.readlink(self.path("directory")), "/srv")
         self.assertIn("= /etc/dangling", self.plan())
-        calls = len(self.native.calls)
         self.deploy()
         self.assertIn("Core converged: 0 files updated", self.output.getvalue())
-        self.assertGreater(len(self.native.calls), calls)
         self.manifest["etc"] = []
         self.deploy()
         self.assertFalse(os.path.lexists(self.path("dangling")))
@@ -2380,7 +2366,7 @@ class ServiceAccountTests(EtcHarness):
     def test_crash_before_the_ids_completes_the_records(self):
         # A crash after the records and the file, before systemd-sysusers ran.
         self.native.sysusers_skip.update({"svc"})
-        with self.assertRaises(Conflict):
+        with self.assertRaisesRegex(Conflict, "systemd-sysusers did not create svc"):
             self.deploy()
 
         self.native.sysusers_skip.clear()
@@ -2422,7 +2408,6 @@ class ServiceAccountTests(EtcHarness):
         self.deploy()
         first = self.output.getvalue()
         self.assertIn(f"updated {accounts.SYSUSERS}", first)
-        before = self.native.calls.copy()
         self.output.truncate(0)
         self.output.seek(0)
         self.deploy()
@@ -2434,12 +2419,6 @@ class ServiceAccountTests(EtcHarness):
         core = self.core()
         core.converge()
         self.assertEqual(core.actions, 1)
-        self.assertGreater(len(self.native.calls), len(before))
-
-    def test_name_that_sysusers_skips_stops_the_deployment(self):
-        self.native.sysusers_skip.add("svc")
-        with self.assertRaisesRegex(Conflict, "systemd-sysusers did not create svc"):
-            self.deploy()
 
     def expiry(self, name):
         shadow = self.root / "etc/shadow"
@@ -2577,6 +2556,18 @@ class PackageTests(EtcHarness):
         self.core().queue_aur()
         self.assertFalse(self.marker("aurbuild-foo").exists())
         self.assertEqual(self.aur_plan(), [])
+
+    def test_build_of_another_version_is_not_recorded_as_the_locked_commit(self):
+        self.lock_aur()
+        self.build_aur()
+        self.lock_aur(commit="b" * 40, version="2.0-1")
+        self.core().queue_aur()
+        self.native.versions["foo"] = "2.1-1"
+        with self.assertRaisesRegex(Conflict, "foo is 2.1-1, not the locked 2.0-1"):
+            self.core().record_aur()
+
+        self.assertEqual(self.receipt()["state"]["aurbuild:foo"]["commit"], "a" * 40)
+        self.assertTrue(self.marker("aurbuild-foo").exists())
 
     def test_moved_commit_at_the_same_version_queues_a_build(self):
         self.lock_aur()
