@@ -33,7 +33,7 @@ Files under `/etc`, system units and machine extensions are in [native files](na
 `role` selects a baseline. Role baselines yield to machine defaults and ordinary overrides.
 
 - `minimal` supplies the core system, shell and development tools.
-- `workstation` adds Hyprland through UWSM, Noctalia, Sunshine, Vesktop, Vicinae and shared desktop configuration.
+- `workstation` adds Hyprland through UWSM, the [session lock](desktop.md#session-lock) with its keyring, Noctalia, Sunshine, Vesktop, Vicinae and shared desktop configuration.
 - `runner` enables rootless GitLab Runner instances and Podman, with desktop and KVM tools disabled. Declare public instance files before you build this role. Read the [Runner role](gitlab-runner.md#runner-role) for installation.
 
 A deployment has the name `<hostname>-<role>`. It is also available as `#deployment`.

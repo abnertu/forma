@@ -62,7 +62,7 @@ A system rollback also rolls back that home.
 - Nacre empties `fonts.fontconfig.defaultFonts.sansSerif`, so that `desktop.fonts` has an effect. If you set this NixOS option, its fonts come first.
 - The desktop stack comes from the `nixpkgs-unstable` input of Nacre: Hyprland, hyprpolkitagent, its portal, Quickshell, Noctalia, UWSM and Vicinae. The bundled configuration targets the versions that Arch ships.
 - The Qt 6 plugins that this stack loads come from the same input: the qt6ct style and the fcitx5 input context. fcitx5, its addons and `fcitx5-configtool` follow them. The GTK and Qt 5 input modules stay on the stable release.
-- nixpkgs has no `ttf-droid` and no `zen-browser`. NixOS skips them.
+- nixpkgs has no `ttf-droid` and no `zen-browser`. NixOS skips them, and `programs.bitwarden` and `programs.zenBrowser` have no effect.
 - `uninstall`, `forget`, `changes`, `install`, `ai` and `hotspot` exit 2 on NixOS.
 - NixOS has no pacman cache, so it ignores `arch.paccache.enable` and `arch.paccache.keep`.
 - With `desktop.noctalia.patch`, the overlay patches Noctalia. See [Patched Noctalia](desktop.md#patched-noctalia).

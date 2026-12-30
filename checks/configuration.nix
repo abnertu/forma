@@ -1045,6 +1045,21 @@ assert
   } == [
     "programs.git.credentialStore = \"gnome-keyring\" needs desktop.enable and services.gnomeKeyring.enable"
   ];
+# modules/zen-browser: one file holds the policies of Zen's package, of Nacre
+# and of the machine, because Zen reads only one.
+assert
+  let
+    policies = module: (evaluate [ module ]).checked.programs.zenBrowser.policies;
+    machine.programs.zenBrowser.policies = {
+      DisableAppUpdate = false;
+      ExtensionSettings."extension@example.org".installation_mode = "blocked";
+    };
+    merged = policies machine;
+  in
+  !merged.DisableAppUpdate
+  && merged ? DefaultSerialGuardSetting
+  && lib.length (lib.attrNames merged.ExtensionSettings) == 2
+  && !(policies { programs.bitwarden.enable = false; } ? ExtensionSettings);
 # modules/fcitx5/home.nix: an input-method variable.
 assert plainAndDefault (c: c.home.sessionVariables.QT_IM_MODULE) (v: {
   home.sessionVariables.QT_IM_MODULE = v;

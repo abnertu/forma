@@ -1675,6 +1675,14 @@ Source tree of the set, such as a flake input.
 - Type: `absolute path`
 - Default: none
 
+### `programs.bitwarden.enable`
+
+Whether to enable the Bitwarden extension in Zen Browser, for each account. A user can switch the extension off in the browser. Applies with the package `zen-browser`, on Arch.
+
+- Type: `boolean`
+- Default: `true`
+- Example: `true`
+
 ### `programs.git.credentialStore`
 
 Where Git Credential Manager keeps the credentials of Git over HTTPS, in each account with the `dev` profile. `gnome-keyring` applies to the deployment user; other accounts use Pass or nothing. `none` writes no credential setting.
@@ -1846,6 +1854,20 @@ Whether to enable Wine and Winetricks.
 - Type: `boolean`
 - Default: `false`
 - Example: `true`
+
+### `programs.zenBrowser.policies`
+
+[Policies](https://mozilla.github.io/policy-templates/) of Zen Browser, for each account. Nacre adds the policies of the Zen package, because this file replaces them. Applies with the package `zen-browser`, on Arch.
+
+- Type: `JSON value`
+- Default: `{ }`
+- Example:
+
+  ```nix
+  {
+    DisableTelemetry = true;
+  }
+  ```
 
 ## `role`
 

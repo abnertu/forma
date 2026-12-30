@@ -83,6 +83,14 @@ The option applies to accounts with the `dev` profile. Other accounts than the d
 
 A new store starts empty, so sign in once for each host. Set `programs.pass.enable = true;` to install Pass. Nacre never changes `~/.password-store` or `~/.gnupg`.
 
+## Zen Browser and Bitwarden
+
+Zen Browser installs the Bitwarden extension at its next start, for each account and profile. Nacre writes a policy for this and never reads the vault. A Bitwarden extension that you installed yourself stays.
+
+- To leave Bitwarden to yourself, set `programs.bitwarden.enable = false;`. An installed extension stays until you remove it in the browser.
+- To add policies, set `programs.zenBrowser.policies`. `about:policies` in the browser shows the active policies.
+- Nacre owns `/etc/zen/policies/policies.json`. If you have this file, move its policies to the option.
+
 ## Themes
 
 Application configuration selects theme files that Noctalia rewrites at runtime:

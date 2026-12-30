@@ -110,4 +110,5 @@
     home = [ { always = ./winboat/home.nix; } ];
   };
   wine.module = ./wine/module.nix;
+  zen-browser.module = ./zen-browser/module.nix;
 }
