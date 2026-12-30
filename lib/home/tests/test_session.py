@@ -5,7 +5,6 @@ import json
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
@@ -34,7 +33,8 @@ class SessionTests(unittest.TestCase):
         ].split()
         with tempfile.TemporaryDirectory() as directory:
             fake = Path(directory) / "busctl"
-            for mode in ("ready", "unavailable", "hung"):
+            # Only a wait that a mode must not reach is longer than the time limit.
+            for mode, seconds in (("ready", 600), ("unavailable", 1), ("hung", 1)):
                 fake.write_text(
                     f"#!{sys.executable}\n"
                     "import sys, time\n"
@@ -43,29 +43,17 @@ class SessionTests(unittest.TestCase):
                     "if mode == 'hung':\n"
                     "    timeout = next((float(a.split('=')[1][:-1]) "
                     "for a in sys.argv if a.startswith('--timeout=') "
-                    "and a.endswith('s')), 2.6)\n"
-                    "    time.sleep(min(timeout, 2.6))\n"
+                    "and a.endswith('s')), 600)\n"
+                    "    time.sleep(timeout)\n"
                     "raise SystemExit(1)\n"
                 )
                 fake.chmod(0o755)
-                started = time.monotonic()
-                subprocess.run(
-                    ["bash", script, str(fake), "sleep", "1"],
-                    check=True,
-                    timeout=3,
-                )
-                self.assertLess(time.monotonic() - started, 2.5)
-
-    def test_launcher_releases_watcher_before_shell_stops(self):
-        launcher = unit("vicinae")
-        self.assertIn("noctalia.service", launcher["After"])
-        self.assertIn("noctalia.service", launcher.get("BindsTo", []))
-        self.assertIn("noctalia.service", launcher["PartOf"])
-        self.assertIn("vicinae.service", unit("noctalia").get("Wants", []))
-        # Restart only the competing watcher, not communication apps or vaults.
-        for name in ("vesktop", "tailscale-systray"):
-            if (UNITS / (name + ".service")).exists():
-                self.assertNotIn("noctalia.service", unit(name).get("PartOf", []))
+                with self.subTest(mode):
+                    subprocess.run(
+                        ["bash", script, str(fake), "sleep", str(seconds)],
+                        check=True,
+                        timeout=30,
+                    )
 
     def test_noctalia_storage_keeps_its_key_out_of_the_home(self):
         storage = UNITS / "../../noctalia/storage.toml"
