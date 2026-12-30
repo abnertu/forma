@@ -19,7 +19,7 @@ echo "${{0##*/}} $*" >>"$HOME/log"
 {body}
 """
 TOOLS = {
-    "systemctl": "[[ -e $HOME/session-runs ]]",
+    "systemctl": '[[ -e $HOME/session-runs ]] && : >"$HOME/session-seen"',
     "systemd-run": "",
     "passwd": 'cat "$HOME/status" 2>/dev/null',
     "uwsm": '. "$HOME/scenario"',
@@ -128,7 +128,13 @@ class StartTests(unittest.TestCase):
         self.assertTrue(self.skip.exists())
 
     def test_no_shell_after_a_session_that_ran(self):
-        scenario = 'touch "$HOME/session-runs"; sleep 1.5; rm "$HOME/session-runs"'
+        # The session ends only after the watcher has seen it.
+        scenario = """
+            touch "$HOME/session-runs"
+            until [[ -e $HOME/session-seen ]]; do sleep 0.02; done
+            sleep 1
+            rm "$HOME/session-runs"
+        """
         self.assertEqual(self.start("fixture L", scenario), [self.OPEN])
 
     def test_keys_cannot_stop_the_start(self):

@@ -65,7 +65,11 @@ def main():
             ROOT / "tests/fixtures/noctalia.lua", sandbox / "hypr/noctalia.lua"
         )
         for category in ("animation", "monitor"):
-            for profile in sorted((config / "profiles" / category).glob("*.lua")):
+            profiles = sorted((config / "profiles" / category).glob("*.lua"))
+            if not profiles:
+                raise AssertionError(f"no {category} profile to verify")
+
+            for profile in profiles:
                 verify_profile(sandbox, config, runtime, category, profile)
 
     print("All shipped profiles passed native configuration parsing")

@@ -25,6 +25,14 @@ sync = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sync)
 
 
+def running(pid):
+    """Whether the process exists and has not ended."""
+    try:
+        return Path("/proc", pid, "stat").read_text().split()[2] != "Z"
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+
+
 class Fixture(unittest.TestCase):
     """Temporary homes and fake native and Nix commands."""
 
@@ -199,6 +207,18 @@ class SyncTests(Fixture):
         self.instance.capture()
         self.assertEqual(sync.parse(alternate.read_bytes()), {})
         self.assertTrue(self.instance.check())
+
+    def test_capture_check_exits_3_only_on_drift(self):
+        command = ["noctalia-config", "capture", "--check", "--user=test"]
+        command += ["--home-configuration=test@host", "--platform=arch"]
+        for live, status in (("light", 3), ("dark", 0)):
+            self.exported = {"theme": {"mode": live}}
+            with (
+                self.subTest(live),
+                mock.patch.object(sync, "Sync", return_value=self.instance),
+                mock.patch.object(sys, "argv", command),
+            ):
+                self.assertEqual(sync.main(), status)
 
     def test_baseline_only_check_reports_drift_and_capture_requires_selection(self):
         self.selected = None
@@ -591,19 +611,21 @@ class SyncTests(Fixture):
         self.instance.deploy(recover=True)
         self.assertEqual(self.settings.read_bytes(), original)
 
-    def test_execute_timeout_kills_children_before_return_and_redacts(self):
-        marker = self.control.parent / "late-write"
-        script = "import subprocess,sys,time; subprocess.Popen([sys.executable,'-c',sys.argv[1]]); print('private',flush=True); time.sleep(10)"
-        child = f"import time; from pathlib import Path; time.sleep(.3); Path({str(marker)!r}).touch()"
+    def test_execute_timeout_kills_children_and_redacts(self):
+        child = self.settings.with_name("child")
+        script = 'sleep 60 & echo "$!" >"$0"; echo private; wait'
         with (
-            mock.patch.dict(sync.COMMAND_TIMEOUTS, {"query": 0.1}),
+            mock.patch.dict(sync.COMMAND_TIMEOUTS, {"query": 2}),
             self.assertRaises(sync.CommandTimeout) as raised,
         ):
-            sync.execute([sys.executable, "-c", script, child])
+            sync.execute(["sh", "-c", script, str(child)])
 
         self.assertNotIn("private", str(raised.exception))
-        time.sleep(0.4)
-        self.assertFalse(marker.exists())
+        # The kernel ends the child soon after the signal; it would sleep longer.
+        deadline = time.monotonic() + 20
+        while running(child.read_text().strip()):
+            self.assertLess(time.monotonic(), deadline, "the child still runs")
+            time.sleep(0.02)
 
     def test_receipt_never_contains_override_values(self):
         self.settings.write_text('[theme]\nmode="light"\n')
@@ -645,7 +667,13 @@ class StoppedTests(unittest.TestCase):
             )
             self.addCleanup(process.wait)
             self.addCleanup(process.kill)
-            time.sleep(0.5)
+            # Before its exec, the process still has the name of the shell.
+            arguments = Path("/proc", str(process.pid), "cmdline")
+            deadline = time.monotonic() + 20
+            while not arguments.read_text().startswith(f"{root}/bin/noctalia"):
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(0.02)
+
             instance = sync.Sync(
                 root, "test", "test@host", root, root, root, system_bin=PROCPS_BIN
             )

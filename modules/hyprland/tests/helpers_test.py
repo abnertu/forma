@@ -220,15 +220,15 @@ print(require('hyprconf.input.binding').zoom_command(arg[2], arg[3]))
             ["lua", "-", str(self.config)],
             check=False,
             input="""package.path=arg[1]..'/lua/?.lua;'..package.path
-local command={'sh','-c','printf partial; printf diagnostic >&2; sleep 1'}
-local result=require('hyprconf.runtime.process').run(command, {timeout=0.1})
+local command={'sh','-c','printf partial; printf diagnostic >&2; sleep 30'}
+local result=require('hyprconf.runtime.process').run(command, {timeout=2})
 assert(not result.ok and result.timed_out)
 assert(result.stdout=='partial' and result.stderr=='diagnostic')
 """,
             env=self.environment,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=20,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(list((self.root / "runtime").iterdir()), [])

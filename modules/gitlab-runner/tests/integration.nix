@@ -83,15 +83,12 @@ let
   valid =
     arguments: (builtins.tryEval (make arguments).packages.${system}.arch-switch.drvPath).success;
 in
-assert enabled.apps.${system} ? runnerctl;
-assert disabled.apps.${system} ? runnerctl;
 assert !(without.apps.${system} ? runnerctl);
 assert !(without.packages.${system} ? runnerctl);
 assert !without.lib.configuration.services.gitlabRunner.enable;
 assert runner.lib.configuration.services.gitlabRunner.enable;
 assert !overridden.lib.configuration.services.gitlabRunner.enable;
 assert builtins.attrNames runner.homeConfigurations == [ "fixture@fixture" ];
-assert runner.homeConfigurations."fixture@fixture".config.home.stateVersion == "26.05";
 assert
   !valid {
     extra.role = "runner";

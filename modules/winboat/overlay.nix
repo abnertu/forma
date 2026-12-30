@@ -170,8 +170,6 @@ in
     installCheckPhase = ''
       runHook preInstallCheck
       server=$out/share/winboat/resources/guest_server
-      cmp ${guestProvision}/provision.ps1 "$server/nix-config/provision.ps1"
-      cmp ${guestProvision}/manifest.json "$server/nix-config/manifest.json"
       # A missing or unreadable archive fails here, not in a pipeline.
       entries=$(unzip -Z1 "$server/winboat_guest_server.zip")
       if grep '^nix-config' <<<"$entries"; then

@@ -28,12 +28,16 @@ end
 
 workspace = { id = 5, tiled_layout = "dwindle" }
 special = { id = -99, tiled_layout = "scrolling" }
+local focus_left
 for _, entry in ipairs(entries) do
   if entry.keys == "SUPER + H" then
-    entry.dispatcher()
-    assert(
-      dispatched[1] == 'dsp.layout{"focus l"}',
-      "layout action must follow the active special workspace"
-    )
+    focus_left = entry.dispatcher
   end
 end
+
+assert(focus_left, "no binding for SUPER + H")
+focus_left()
+assert(
+  dispatched[1] == 'dsp.layout{"focus l"}',
+  "layout action must follow the active special workspace"
+)

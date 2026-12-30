@@ -27,16 +27,14 @@ assert.equal(snapshot[0].workspace.id, 1);
 for (const raw of ["", "private invalid json", "{}", "[null]", '[{"address":"x"}]']) {
   const next = policy.parseResult("clients", raw, 0);
   assert.equal(next, null);
-  if (next !== null) snapshot = next;
 }
 assert.equal(policy.parseResult("clients", JSON.stringify(good), 1), null);
-assert.equal(snapshot[0].workspace.id, 1);
 good[0].workspace.id = 2;
 snapshot = policy.parseResult("clients", JSON.stringify(good), 0);
 assert.equal(snapshot[0].workspace.id, 2);
 assert.equal(policy.parseResult("activeworkspace", '{"id":"invalid"}', 0), null);
 console.log(
-  "200 synthetic focus events: 2 client requests, no lost final refresh; invalid results preserve state.",
+  "200 synthetic focus events: 2 client requests, no lost final refresh; an invalid result gives no snapshot.",
 );
 
 const main = {

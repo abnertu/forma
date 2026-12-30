@@ -24,7 +24,7 @@ $RegistryRoot = 'Software\NacreFixture'
 $Scenarios = @('fixture', 'sha256', 'rerun', 'reject', 'isolate', 'restart-needed',
     'restart-started', 'timeout', 'late-child', 'stall', 'manifest', 'exception', 'redirect', 'held',
     'survive', 'cleanup-left', 'work-root', 'unsaved', 'empty', 'command-line',
-    'time-set', 'time-unset', 'time-server', 'time-timeout', 'share')
+    'time-unset', 'time-server', 'time-timeout', 'share')
 
 $Provisioner = Join-Path $PayloadDirectory 'provision.ps1'
 $FixtureManifest = Join-Path $PayloadDirectory 'manifest.json'
@@ -986,7 +986,8 @@ $Tests['unsaved'] = {
     )
 }
 
-# An empty declaration is a valid manifest with nothing to do.
+# An empty declaration is a valid manifest with nothing to do. The server is this
+# machine, so its clock and the clock of the run agree, and no warning comes.
 $Tests['empty'] = {
     $case = New-Case 'empty'
     $run = Invoke-Provisioner $case (New-Manifest @() @())
@@ -995,6 +996,7 @@ $Tests['empty'] = {
     Assert-Equal $run.Result.manifest 'valid' 'manifest status'
     $entries = @($run.Result.entries | Where-Object { $null -ne $_ })
     Assert-Equal $entries.Count 0 'number of entries'
+    Assert-Warnings $run @()
 }
 
 # Each installer gets the command line of an interactive start: its path in
@@ -1045,14 +1047,6 @@ $Tests['command-line'] = {
         if ($failures.Count -gt 0 -and $failures[-1].StartsWith("${name}:")) { $failures += "${name}: raw [$raw]" }
     }
     if ($failures.Count -gt 0) { Fail ($failures -join '; ') }
-}
-
-# The server is this machine, so its clock and the clock of the run agree.
-$Tests['time-set'] = {
-    $case = New-Case 'time-set'
-    $run = Invoke-Provisioner $case (New-Manifest @() @())
-    Assert-Exit $run $true
-    Assert-Warnings $run @()
 }
 
 function Assert-Warnings($Run, [string[]]$Expected) {
