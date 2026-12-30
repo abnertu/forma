@@ -181,7 +181,7 @@ class LandUpdateTest(unittest.TestCase):
 
     def test_a_schedule_repeats_an_update_that_got_no_result(self) -> None:
         self.github(missing=["validate.yml"])
-        self.assertEqual(self.land(deadline=3, event="schedule"), 1)
+        self.assertEqual(self.land(deadline=0, event="schedule"), 1)
         self.github(issues=self.result()["issues"])
         self.assertEqual(self.land(event="schedule"), 0)
         self.assertEqual(self.main(), self.update)
@@ -216,7 +216,7 @@ class LandUpdateTest(unittest.TestCase):
             with self.subTest(scenario):
                 self.github(**{scenario: ["test-iso-installation.yml"]})
                 late = f"test-iso-installation.yml ({reason})"
-                self.assert_refused(late, deadline=3)
+                self.assert_refused(late, deadline=0)
                 self.assertEqual(self.main(), self.base)
 
     def test_a_moved_target_gets_a_new_test_of_the_rebased_commit(self) -> None:
