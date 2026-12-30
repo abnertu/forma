@@ -111,9 +111,11 @@ def lock_entry(base, commit, version="1.0-1", hold=False):
 
 def aur_commit(base, version, names=None, depends=()):
     """An AUR commit for the fake git: its .SRCINFO text and pkgnames."""
-    pkgver, pkgrel = version.split("-")
+    epoch, _, release = version.rpartition(":")
+    pkgver, pkgrel = release.split("-")
     names = names or [base]
     srcinfo = f"pkgbase = {base}\n\tpkgver = {pkgver}\n\tpkgrel = {pkgrel}\n"
+    srcinfo += f"\tepoch = {epoch}\n" if epoch else ""
     srcinfo += "".join(f"\tmakedepends = {name}\n" for name in depends)
     srcinfo += "".join(f"\npkgname = {name}\n" for name in names)
 
@@ -1637,20 +1639,24 @@ class ArchSwitchTests(unittest.TestCase):
         self.assertIn(f"no AUR server has commit {'c' * 40} of extra", result.stderr)
         self.assertEqual(self.transactions(download=False), [])
 
-    def start_limited(self, seconds):
-        """Start an update whose AUR commands end after `seconds`, which must be
-        enough for each fake command that does not block."""
+    def start_limited(self, **limits):
+        """Start an update whose AUR commands end after these limits in seconds.
+
+        Shorten only the limit of the command that blocks. A slow host then has
+        the time of a real update for the others."""
         driver = (
-            "import importlib.util, sys\n"
+            "import importlib.util, json, sys\n"
             "spec = importlib.util.spec_from_file_location('arch_switch', sys.argv[1])\n"
             "module = importlib.util.module_from_spec(spec)\n"
             "spec.loader.exec_module(module)\n"
-            "module.AUR_GIT_LIMIT = module.SRCINFO_LIMIT = float(sys.argv[2])\n"
+            "for name, limit in json.loads(sys.argv[2]).items():\n"
+            "    getattr(module, name)\n"
+            "    setattr(module, name, limit)\n"
             "sys.exit(module.main(sys.argv[3:]))\n"
         )
         process = subprocess.Popen(
             [
-                *(sys.executable, "-c", driver, str(SOURCE), str(seconds)),
+                *(sys.executable, "-c", driver, str(SOURCE), json.dumps(limits)),
                 *self.command("--update")[2:],
             ],
             text=True,
@@ -1690,7 +1696,7 @@ class ArchSwitchTests(unittest.TestCase):
     def test_aur_servers_that_never_answer_stop_the_update_at_the_limit(self):
         self.state["git_blocks"] = True
         self.queue("extra")
-        output = self.assert_ended(self.start_limited(4), 1, commands=2)
+        output = self.assert_ended(self.start_limited(AUR_GIT_LIMIT=4), 1, commands=2)
         for url in (
             "https://aur.archlinux.org/extra.git",
             "https://github.com/archlinux/aur.git",
@@ -1707,7 +1713,7 @@ class ArchSwitchTests(unittest.TestCase):
         self.state["aur_blocks"] = True
         self.queue("extra", "other")
         self.addCleanup(self.kill_blocked)
-        process = self.start_limited(4)
+        process = self.start_limited(AUR_GIT_LIMIT=4)
         output = process.communicate(timeout=60)[1]
         self.assertEqual(process.returncode, 0, output)
         self.assertEqual(
@@ -1725,7 +1731,7 @@ class ArchSwitchTests(unittest.TestCase):
     def test_interrupt_ends_a_blocked_aur_fetch_and_its_children(self):
         self.state["git_blocks"] = True
         self.queue("extra")
-        process = self.start_limited(200)
+        process = self.start_limited()
         end = time.monotonic() + 20
         while not self.blocked() and time.monotonic() < end:
             time.sleep(0.02)
@@ -1736,7 +1742,7 @@ class ArchSwitchTests(unittest.TestCase):
     def test_pkgbuild_that_blocks_stops_the_update_at_the_limit(self):
         self.state["printsrcinfo_blocks"] = True
         self.queue("extra")
-        output = self.assert_ended(self.start_limited(4), 1, commands=1)
+        output = self.assert_ended(self.start_limited(SRCINFO_LIMIT=4), 1, commands=1)
         self.assertIn("AUR package extra", output)
         self.assertRegex(output, "--printsrcinfo.* within 4 s")
 
@@ -1746,6 +1752,14 @@ class ArchSwitchTests(unittest.TestCase):
         result = self.invoke("--update", code=1)
         self.assertIn("builds 2.0-1, not the locked 1.0-1", result.stderr)
         self.assertEqual(self.transactions(download=False), [])
+
+    def test_commit_with_an_epoch_builds_the_locked_version(self):
+        self.config["aurLock"]["extra"]["version"] = "1:1.0-1"
+        self.write_config()
+        self.state["aur"]["c" * 40] = aur_commit("extra", "1:1.0-1")
+        self.queue("extra")
+        self.invoke("--update")
+        self.assertIn([*CORE, "aurrecord"], self.commands())
 
     def srcinfo_stop(self, result, *texts):
         """Assert a stop before the transaction that names `texts`."""

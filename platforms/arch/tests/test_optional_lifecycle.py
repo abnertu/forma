@@ -152,6 +152,7 @@ class OptionalLifecycleTests(unittest.TestCase):
         self.state = {**initial}
         self.assertNotIn("\x1b", self.invoke_on_terminal("--verbose"))
         flags = self.adapter_flags()
+        self.assertTrue(flags)
         self.assertEqual(flags, [["--verbose"]] * len(flags))
 
     def test_terminal_marks_skips_user_services_and_each_line_of_a_failure(self):
@@ -177,14 +178,6 @@ class OptionalLifecycleTests(unittest.TestCase):
         terminal = self.invoke_on_terminal(code=3)
         for text in ("declared Arch packages are missing;", "  absent"):
             self.assertRegex(terminal, styled.format(text))
-
-    def test_verbose_reaches_both_privileged_adapters(self):
-        self.invoke("--verbose")
-        adapter_calls = [
-            call for call in self.commands() if call and call[0] == "python"
-        ]
-        self.assertTrue(adapter_calls)
-        self.assertTrue(all(call[-1] == "--verbose" for call in adapter_calls))
 
     def extension_phases(self):
         prefix = ["python", "/fixture/extension-adapter", "/fixture/extension-manifest"]
