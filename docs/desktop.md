@@ -1,8 +1,53 @@
 # Desktop
 
-Autologin on tty1 runs the zsh login profile, which starts Hyprland through UWSM. The platform provides native graphical binaries: Arch packages or the NixOS system. See [NixOS](nixos.md) for the NixOS differences. Home Manager supplies configuration and user services. Each application has one startup owner. Activation starts new units, restarts changed units and stops removed units. Unchanged services continue to run.
+tty1 logs the deployment user in and starts Hyprland through UWSM. The session starts [locked](#session-lock). The platform provides native graphical binaries: Arch packages or the NixOS system. See [NixOS](nixos.md) for the NixOS differences. Home Manager supplies configuration and user services. Each application has one startup owner. Activation starts new units, restarts changed units and stops removed units. Unchanged services continue to run.
 
 Noctalia owns the StatusNotifier watcher. Tray applications wait for it. Vicinae accepts a late watcher. Vesktop keeps compatibility flags in its own service. Sunshine captures through Wayland `wlr`. The overview configuration deploys with the `graphical-session` switch while `desktop.overview.enable` is true. The development profile uses GPG-backed `pass` for password storage and Git credentials.
+
+## Session lock
+
+The desktop session starts locked. hyprlock asks for the password of the deployment user. Until then, no key binding works and the desktop stays hidden. Sunshine and SSH run already, so you can restart the machine from a distance:
+
+1. Restart the machine.
+2. Connect with Moonlight.
+3. Type the password on the lock screen.
+
+A new session asks for the password again, also after a compositor crash. An account without a password starts unlocked. The lock needs a local account; for an account from LDAP or sssd, set `desktop.sessionLock.enable = false;`.
+
+A wrong password never locks the account. The lock does not protect against a person who edits the boot entry or starts another system.
+
+```nix
+desktop.sessionLock = {
+  idleTimeout = 600;
+  appearance = {
+    colors.accent = "9ece6a";
+    clockFormat = "%-I:%M %p";
+    show.system = false;
+  };
+};
+```
+
+- `enable` is `true` by default. Set it to `false` to start an open session.
+- `idleTimeout` also locks after that number of seconds without input. The default is `null`, which never locks an idle session.
+- `appearance` sets the colors, the wallpaper, the clock and the status lines. The text uses `desktop.fonts.interface`.
+- `appearance.show.remote` shows a connected Moonlight client. If you changed the port in Sunshine, set `programs.sunshine.port` to the same number.
+- `configFile` replaces the whole look with your own hyprlock configuration. Use absolute paths in it. Nacre still sets the PAM service.
+
+The [option reference](reference/options.md) lists each option.
+
+If hyprlock fails, the session stays locked and hyprlock starts again each second. `journalctl -t session-lock` shows the reason. Repair the lock over SSH. The next try uses the repair, so no restart is necessary.
+
+If hyprlock cannot run at all, start one session without the lock over SSH:
+
+```bash
+mkdir -p ~/.local/state/nix-config
+touch ~/.local/state/nix-config/session-lock-skip
+uwsm stop
+```
+
+`uwsm stop` ends the running session. The next session starts unlocked and shows a notice. The session after it is locked again.
+
+While the compositor itself cannot start, tty1 tries again each 2 seconds and shows no shell. Log in on tty2 or over SSH.
 
 ## Themes
 

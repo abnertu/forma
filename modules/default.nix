@@ -79,6 +79,10 @@
   power-profiles.module = ./power-profiles/module.nix;
   powerpanel.module = ./powerpanel/module.nix;
   ssh.module = ./ssh/module.nix;
+  session-lock = {
+    module = ./session-lock/module.nix;
+    home = [ { always = ./session-lock/home.nix; } ];
+  };
   sunshine = {
     module = ./sunshine/module.nix;
     home = [ { always = ./sunshine/home.nix; } ];

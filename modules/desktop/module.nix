@@ -18,6 +18,8 @@ let
     && config.resolvedPackages.${name}.install
     && !config.resolvedPackages.${name}.home;
   inherit (config.desktop) fonts;
+  # Only the setuid program reads the password status of the own account.
+  passwd = if nixos then "/run/wrappers/bin/passwd" else "/usr/bin/passwd";
   fontFamily = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9][A-Za-z0-9 ._-]*");
   # The binding stays weak, so a rule in the home of a user comes first.
   preferSansSerif = description: family: ''
@@ -193,15 +195,32 @@ in
     tailscaleTray.enable = enabledByDefault "the Tailscale tray icon";
   };
   config = {
-    # Autologin on tty1 starts the desktop session. A restart would end it.
+    # tty1 starts the desktop session: the entry of the session lock in a PAM
+    # login session, or autologin into a shell. A restart would end the session.
     systemd.services."getty@tty1" = lib.mkIf desktop {
       overrideStrategy = "asDropin";
       restartIfChanged = false;
       adopt = baseline true;
-      serviceConfig.ExecStart = [
-        ""
-        "-${config.desktop.paths.bin}/agetty --autologin ${config.deployment.username} --noclear %I $TERM"
-      ];
+      serviceConfig =
+        if config.desktop.sessionLock.active then
+          {
+            ExecStart = [
+              ""
+              "/etc/nix-config/session-start ${config.desktop.paths.bin} ${passwd}"
+            ];
+            User = config.deployment.username;
+            PAMName = "login";
+            UtmpMode = "user";
+            # Below the default start limit, so a failed start is tried without end.
+            RestartSec = 2;
+          }
+        else
+          {
+            ExecStart = [
+              ""
+              "-${config.desktop.paths.bin}/agetty --autologin ${config.deployment.username} --noclear %I $TERM"
+            ];
+          };
     };
     environment.etc = lib.mkIf (desktop && !nixos) (
       lib.mapAttrs' (
@@ -287,7 +306,9 @@ in
           nixpkgs.overlays = [
             (_: _: {
               inherit (unstable)
+                hypridle
                 hyprland
+                hyprlock
                 hyprpolkitagent
                 quickshell
                 uwsm

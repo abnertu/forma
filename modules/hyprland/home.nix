@@ -93,10 +93,18 @@ in
     )
   '';
 
-  # Lines: a machine's .zprofile text adds to this start.
-  home.file.".zprofile".text = ''
-    if ${uwsm} check may-start; then
-      exec ${uwsm} start hyprland.desktop
-    fi
-  '';
+  # Lines: a machine's .zprofile text adds to this start. With the session lock,
+  # getty@tty1 starts the session of the deployment user, not a login shell.
+  home.file.".zprofile" =
+    lib.mkIf
+      (
+        !(nacreConfig.desktop.sessionLock.active && config.home.username == nacreConfig.deployment.username)
+      )
+      {
+        text = ''
+          if ${uwsm} check may-start; then
+            exec ${uwsm} start hyprland.desktop
+          fi
+        '';
+      };
 }

@@ -66,6 +66,7 @@ To try local Nacre changes, pass `--override-input nacre path:<checkout>` to `pl
 - Revision drift and pending work.
 - Missing kernel modules.
 - Failed or unstarted units.
+- A session that started without its [lock](desktop.md#session-lock), or whose next start is unlocked.
 - Uncaptured Noctalia preferences.
 - Backup files beside managed home files.
 - A development link whose local source is missing.

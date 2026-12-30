@@ -433,6 +433,7 @@ class RestoreTests(unittest.TestCase):
         with (
             mock.patch.object(iso_bootstrap, "STATE", state),
             mock.patch.object(iso_bootstrap, "SAVED_MIRRORLIST", state / "mirrorlist"),
+            mock.patch.object(iso_bootstrap, "SESSION_START", state / "session-start"),
             mock.patch.object(iso_bootstrap, "require_running_kernel", lambda: None),
             mock.patch.object(sys, "argv", [str(bundle)]),
             mock.patch("builtins.input", side_effect=["CONTINUE", "y"]),

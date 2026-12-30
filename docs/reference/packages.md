@@ -74,6 +74,7 @@ Its Arch name is the pacman package that `nacre packages` reports as a duplicate
 | `hypridle` | desktop | default | `hypridle` |  |
 | `hyprland` | desktop | required | `hyprland` |  |
 | `hyprlock` | desktop | default | `hyprlock` |  |
+| `hyprlock` | session-lock | required | `hyprlock` |  |
 | `hyprpolkitagent` | desktop | required | `hyprpolkitagent` |  |
 | `hyprsunset` | desktop | default | `hyprsunset` |  |
 | `i2c-tools` | base | default | `i2c-tools` |  |

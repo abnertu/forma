@@ -863,6 +863,35 @@ class NacreTests(unittest.TestCase):
         self.assertEqual(rows["sunshine"][2], "LizardByte")
         self.assertEqual(rows["zsh"][4:], ["required", "missing"])
 
+    def test_checkhealth_reports_a_session_without_its_lock(self):
+        bin_dir = self.root / "bin"
+        self.script(bin_dir / "passwd", 'echo "fixture ${PASSWORD:-P} 2026-01-01"')
+        self.script(
+            bin_dir / "systemctl",
+            '[[ $* == "--user show wayland-wm@"* ]] && echo "Hyprland $LOCK"',
+        )
+        entry = self.root / "etc/nix-config/session-start"
+        entry.parent.mkdir(parents=True)
+        entry.write_text("")
+        skip = self.home / ".local/state/nix-config/session-lock-skip"
+
+        def finding(**env: str) -> str:
+            result = self.run_nacre("checkhealth", NACRE_ROOT=str(self.root), **env)
+            (line,) = (
+                line
+                for line in result.stdout.splitlines()
+                if line.split()[1:2] == ["lock"]
+            )
+
+            return line
+
+        self.assertTrue(finding(LOCK="--locked-cmd x").startswith("ok"))
+        self.assertIn("this session started unlocked", finding(LOCK=""))
+        self.assertIn("no password", finding(LOCK="--locked-cmd x", PASSWORD="L"))
+        skip.parent.mkdir(parents=True, exist_ok=True)
+        skip.write_text("")
+        self.assertIn(str(skip), finding(LOCK="--locked-cmd x"))
+
     def test_checkhealth_reports_duplicate_managers(self):
         env = self.packages_fixture() | {"NACRE_ROOT": str(self.root)}
         result = self.run_nacre("checkhealth", **env)
@@ -3759,6 +3788,7 @@ class NacreTests(unittest.TestCase):
                 "kernel",
                 "failed",
                 "started",
+                "lock",
                 "noctalia",
                 "leftover",
                 "develop",

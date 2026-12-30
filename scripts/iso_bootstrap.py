@@ -29,6 +29,8 @@ STATE = Path("/var/lib/nix-config/bootstrap")
 MIRRORLIST = Path("/etc/pacman.d/mirrorlist")
 # The saved live mirrorlist, restored once before the first plan.
 SAVED_MIRRORLIST = STATE / "mirrorlist"
+# The session lock starts the desktop with this program.
+SESSION_START = Path("/etc/nix-config/session-start")
 # The Arch Linux Archive and its official mirror. pacman tries the next server
 # when one fails, so either serves each archive date.
 ARCHIVES = (
@@ -712,7 +714,8 @@ def complete_setup(request: Request, home: Path) -> None:
             "branch, then run nacre switch."
         )
 
-    if (home / ".zprofile").is_file():
+    # A login shell or the session lock starts the desktop session.
+    if (home / ".zprofile").is_file() or SESSION_START.is_file():
         run("sudo", "usermod", "--shell", "/usr/bin/zsh", request.user)
 
     run("sudo", "touch", complete)

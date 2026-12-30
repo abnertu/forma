@@ -41,6 +41,7 @@ A system rollback also rolls back that home.
 ## Differences from Arch
 
 - Nacre declares the login accounts. They need not exist before deployment.
+- Nacre sets no password. The desktop session starts unlocked until you give the deployment user one with `passwd`.
 - Nacre gives the deployment user zsh as its login shell, the shell that its home configures. Other accounts keep the NixOS default. On Arch, each account keeps its own shell.
 - The system installs each package from its nixpkgs path in the [package catalog](../modules/packages/catalog.nix). NixOS skips a package with `nix = false` unless a NixOS module loads it.
 - NixOS modules load some desktop packages: fcitx5 and its addons, the PipeWire parts, Thunar and its plugins, mpv with its MPRIS script and the portals. Each follows its package declaration.

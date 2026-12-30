@@ -272,6 +272,126 @@ Whether to enable the Quickshell workspace overview.
 - Default: `true`
 - Example: `true`
 
+### `desktop.sessionLock.appearance.clockFormat`
+
+Format of the clock, as for `date`.
+
+- Type: `string matching the pattern [^'"#$\\<&[:cntrl:]]+`
+- Default: `"%H:%M"`
+- Example: `"%-I:%M %p"`
+
+### `desktop.sessionLock.appearance.colors.accent`
+
+Color of the field outline, the caret and the Moonlight dot, as `rrggbb`.
+
+- Type: `string matching the pattern [0-9a-fA-F]{6}`
+- Default: `"7aa2f7"`
+
+### `desktop.sessionLock.appearance.colors.accent2`
+
+Outline color while the password is checked, as `rrggbb`.
+
+- Type: `string matching the pattern [0-9a-fA-F]{6}`
+- Default: `"bb9af7"`
+
+### `desktop.sessionLock.appearance.colors.background`
+
+Color behind all elements, as `rrggbb`.
+
+- Type: `string matching the pattern [0-9a-fA-F]{6}`
+- Default: `"1a1b26"`
+
+### `desktop.sessionLock.appearance.colors.error`
+
+Color for a wrong password and a missing network, as `rrggbb`.
+
+- Type: `string matching the pattern [0-9a-fA-F]{6}`
+- Default: `"f7768e"`
+
+### `desktop.sessionLock.appearance.colors.surface`
+
+Fill color of the password field, as `rrggbb`.
+
+- Type: `string matching the pattern [0-9a-fA-F]{6}`
+- Default: `"24283b"`
+
+### `desktop.sessionLock.appearance.colors.text`
+
+Text color, as `rrggbb`.
+
+- Type: `string matching the pattern [0-9a-fA-F]{6}`
+- Default: `"c0caf5"`
+
+### `desktop.sessionLock.appearance.colors.warning`
+
+Color for Caps Lock and failed services, as `rrggbb`.
+
+- Type: `string matching the pattern [0-9a-fA-F]{6}`
+- Default: `"e0af68"`
+
+### `desktop.sessionLock.appearance.show.notices`
+
+Whether to enable the notices about a missing network and failed services.
+
+- Type: `boolean`
+- Default: `true`
+- Example: `true`
+
+### `desktop.sessionLock.appearance.show.remote`
+
+Whether to enable the notice about a connected Moonlight client.
+
+- Type: `boolean`
+- Default: `true`
+- Example: `true`
+
+### `desktop.sessionLock.appearance.show.session`
+
+Whether to enable the line with the desktop and its session manager.
+
+- Type: `boolean`
+- Default: `true`
+- Example: `true`
+
+### `desktop.sessionLock.appearance.show.system`
+
+Whether to enable the line with the uptime and the kernel version.
+
+- Type: `boolean`
+- Default: `true`
+- Example: `true`
+
+### `desktop.sessionLock.appearance.wallpaper`
+
+Image behind the lock screen. `null` shows the background color.
+
+- Type: `null or absolute path`
+- Default: `null`
+- Example: `./lock.png`
+
+### `desktop.sessionLock.configFile`
+
+hyprlock configuration that replaces the generated look. Nacre still sets the PAM service. The options under `appearance` then have no effect.
+
+- Type: `null or absolute path`
+- Default: `null`
+- Example: `./hyprlock.conf`
+
+### `desktop.sessionLock.enable`
+
+Whether the desktop session of the deployment user starts locked. An account without a password starts unlocked.
+
+- Type: `boolean`
+- Default: `true while packages.hyprlock is not withdrawn`
+
+### `desktop.sessionLock.idleTimeout`
+
+Seconds without input until the session locks. `null` never locks an idle session.
+
+- Type: `null or (positive integer, meaning >0)`
+- Default: `null`
+- Example: `600`
+
 ### `desktop.tailscaleTray.enable`
 
 Whether to enable the Tailscale tray icon.
@@ -1549,6 +1669,13 @@ Whether to enable the Sunshine game-streaming host.
 - Type: `boolean`
 - Default: `false`
 - Example: `true`
+
+### `programs.sunshine.port`
+
+Base port of Sunshine's own settings. Nacre only reads it, to show a connected client on the lock screen. Set it when you change the port in Sunshine.
+
+- Type: `16 bit unsigned integer; between 0 and 65535 (both inclusive)`
+- Default: `47989`
 
 ### `programs.vesktop.enable`
 

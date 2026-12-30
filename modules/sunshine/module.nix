@@ -6,6 +6,11 @@ in
   options.programs.sunshine = {
     enable = lib.mkEnableOption "the Sunshine game-streaming host";
     desktopOnly = lib.mkEnableOption "a Sunshine app list with only the desktop";
+    port = lib.mkOption {
+      type = lib.types.port;
+      default = 47989;
+      description = "Base port of Sunshine's own settings. Nacre only reads it, to show a connected client on the lock screen. Set it when you change the port in Sunshine.";
+    };
     active = lib.mkOption {
       type = lib.types.bool;
       readOnly = true;

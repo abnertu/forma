@@ -956,9 +956,26 @@ assert plainAndDefault (c: c.xdg.configFile."hypr".source) (v: {
 assert
   let
     text =
-      (homeWith { home.file.".zprofile".text = "export EDITOR=nvim\n"; }).home.file.".zprofile".text;
+      sessionLock:
+      (fixtures.home [
+        {
+          desktop.sessionLock.enable = sessionLock;
+          users.users.fixture.home.home.file.".zprofile".text = "export EDITOR=nvim\n";
+        }
+      ] "fixture").config.home.file.".zprofile".text;
   in
-  lib.hasInfix "uwsm start" text && lib.hasInfix "EDITOR=nvim" text;
+  # With the session lock, getty@tty1 starts the session.
+  lib.hasInfix "uwsm start" (text false)
+  && lib.hasInfix "EDITOR=nvim" (text false)
+  && text true == "export EDITOR=nvim\n";
+# modules/session-lock: the lock follows its package, so a machine that withdrew
+# hyprlock still evaluates. An explicit lock needs the package.
+assert !(evaluate [ { packages.hyprlock.enable = false; } ]).checked.desktop.sessionLock.active;
+assert
+  etcFailed {
+    packages.hyprlock.enable = false;
+    desktop.sessionLock.enable = true;
+  } == [ "packages.hyprlock withdraws hyprlock, which session-lock requires" ];
 # modules/neovim/home.nix: the configuration source.
 assert plainAndDefault (c: c.xdg.configFile."nvim".source) (v: {
   xdg.configFile."nvim".source = v;

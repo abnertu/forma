@@ -947,6 +947,7 @@ def verify_reboot(guest, revision):
     guest.shell(
         "test -f /var/lib/nix-config/bootstrap/completed && "
         "for i in $(seq 60); do pgrep -u fixture -x Hyprland >/dev/null && break; sleep 2; done && "
+        "getent passwd fixture | grep -q :/usr/bin/zsh$ && "
         "pgrep -u fixture -x Hyprland && uwsm check is-active && "
         "systemctl --user is-active graphical-session.target && "
         'readlink -e "$HOME/.local/state/nix/profiles/home-manager" | '

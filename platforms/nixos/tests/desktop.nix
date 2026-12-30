@@ -59,6 +59,11 @@ pkgs.testers.runNixOSTest {
         errors = [e for e in json.loads(user("hyprctl -j configerrors")) if e.strip()]
         assert errors == [], f"Hyprland configuration errors: {errors}"
 
+    with subtest("the session of an account without a password starts unlocked"):
+        machine.fail("pgrep -u fixture hyprlock")
+        machine.send_key("meta_l-ret")
+        machine.wait_until_succeeds("su - fixture -c '${session} hyprctl -j clients' | grep -q ghostty", timeout=60)
+
     with subtest("Noctalia and the overview run with a valid configuration"):
         # The nixpkgs wrapper keeps argv[0] but renames the process.
         machine.wait_until_succeeds("pgrep -u fixture -f '^/run/current-system/sw/bin/noctalia$'", timeout=60)

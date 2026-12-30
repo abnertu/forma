@@ -168,6 +168,7 @@
             { programs.ai = { inherit llama; }; }
           ];
         }).packages.${system}.arch-switch.manifests.ai;
+      sessionLock = import ./platforms/nixos/tests/session-lock.nix { inherit inputs pkgs; };
       # The checks, by the job that runs them: CI reads these groups.
       vmChecks = {
         runner-native = import ./modules/gitlab-runner/tests/native-vm.nix { inherit inputs; };
@@ -177,6 +178,9 @@
         };
         nixos-lifecycle = import ./platforms/nixos/tests/lifecycle.nix { inherit inputs pkgs; };
         nixos-desktop = import ./platforms/nixos/tests/desktop.nix { inherit inputs pkgs; };
+        nixos-session-lock = sessionLock.start;
+        nixos-session-recovery = sessionLock.recovery;
+        nixos-session-idle = sessionLock.idle;
       };
       packageChecks = {
         # Its build runs the FreeRDP, answer-file and podman-compose tests, and

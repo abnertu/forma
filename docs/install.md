@@ -24,7 +24,7 @@ bash <(curl -fsSL https://github.com/abnertu/nacre/releases/latest/download/inst
 ```
 
 Run the same command without `--plan` to install. Select the disk. Type the confirmation shown for that disk.
-Enter the target username and hostname. Set the user's password at the native prompt.
+Enter the target username and hostname. Set the user's password at the native prompt. The desktop session starts [locked](desktop.md#session-lock) and asks for it.
 Reboot from the target disk. Connect the installed system to the network.
 Sign in as the new user. Run `nacre-continue`.
 Review the deployment plan. Confirm the deployment.

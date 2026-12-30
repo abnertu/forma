@@ -53,6 +53,7 @@ def checkhealth(machine: Machine) -> int:
             check_booted_kernel,
             check_failed_units,
             check_idle_units,
+            check_lock,
             check_noctalia,
             check_backups,
             check_development,
@@ -65,6 +66,7 @@ def checkhealth(machine: Machine) -> int:
             check_kernel,
             check_failed_units,
             check_idle_units,
+            check_lock,
             check_noctalia,
             check_backups,
             check_development,
@@ -199,6 +201,34 @@ def check_idle_units(_: Machine) -> Finding:
     )
 
     return Finding("started", problem, "every enabled home unit has started")
+
+
+def check_lock(_: Machine) -> Finding:
+    """Whether the session lock holds now and at the next start of the session."""
+    if not (ROOT / "etc/nix-config/session-start").exists():
+        return Finding("lock", None, "the session lock is off")
+
+    skip = Path.home() / ".local/state/nix-config/session-lock-skip"
+    state = (query("passwd", "--status") or "").split()[1:2]
+    command = query(
+        "systemctl",
+        "--user",
+        "show",
+        "wayland-wm@hyprland.desktop.service",
+        "--property=ExecStart",
+        "--value",
+    )
+    problem = None
+    if state in (["L"], ["NP"]):
+        problem = (
+            "the account has no password, so the session starts unlocked; run passwd"
+        )
+    elif skip.exists():
+        problem = f"the next session starts unlocked; remove {skip} to lock it"
+    elif command and "--locked-cmd" not in command:
+        problem = "this session started unlocked; the next one starts locked"
+
+    return Finding("lock", problem, "the session starts locked")
 
 
 def check_noctalia(machine: Machine) -> Finding:
