@@ -5,7 +5,13 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+    inputs: &inputs
+      fresh:
+        description: Build each check, also one that passed before with the same inputs
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs: *inputs
 
 permissions:
   contents: read
@@ -119,13 +125,11 @@ jobs:
       # The VM checks build in test_vm_check; evaluate_flake_outputs evaluates every flake output.
       - name: Build Checks Without VMs
         id: check
-        shell: bash # adds pipefail, so tee cannot mask a failed check
-        env:
-          CHECKS: ${{ needs.list_checks.outputs.other }}
-        run: |
-          mapfile -t installables < <(jq -r '.[] | ".#checks.x86_64-linux." + .' <<<"$CHECKS")
-          nix build --no-update-lock-file --no-link --print-build-logs --keep-going "${installables[@]}" 2>&1 |
-            tee "$RUNNER_TEMP/check.log"
+        uses: ./.github/actions/build-checks
+        with:
+          name: other
+          checks: ${{ needs.list_checks.outputs.other }}
+          fresh: ${{ inputs.fresh || false }}
 
       # Annotations are readable without downloading the job log.
       - name: Report Failing Checks
@@ -163,9 +167,11 @@ jobs:
           sudo chmod 0666 /dev/kvm
 
       - name: Build and Run the VM Check
-        env:
-          CHECK: ${{ matrix.check }}
-        run: nix build --no-update-lock-file --no-link --print-build-logs ".#checks.x86_64-linux.$CHECK"
+        uses: ./.github/actions/build-checks
+        with:
+          name: ${{ matrix.check }}
+          checks: '["${{ matrix.check }}"]'
+          fresh: ${{ inputs.fresh || false }}
 
   validate_hyprland:
     name: Validate Hyprland Configuration
@@ -210,9 +216,11 @@ jobs:
           store-on-temporary-disk: true
 
       - name: Build the Package and Run Its Tests
-        env:
-          CHECK: ${{ matrix.check }}
-        run: nix build --no-update-lock-file --no-link --print-build-logs ".#checks.x86_64-linux.$CHECK"
+        uses: ./.github/actions/build-checks
+        with:
+          name: ${{ matrix.check }}
+          checks: '["${{ matrix.check }}"]'
+          fresh: ${{ inputs.fresh || false }}
 
   # Each Validate run tests the provisioner, so no path filter can leave a
   # pull request head or a main commit without a run.

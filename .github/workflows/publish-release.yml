@@ -14,6 +14,9 @@ jobs:
   validate:
     name: Validate Before Publication
     uses: ./.github/workflows/validate.yml
+    with:
+      # A reused result is no second run.
+      fresh: true
   verify_lifecycle:
     name: Verify Deployment Lifecycle Before Publication
     uses: ./.github/workflows/test-deployment-lifecycle.yml
@@ -44,6 +47,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Verify the Tag Matches VERSION
         run: |
           [[ $GITHUB_REF_NAME == "v$(cat VERSION)" ]] || {

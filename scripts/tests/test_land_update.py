@@ -77,6 +77,8 @@ class LandUpdateTest(unittest.TestCase):
             "missing": [],
             "hangs": [],
             "move": [],
+            "refused": [],
+            "started": {},
             "read": [],
         }
         self.state.write_text(json.dumps(state | scenario))
@@ -119,6 +121,22 @@ class LandUpdateTest(unittest.TestCase):
     def test_successful_runs_land_the_tested_commit(self) -> None:
         self.assertEqual(self.land(), 0)
         self.assertEqual(self.main(), self.update)
+
+    def test_a_landed_update_starts_validate_on_the_target(self) -> None:
+        for refused, starts in (([], ["validate.yml"]), (["main"], [])):
+            with self.subTest(refused=refused):
+                self.git(
+                    "push",
+                    "--quiet",
+                    "--force",
+                    "origin",
+                    f"{self.base}:main",
+                    cwd=self.work,
+                )
+                self.github(refused=refused)
+                self.assertEqual(self.land(), 0)
+                self.assertEqual(self.main(), self.update)
+                self.assertEqual(self.result()["started"].get("main", []), starts)
 
     def test_a_failed_run_gets_one_more_attempt(self) -> None:
         self.github(results={"validate.yml": ["failure", "success"]})

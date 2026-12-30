@@ -1,0 +1,59 @@
+name: Build Checks
+description: Build the named flake checks, except those that passed before with the same derivation and the same CI tooling.
+inputs:
+  name:
+    description: Name of the record, unique for each job. It holds no dot, which ends the name in the cache key.
+    required: true
+  checks:
+    description: JSON list of the check names.
+    required: true
+  fresh:
+    description: Build each check, and neither read nor write a record.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    # The derivation path covers the inputs of a check. The hash covers what
+    # builds it, so a change to the tooling builds each check again.
+    - name: Compute the Record Key
+      id: key
+      shell: bash
+      env:
+        PREFIX: passed-${{ inputs.name }}.${{ hashFiles('.github/actions/install-nix/**', '.github/actions/build-checks/**', '.github/workflows/validate.yml', 'scripts/build_checks.py') }}.
+      run: echo "prefix=$PREFIX" >>"$GITHUB_OUTPUT"
+
+    - name: Restore the Record of Passed Checks
+      if: inputs.fresh != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/passed-checks
+        key: ${{ steps.key.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+
+    - name: Build the Checks
+      id: build
+      shell: bash # adds pipefail, so tee cannot mask a failed check
+      env:
+        CHECKS: ${{ inputs.checks }}
+        FRESH: ${{ inputs.fresh }}
+      run: |
+        record="$RUNNER_TEMP/passed-checks"
+        mapfile -t checks < <(jq -r '.[]' <<<"$CHECKS")
+        options=()
+        if [[ $FRESH == true ]]; then options+=(--fresh); fi
+        before=$(sha256sum "$record" 2>/dev/null || true)
+        status=0
+        python3 scripts/build_checks.py "$record" "${options[@]}" "${checks[@]}" 2>&1 |
+          tee "$RUNNER_TEMP/check.log" || status=$?
+        if [[ -s $record && $(sha256sum "$record") != "$before" ]]; then
+          echo "changed=true" >>"$GITHUB_OUTPUT"
+        fi
+        exit "$status"
+
+    # Also after a failure: the record then holds only the checks that passed.
+    - name: Save the Record of Passed Checks
+      if: ${{ !cancelled() && inputs.fresh != 'true' && steps.build.outputs.changed == 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/passed-checks
+        key: ${{ steps.key.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}

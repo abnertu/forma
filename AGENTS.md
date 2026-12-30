@@ -68,6 +68,7 @@ Nacre builds typed machine policy into a fixed Arch deployment with an embedded 
 - Run the checks in a workflow on `pull_request` and on `push` to `main`.
 - In a workflow with a `paths` filter, include each local action and each reusable workflow that the workflow uses. A change to one of them then starts the workflow.
 - `Publish Release` starts on a `v*` tag and runs every gate again before it publishes. It stops when the tag does not match `VERSION`.
+- A release builds each check fresh. A reused result is no second run.
 - A tag pipeline uses the CI config of the tagged commit. Merge a CI change to `main` before you tag.
 - Report each uncovered contract and each unavailable check.
 

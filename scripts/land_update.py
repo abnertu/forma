@@ -2,7 +2,7 @@
 
 `land` publishes the commit at HEAD on an update branch and starts each workflow
 that a push to main would start. When every run succeeds, it pushes that commit
-to the target branch without force. It reruns the failed jobs of a run one time.
+to the target branch without force and starts Validate there. It reruns the failed jobs of a run one time.
 When the target moved, it rebases the commit and tests the new one.
 
 A failure leaves the target as it is, opens an issue for the update, and exits 1.
@@ -138,6 +138,11 @@ def land(target: str, branch: str, deadline: float, poll: float) -> None:
         if succeeds("git", "push", "origin", f"{commit}:refs/heads/{target}"):
             succeeds("git", "push", "origin", "--delete", branch)
             print(f"{commit} is on {target}")
+            # A push with GITHUB_TOKEN starts no run. This one records the
+            # passed checks for the next push. The commit is tested, so a
+            # failed start changes nothing.
+            if not succeeds("gh", "workflow", "run", WORKFLOWS[0], "--ref", target):
+                print(f"GitHub did not start {WORKFLOWS[0]} on {target}.")
 
             return
 

@@ -14,6 +14,14 @@ Run `just docs` after a change to an option declaration, `nacre --help`, the pac
 
 `just check` does not evaluate the other flake outputs. The `Evaluate Flake Outputs` job of Validate evaluates them on each change. To evaluate them locally, run `nix flake check --no-build` after `just check`. It evaluates with a read-only store, so it fails while a generated file of a check is missing from the store. A whole-flake evaluation needs about 16 GB of memory.
 
+Validate skips a check that passed before with the same derivation. `scripts/build_checks.py` keeps a record of the derivations that passed, and Actions caches it. These rules apply:
+
+- The path of a derivation changes with each file, dependency and lock that the check reads. Then the check builds again.
+- A failed check is not in the record, so the next run builds it again.
+- A change to the Nix installation, the workflow, the action or the script starts an empty record. That run takes about 35 minutes.
+- A branch reads the records of `main` and writes only its own.
+- Publish Release uses no record. To build each check on request, run `gh workflow run validate.yml -f fresh=true`.
+
 `just check-fast` builds the format, lint, type, interface and reference checks.
 
 `just fmt` formats the files of each language in place. Paths limit the run, as in `just fmt docs lib`. `source-format` and `source-lint` run the same formatters and the linters. `powershell-source` does both for PowerShell, and runs again only after a change to a PowerShell file. `just check-hyprland` covers Lua.
@@ -63,7 +71,7 @@ Update Flake Lock pushes to `main` without a review. It does the first step dail
 2. It updates the flake inputs. A failed Noctalia update does not stop this step.
 3. It opens an issue when nixpkgs has a new WinBoat. Nacre pins the WinBoat recipe, so the release waits for a person.
 
-Each update is one commit on a branch `automation/*`. When a workflow fails two times, `main` stays as it is. An issue then names the failed run, and the next update that lands closes it.
+Each update is one commit on a branch `automation/*`. After it lands, Validate runs on `main` to record the passed checks. When a workflow fails two times, `main` stays as it is. An issue then names the failed run, and the next update that lands closes it.
 
 When the tests reject a Noctalia update, or its patches do not fit, the schedule gives one notice. It tries again after one of these events:
 

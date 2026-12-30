@@ -3,6 +3,7 @@
 """GitHub as land_update.py sees it. $FAKE_GH holds the state file.
 
 results: the conclusions of the attempts of a workflow; the default is success.
+refused: branches on which no workflow starts. started: the workflows of each branch.
 missing: a workflow whose run never appears. hangs: one that never completes.
 move: commits that reach main, one during the runs of each tested commit, as
 [file, text] pairs.
@@ -62,6 +63,10 @@ def advance(run):
 
 match sys.argv[1:]:
     case ["workflow", "run", workflow, "--ref", branch]:
+        if branch in state["refused"]:
+            sys.exit("could not create workflow dispatch event")
+
+        state["started"].setdefault(branch, []).append(workflow)
         commit = git("ls-remote", state["remote"], f"refs/heads/{branch}").split()[0]
         if workflow not in state["missing"]:
             start(workflow, commit, "workflow_dispatch")
