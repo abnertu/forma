@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.34.0 (2026-12-30)
+
+Read this before the first deployment:
+
+- The desktop session of an account with a password starts locked. Set `desktop.sessionLock.enable = false` for the old start.
+- A desktop installs `gnome-keyring`, and Git keeps its credentials there. After the deployment, restart the machine and unlock the session. Then sign in once for each Git host. Set `services.gnomeKeyring.enable = false` to switch the keyring off.
+- Nacre no longer installs Pass. Set `programs.pass.enable = true` to keep it. The password store and the GPG keys stay in both cases.
+
+### Features
+
+- **herdr**: Show the pane token rc in the Claude rows
+- **herdr**: Give Herdr the keys of orbit.nvim
+- **desktop**: Set the interface fonts through options
+- **desktop**: Start the session locked (breaking)
+- **credentials**: Keep secrets in a keyring that the session lock opens (breaking)
+- **desktop**: Give the lock screen the colors of the Noctalia theme
+- **desktop**: Install Bitwarden in Zen Browser by policy
+
+### Fixes
+
+- **herdr**: Keep the pane keys working after a Herdr upgrade
+
 ## 0.33.0 (2026-12-28)
 
 ### Features
