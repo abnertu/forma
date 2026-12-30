@@ -12,6 +12,7 @@ import contextlib
 import fcntl
 import html
 import os
+import re
 import signal
 import socket
 import struct
@@ -26,6 +27,9 @@ from pathlib import Path
 CONFIG = "/etc/nix-config/hyprlock.conf"
 REASONS = {"start": "Locked at start", "idle": "Locked after idle"}
 RETRY_SECONDS = 1
+THEME_COLORS = ("background", "surface", "text", "accent", "accent2", "error")
+"""Not the warning color: in a palette from a wallpaper it is close to the
+accent, so the outline would not show Caps Lock."""
 SECRETS = "/org/freedesktop/secrets"
 HYPRCTL_TIMEOUT = 2
 QUERY_TIMEOUT = 0.3
@@ -157,6 +161,30 @@ def follow_input(display: Path, typing: Path, locker: subprocess.Popen[bytes]) -
         log(f"the caret blinks while you type: {error}")
 
 
+def write_theme(runtime: Path) -> None:
+    """Give hyprlock the colors that Noctalia rendered for its current theme.
+
+    A missing, partial or damaged file gives no colors, so the look keeps the
+    colors of its options. The result always exists, because the look names it.
+    """
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    lines: list[str] = []
+    with contextlib.suppress(OSError, UnicodeDecodeError):
+        lines = (state / "nix-config/session-lock-theme").read_text().splitlines()
+
+    colors = {
+        name: color
+        for name, _, color in (line.partition(" ") for line in lines)
+        if name in THEME_COLORS and re.fullmatch("[0-9a-fA-F]{6}", color)
+    }
+    if len(colors) != len(THEME_COLORS):
+        colors = {}
+
+    (runtime / "session-lock-theme.conf").write_text(
+        "".join(f"${name}_color = {color}\n" for name, color in colors.items())
+    )
+
+
 def run_locker(reason: str, runtime: Path, typing: Path) -> str | None:
     """Run hyprlock once. Return its failure, or nothing after the unlock."""
     typing.unlink(missing_ok=True)
@@ -217,6 +245,9 @@ def lock(reason: str) -> int:
 
     while True:
         allow_new_locker()
+        with contextlib.suppress(OSError):
+            write_theme(runtime)
+
         failure = run_locker(
             reason, runtime, runtime / f"session-lock-{instance}.typing"
         )

@@ -48,21 +48,33 @@ in
   # session-start creates the file and session-lock removes it. Without the
   # order after the target, the target would wait for these units, and Sunshine
   # for the target: nobody could unlock from a distance.
-  xdg.configFile = lib.mkIf active (
-    lib.listToAttrs (
-      map (
-        unit:
-        lib.nameValuePair "systemd/user/${unit}.d/nix-config-unlock.conf" (baseline {
-          text = ''
-            [Unit]
-            After=graphical-session.target
+  xdg.configFile = lib.mkMerge [
+    # Noctalia renders the file at each change of the theme.
+    (lib.mkIf (active && sessionLock.themeActive) {
+      "noctalia/nix-config-session-lock.toml" = baseline {
+        text = ''
+          [theme.templates.user.nix-config-session-lock]
+          input_path = "${./theme.template}"
+          output_path = "$XDG_STATE_HOME/nix-config/session-lock-theme"
+        '';
+      };
+    })
+    (lib.mkIf active (
+      lib.listToAttrs (
+        map (
+          unit:
+          lib.nameValuePair "systemd/user/${unit}.d/nix-config-unlock.conf" (baseline {
+            text = ''
+              [Unit]
+              After=graphical-session.target
 
-            [Service]
-            TimeoutStartSec=infinity
-            ExecStartPre=${paths.bin}/bash -c 'while [ -e "%t/nix-config-session-locked" ]; do ${paths.bin}/sleep 1; done'
-          '';
-        })
-      ) waitingUnits
-    )
-  );
+              [Service]
+              TimeoutStartSec=infinity
+              ExecStartPre=${paths.bin}/bash -c 'while [ -e "%t/nix-config-session-locked" ]; do ${paths.bin}/sleep 1; done'
+            '';
+          })
+        ) waitingUnits
+      )
+    ))
+  ];
 }

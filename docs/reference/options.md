@@ -329,6 +329,13 @@ Color for Caps Lock and failed services, as `rrggbb`.
 - Type: `string matching the pattern [0-9a-fA-F]{6}`
 - Default: `"e0af68"`
 
+### `desktop.sessionLock.appearance.followTheme`
+
+Whether the lock screen takes its colors from the current Noctalia theme. A color that you set under `colors` wins, and `colors.warning` never follows the theme. Without a theme, all colors come from `colors`.
+
+- Type: `boolean`
+- Default: `true`
+
 ### `desktop.sessionLock.appearance.show.notices`
 
 Whether to enable the notices about a missing network and failed services.

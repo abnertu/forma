@@ -293,6 +293,7 @@ WITHOUT_TOOL = (
     "VERSION",
     "*.jinja",
     "*.tape",
+    "*.template",
     "*.gif",
     "*.png",
     "checks/container/blob.bin",

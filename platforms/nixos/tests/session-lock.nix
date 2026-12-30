@@ -30,6 +30,7 @@ let
     ${pkgs.coreutils}/bin/sleep 600 &
     exec ${pkgs.coreutils}/bin/sleep 600
   '';
+  hangingNmcli = pkgs.writeShellScriptBin "nmcli" "exec ${pkgs.coreutils}/bin/sleep 600";
   # Runs a command in the fixture's session, with its Wayland and D-Bus environment.
   session = pkgs.writeShellScript "in-session" ''
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -145,6 +146,23 @@ in
         open_terminal()
         machine.wait_until_succeeds(in_session("hyprctl -j clients") + " | grep -q ghostty", timeout=60)
 
+    with subtest("the lock takes the colors of the Noctalia theme, and its own without them"):
+        theme = "/home/fixture/.local/state/nix-config/session-lock-theme"
+        machine.wait_until_succeeds(f"test $(wc -l <{theme}) -eq 6", timeout=60)
+        own = "26 27 38"
+        for change, expected in (
+            (f"sed -i 's/^background .*/background 102030/' {theme}", "16 32 48"),
+            (f"sed -i 's/^accent .*/accent $(id)/' {theme}", own),
+            (f"rm {theme}", own),
+        ):
+            machine.succeed(change)
+            machine.succeed(in_session("systemd-run --user --quiet --collect /etc/nix-config/session-lock"))
+            wait_for_lock()
+            user('grim -g "0,0 1x1" -t ppm /tmp/pixel.ppm')
+            found = machine.succeed("tail -c 3 /tmp/pixel.ppm | od -An -tu1").split()
+            assert " ".join(found) == expected, found
+            unlock()
+
     with subtest("the notices name each cause, and end with it"):
         notices = "/etc/nix-config/session-lock --status notices"
         machine.wait_until_succeeds(f"test -z \"$({in_session(notices)})\"", timeout=60)
@@ -152,6 +170,9 @@ in
         machine.wait_until_succeeds(in_session(notices) + " | grep -q '1 service failed'", timeout=10)
         machine.succeed("nmcli networking off")
         machine.wait_until_succeeds(in_session(notices) + " | grep 'No network' | grep -q '1 service failed'", timeout=10)
+        # A slow command hides only its own notice.
+        slow = "env PATH=${hangingNmcli}/bin:/run/current-system/sw/bin"
+        machine.wait_until_succeeds(in_session(f"{slow} {notices}") + " | grep -q '1 service failed'", timeout=10)
         machine.succeed("nmcli networking on; systemctl reset-failed broken")
         machine.wait_until_succeeds(f"test -z \"$({in_session(notices)})\"", timeout=60)
 
@@ -256,6 +277,19 @@ in
         machine.screenshot("own-look")
         unlock()
         machine.succeed("mv /root/hyprlock.conf /etc/nix-config/hyprlock.conf")
+
+    with subtest("the skip file opens one session, which shows a notice"):
+        machine.succeed("su - fixture -c 'mkdir -p .local/state/nix-config; touch .local/state/nix-config/session-lock-skip'")
+        machine.execute(in_session("uwsm stop"))
+        # The timer logs the first line, and the program the second one.
+        machine.wait_until_succeeds("test $(journalctl -b | grep -c 'Started .*notify-send') -eq 2", timeout=90)
+        machine.sleep(3)
+        machine.screenshot("skip-notice")
+        # notify-send fails without a program that shows notifications.
+        assert "notify-send" not in user("systemctl --user list-units --failed")
+        assert count(LOCKER) == 0
+        open_terminal()
+        machine.wait_until_succeeds(in_session("hyprctl -j clients") + " | grep -q ghostty", timeout=60)
 
     with subtest("tty1 gives no shell while the compositor cannot start"):
         machine.succeed("su - fixture -c 'mkdir -p .local/share/wayland-sessions'")

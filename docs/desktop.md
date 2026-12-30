@@ -29,7 +29,8 @@ desktop.sessionLock = {
 
 - `enable` is `true` by default. Set it to `false` to start an open session. Then restart the session, because the running one still refers to the removed lock. Do the same after `nacre uninstall`.
 - `idleTimeout` also locks after that number of seconds without input. The default is `null`, which never locks an idle session.
-- `appearance` sets the colors, the wallpaper, the clock and the status lines. The text uses `desktop.fonts.interface`.
+- `appearance.followTheme` takes the colors from the current Noctalia theme. A theme change shows at the next lock. The warning color, which also marks Caps Lock, stays the same.
+- `appearance` sets the colors, the wallpaper, the clock and the status lines. A color that you set wins over the theme. The text uses `desktop.fonts.interface`.
 - `appearance.show.remote` shows a connected Moonlight client. If you changed the port in Sunshine, set `programs.sunshine.port` to the same number.
 - `configFile` replaces the whole look with your own hyprlock configuration. Use absolute paths in it. Nacre still sets the PAM service.
 

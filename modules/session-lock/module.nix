@@ -2,6 +2,7 @@
 # password of the account. Hyprland's own lock holds while no locker runs.
 {
   config,
+  options,
   lib,
   pkgs,
   ...
@@ -15,6 +16,7 @@ let
   inherit (config.desktop.paths) bin;
   sunshine = config.programs.sunshine;
   keyring = config.services.gnomeKeyring;
+  colorOptions = options.desktop.sessionLock.appearance.colors;
   nixos = config.deployment.platform == "nixos";
   enabledByDefault = description: lib.mkEnableOption description // { default = true; };
   # A path literal of the flake, or a store path. A path in a home could be
@@ -40,6 +42,11 @@ let
       import ./hyprlock.nix {
         inherit lib;
         inherit (appearance) colors clockFormat show;
+        explicitColors = lib.filterAttrs (
+          name: _: colorOptions.${name}.highestPrio < (lib.mkOptionDefault null).priority
+        ) appearance.colors;
+        # session-lock writes it before each start of hyprlock.
+        themeFile = if cfg.themeActive then "$XDG_RUNTIME_DIR/session-lock-theme.conf" else null;
         wallpaper = if appearance.wallpaper == null then null else "/etc/${wallpaperName}";
         font = if config.desktop.fonts.interface != null then config.desktop.fonts.interface else "Sans";
         account = "${username}@${config.networking.hostname.name}";
@@ -74,6 +81,11 @@ in
       description = "hyprlock configuration that replaces the generated look. Nacre still sets the PAM service. The options under `appearance` then have no effect.";
     };
     appearance = {
+      followTheme = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Whether the lock screen takes its colors from the current Noctalia theme. A color that you set under `colors` wins, and `colors.warning` never follows the theme. Without a theme, all colors come from `colors`.";
+      };
       colors =
         lib.mapAttrs
           (
@@ -133,6 +145,17 @@ in
         notices = enabledByDefault "the notices about a missing network and failed services";
         remote = enabledByDefault "the notice about a connected Moonlight client";
       };
+    };
+    themeActive = mkOption {
+      type = types.bool;
+      readOnly = true;
+      internal = true;
+      default =
+        cfg.active
+        && appearance.followTheme
+        && cfg.configFile == null
+        && (config.users.users.${username}.modules.graphical-session.enable or false);
+      description = "Whether the lock screen takes its colors from Noctalia.";
     };
     active = mkOption {
       type = types.bool;
