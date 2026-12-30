@@ -18,6 +18,7 @@
   hardware.initramfs.images = [ "/boot/initramfs-linux.img" ];
   services.powerpanel.enable = lib.mkDefault true;
   hardware.openrazer.enable = lib.mkDefault true;
+  services.gnomeKeyring.patch = lib.mkDefault true;
   # A machine-provided adapter, as machine flakes add through arch.extensions.
   arch.extensions.fixture = {
     label = "fixture-extension";

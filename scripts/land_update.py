@@ -29,7 +29,7 @@ WORKFLOWS = (
     "validate.yml",
     "test-deployment-lifecycle.yml",
     "test-iso-installation.yml",
-    "build-patched-noctalia.yml",
+    "build-patched-packages.yml",
 )
 PUSHES = 3
 

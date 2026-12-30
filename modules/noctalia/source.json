@@ -1,6 +1,7 @@
 {
   "version": "5.8.0",
   "hash": "sha256-1Osaq+yF35yA671/SF37JNG2DXWeAKyj2Gpc/7yesyc=",
+  "archEpoch": 0,
   "archRelease": "1",
   "archPackaging": "3f89d996cc540048871ed76397c787da189d85a48342de1fa3af056730ca0da6",
   "patchRevision": 2,

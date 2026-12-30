@@ -222,8 +222,9 @@ LANGUAGES = (
         linters=(on_files("biome", "lint", "--error-on-warnings"),),
         # biome.json: QML calls the functions of its JavaScript files, unseen here.
         generated=(
-            # arch_pin.py and update_noctalia.py.
+            # arch_pin.py and update_patched.py.
             "checks/arch.json",
+            "modules/keyring/source.json",
             "modules/noctalia/source.json",
             # Windows PowerShell, and a test compares the text.
             "modules/winboat/tests/guest-result.json",

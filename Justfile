@@ -61,9 +61,9 @@ check-install:
 check-hyprland:
     just --justfile {{ quote(justfile_directory() + "/modules/hyprland/justfile") }} check
 
-# Build the patched Noctalia package with makepkg in an Arch container.
-check-noctalia ccache=(env("XDG_CACHE_HOME", env("HOME") + "/.cache") + "/nacre/ccache"):
-    python3 {{ quote(justfile_directory() + "/scripts/build_patched_noctalia.py") }} --repo {{ quote(justfile_directory()) }} --ccache {{ quote(ccache) }}
+# Build a patched package, noctalia or gnome-keyring, with makepkg in an Arch container.
+check-patched package ccache=(env("XDG_CACHE_HOME", env("HOME") + "/.cache") + "/nacre/ccache"):
+    python3 {{ quote(justfile_directory() + "/scripts/build_patched.py") }} {{ quote(package) }} --repo {{ quote(justfile_directory()) }} --ccache {{ quote(ccache) }}
 
 # Lock the fixture's AUR packages at the AUR head, with the checkout's own nacre.
 aur-lock:

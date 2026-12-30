@@ -1943,6 +1943,14 @@ Whether to enable gnome-keyring as the Secret Service of the desktop session.
 - Default: `true`
 - Example: `true`
 
+### `services.gnomeKeyring.patch`
+
+Whether the keyring has the client registration patch of Nacre. Without it, the daemon can abort on the first call of an application or of Git. The keyring then stays locked until the next unlock of the session. On Arch, `nacre upgrade system` compiles the patched package. It gets a new Arch release after the daily update of Nacre.
+
+- Type: `boolean`
+- Default: `false`
+- Example: `true`
+
 ### `services.journald.enable`
 
 Whether to enable management of the systemd-journald storage and retention.

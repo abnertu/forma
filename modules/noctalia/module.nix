@@ -17,6 +17,7 @@ let
   unstable = inputs.nixpkgs-unstable.legacyPackages.${config.nixpkgs.hostPlatform};
   inherit (import ./source.nix { pkgs = unstable; })
     version
+    epoch
     release
     marker
     source
@@ -29,6 +30,7 @@ let
     pkgname=noctalia
     pkgver=${version}
     pkgrel=${release}
+    epoch=${epoch}
     pkgdesc='A sleek, customizable desktop shell crafted for Wayland (Nacre Hyprland taskbar patches)'
     arch=('x86_64')
     url='https://github.com/noctalia-dev/noctalia'
@@ -104,10 +106,9 @@ in
     };
     arch.patched = lib.optional archPatch {
       name = "noctalia";
-      version = "${version}-${release}";
+      version = lib.optionalString (epoch != "0") "${epoch}:" + "${version}-${release}";
       inherit marker;
       pkgbuild = "${pkgbuild}";
-      program = "noctalia";
       unit = "noctalia.service";
       option = "desktop.noctalia.patch";
     };

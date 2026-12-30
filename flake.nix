@@ -192,7 +192,7 @@
             guestManifest = guestFixture.programs.winboat.guest.manifest;
           } pkgs pkgs).winboat;
         # The patched source with the recipe of nixpkgs, which no NixOS check
-        # builds. Build Patched Noctalia runs the tests of the source.
+        # builds. Build Patched Packages runs the tests of the source.
         noctalia-package = (import ./modules/noctalia/overlay.nix { inherit inputs; } pkgs pkgs).noctalia;
       };
       otherChecks = {
@@ -207,8 +207,7 @@
               ];
             }
             ''
-              dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
-                python ${./modules/keyring/tests/test_clients.py} \
+              python ${./modules/keyring/tests/test_clients.py} \
                 ${(import ./modules/keyring/source.nix { inherit pkgs; }).package}/bin/gnome-keyring-daemon
               touch "$out"
             '';

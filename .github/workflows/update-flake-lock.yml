@@ -1,6 +1,6 @@
 name: Update Flake Lock
 
-# Adopts new inputs without a review: the Noctalia release of Arch, then the
+# Adopts new inputs without a review: the Arch releases of the patched packages, then the
 # flake inputs with the Arch base of the test containers (checks/arch.json).
 # scripts/land_update.py starts each workflow that reads these files on an update
 # branch, and pushes the commit to main when all of them pass. A failure opens
@@ -11,8 +11,8 @@ name: Update Flake Lock
 # push with GITHUB_TOKEN starts no run on main, which has the tested commit.
 on:
   schedule:
-    # Monday: every update. The other days: only Noctalia, because Arch
-    # upgrades a host at any time, and its libraries must match the pin.
+    # Monday: every update. The other days: only the patched packages, because
+    # Arch upgrades a host at any time, and its libraries must match the pins.
     - cron: "41 2 * * 1"
     - cron: "41 2 * * 0,2-6"
   workflow_dispatch:
@@ -32,8 +32,21 @@ env:
 jobs:
   # The jobs with a write token download and evaluate upstream code. Only the
   # started workflows build and run it.
-  update_noctalia:
-    name: Update and Land Noctalia
+  update_patched_package:
+    name: Update and Land ${{ matrix.report }}
+    strategy:
+      # A package that stops does not hold the other one. Both land on one
+      # branch, so they take turns.
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - package: noctalia
+            module: modules/noctalia
+            report: Noctalia
+          - package: gnome-keyring
+            module: modules/keyring
+            report: gnome-keyring
     runs-on: ubuntu-24.04
     # Longer than the deadline of land_update.py, which then reports.
     timeout-minutes: 330
@@ -41,6 +54,10 @@ jobs:
       actions: write
       contents: write
       issues: write
+    env:
+      PACKAGE: ${{ matrix.package }}
+      MODULE: ${{ matrix.module }}
+      REPORT: ${{ matrix.report }}
     steps:
       - name: Check Out the Target
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,42 +68,56 @@ jobs:
       - name: Install Nix
         uses: ./.github/actions/install-nix
 
-      - name: Move the Noctalia Pin
+      - name: Move the Pin
         id: update
         # The report decides: a failure that it knows does not fail the job.
         continue-on-error: true
         run: |
           exec 2> >(tee "$RUNNER_TEMP/error" >&2)
-          release=$(python3 scripts/update_noctalia.py)
+          release=$(python3 scripts/update_patched.py "$PACKAGE")
           [[ -n $release ]] || exit 0
           # The release can need libraries that the old archive date lacks.
           python3 scripts/arch_pin.py update
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add --all modules/noctalia checks/arch.json
-          git commit -m "build(noctalia): follow Noctalia $release" \
+          git add --all "$MODULE" checks/arch.json
+          git commit -m "build($PACKAGE): follow $REPORT $release" \
             -m "Arch base: $(python3 scripts/arch_pin.py snapshot)"
           echo "release=$release" >> "$GITHUB_OUTPUT"
 
-      - name: Land the Noctalia Update
+      - name: Land the Update
         id: land
         if: steps.update.outputs.release != ''
-        run: python3 scripts/land_update.py Noctalia land --target "$TARGET" --branch "$BRANCHES/update-noctalia" --once modules/noctalia
+        run: python3 scripts/land_update.py "$REPORT" land --target "$TARGET" --branch "$BRANCHES/update-$PACKAGE" --once "$MODULE"
 
       - name: Close a Solved Report
         if: steps.update.outcome == 'success' && steps.update.outputs.release == ''
-        run: python3 scripts/land_update.py Noctalia resolve
+        run: python3 scripts/land_update.py "$REPORT" resolve
 
-      - name: Report a Failed Noctalia Update
+      - name: Report a Failed Update
         if: steps.update.outcome == 'failure' || (failure() && steps.land.outcome != 'failure')
         run: |
           reason=$(tail -n 20 "$RUNNER_TEMP/error") || reason=
-          python3 scripts/land_update.py Noctalia report --once "${reason:-The update failed before its test.}"
+          python3 scripts/land_update.py "$REPORT" report --once "${reason:-The update failed before its test.}"
+
+      # The build goes on without a patch and follows Arch until the cleanup.
+      # One issue: a closed one means that a person knows.
+      - name: Ask for the Cleanup of an Empty Series
+        run: |
+          # The working tree can hold an update that did not land.
+          git fetch origin "$TARGET"
+          patches=$(git show "FETCH_HEAD:$MODULE/source.json" | jq '.patches | length')
+          [[ $patches == 0 ]] || exit 0
+          title="Every patch of $REPORT is in its release"
+          titles=$(gh api --paginate --jq '.[].title' \
+            "repos/{owner}/{repo}/issues?creator=github-actions%5Bbot%5D&state=all&per_page=100")
+          grep --fixed-strings --line-regexp --quiet "$title" <<<"$titles" ||
+            gh issue create --title "$title" --body "Remove the patched build of $REPORT from $MODULE, so that machines use the package of Arch again."
 
   update_flake_lock:
     name: Update and Land the Flake Inputs
-    needs: update_noctalia
-    # A Noctalia release that does not fit never holds the other inputs back.
+    needs: update_patched_package
+    # A release that does not fit never holds the other inputs back.
     if: ${{ !cancelled() && github.event.schedule != '41 2 * * 0,2-6' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 330

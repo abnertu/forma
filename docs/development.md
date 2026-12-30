@@ -48,9 +48,9 @@ Each step prints its duration. The installation of a new machine prints three du
 
 `just aur-lock` moves `checks/fixtures/aur.lock` to the AUR head with `--yes`, without a review. It sets `NACRE_AUR_LOCK`, which replaces the lock path of `nacre upgrade aur`. Run it when the fixture declares a new AUR package.
 
-`just check-noctalia` builds, tests and installs the patched Noctalia package with makepkg in an Arch container. It keeps a ccache in `~/.cache/nacre/ccache` unless you give another directory.
+`just check-patched PACKAGE` builds, tests and installs a patched package, `noctalia` or `gnome-keyring`, with makepkg in an Arch container. It keeps a ccache in `~/.cache/nacre/ccache` unless you give another directory.
 
-[`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just check-noctalia` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `NACRE_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes yesterday. Update Flake Lock moves the lock to yesterday each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
+[`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just check-patched` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `NACRE_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes yesterday. Update Flake Lock moves the lock to yesterday each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
 
 ## Workflows
 
@@ -59,24 +59,24 @@ Each step prints its duration. The installation of a new machine prints three du
 | Validate | pushes to `main`, pull requests, request | flake checks, NixOS VM checks, the evaluation of every flake output, installer policy, Hyprland, the WinBoat guest scripts and server on Windows |
 | Test Deployment Lifecycle | deployment changes in pushes to `main` and pull requests, weekly, request | `just container-test` |
 | Test ISO Installation | installer changes in pushes to `main` and pull requests, request | fresh and restore ISO installations; with the `patched_noctalia` input, as in Publish Release, the fresh one builds the patched Noctalia |
-| Build Patched Noctalia | Noctalia and lock changes in pushes to `main` and pull requests, weekly, request | `just check-noctalia` |
+| Build Patched Packages | changes of the patched packages and the lock in pushes to `main` and pull requests, weekly, request | `just check-patched` for each package |
 | Publish Release | a `v*` tag; a request runs the gates only | all four workflows above, then the release |
-| Update Flake Lock | daily for Noctalia, weekly for the rest, request | the Noctalia release of Arch, the flake inputs and `checks/arch.json`; it lands each update that passes the first four workflows |
+| Update Flake Lock | daily for the patched packages, weekly for the rest, request | the Arch releases of Noctalia and gnome-keyring, the flake inputs and `checks/arch.json`; it lands each update that passes the first four workflows |
 
 ## Automatic updates
 
 Update Flake Lock pushes to `main` without a review. It does the first step daily and all steps weekly:
 
-1. It moves the Noctalia pin to the release in Arch `extra`. It drops each patch that the release contains. The other patches must apply without fuzz. A new release waits until the Arch Linux Archive holds it for the date of the next test base.
-2. It updates the flake inputs. A failed Noctalia update does not stop this step.
+1. It moves the pins of Noctalia and gnome-keyring to their releases in Arch `extra`, one after the other. It drops each patch that the release contains. The other patches must apply without fuzz. A new release waits until the Arch Linux Archive holds it for the date of the next test base.
+2. It updates the flake inputs. A failed update of a patched package does not stop this step.
 3. It opens an issue when nixpkgs has a new WinBoat. Nacre pins the WinBoat recipe, so the release waits for a person.
 
 Each update is one commit on a branch `automation/*`. After it lands, Validate runs on `main` to record the passed checks. When a workflow fails two times, `main` stays as it is. An issue then names the failed run, and the next update that lands closes it.
 
-When the tests reject a Noctalia update, or its patches do not fit, the schedule gives one notice. It tries again after one of these events:
+When the tests reject the update of a patched package, or its patches do not fit, the schedule gives one notice. It tries again after one of these events:
 
 - Arch has a new release.
-- `modules/noctalia/` changed.
+- The module of the package, `modules/noctalia/` or `modules/keyring/`, changed.
 - You closed the issue.
 
 To repeat an update at once, run `gh workflow run update-flake-lock.yml`.
@@ -88,10 +88,14 @@ The inputs `matt-pocock-skills`, `obsidian-skills` and `vercel-skills` hold inst
 2. Read the changes of the skills.
 3. Run `just check`, then commit the lock.
 
-When the Noctalia update stops, do the step that the issue names:
+When a release contains every patch of a package, an issue asks you to remove the patched build. Until then, the build follows Arch without a patch.
 
-- A patch does not apply: rebase it onto the new tag and write it to `modules/noctalia/`.
-- Arch changed the PKGBUILD: apply the change to `modules/noctalia/module.nix`. Then set `archPackaging` in `source.json` to the digest in the issue.
+When the update of a patched package stops, do the step that the issue names:
+
+- A patch does not apply: rebase it onto the new tag and write it to the module. If upstream fixed the fault in another way, delete the patch and its name in `source.json`.
+- Arch changed the PKGBUILD: apply the change to `module.nix`. Then set `archPackaging` in `source.json` to the digest in the issue.
+- Arch changed an install script: copy it to the module.
+- Arch changed the epoch: set `archEpoch` in `source.json`.
 
 Push the correction, then start the workflow again.
 

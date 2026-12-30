@@ -1,8 +1,9 @@
 # The patched Noctalia source of both platforms. source.json holds the pin, and
-# scripts/update_noctalia.py moves it to each release of Arch:
+# scripts/update_patched.py moves it to each release of Arch:
 #
 # - version, hash: the upstream tag and its source. Nacre pins them itself, so
 #   the version does not wait for nixpkgs.
+# - archEpoch: the epoch of the Arch package.
 # - archRelease: the Arch package release that the patched package follows.
 # - archPackaging: the digest of Arch's PKGBUILD that module.nix follows,
 #   without its version, release, checksum and comments.
@@ -38,6 +39,7 @@ let
 in
 {
   inherit (pin) version;
+  epoch = toString pin.archEpoch;
   release = "${pin.archRelease}.${toString pin.patchRevision}";
   # The identity of the patched source. The store path of `source` also changes
   # with each nixpkgs, so it would ask for a rebuild of the same source.

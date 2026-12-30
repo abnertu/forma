@@ -1,5 +1,5 @@
-name: Build Patched Noctalia
-# Builds the patched Noctalia package as `nacre upgrade system` does on Arch:
+name: Build Patched Packages
+# Builds each patched package as `nacre upgrade system` does on Arch:
 # makepkg --check on the rendered PKGBUILD in an Arch container.
 on:
   workflow_call:
@@ -14,13 +14,14 @@ on:
       - Justfile
       - lib/**
       - modules/noctalia/**
+      - modules/keyring/**
       - modules/packages/**
       - checks/fixtures/**
       - platforms/arch/**
       - checks/arch.json
       - scripts/arch_pin.py
-      - scripts/build_patched_noctalia.py
-      - .github/workflows/build-patched-noctalia.yml
+      - scripts/build_patched.py
+      - .github/workflows/build-patched-packages.yml
       - .github/actions/install-nix/**
       - .github/actions/delete-replaced-caches/**
   pull_request:
@@ -32,12 +33,20 @@ permissions:
 # Pull requests replace their previous run; every run on main and every
 # called run keeps its own group, so none is lost.
 concurrency:
-  group: build-patched-noctalia-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: build-patched-packages-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build_patched_noctalia:
-    name: Build and Test Patched Noctalia on Arch
+  build_patched_package:
+    name: Build and Test Patched ${{ matrix.title }} on Arch
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: noctalia
+            title: Noctalia
+          - package: gnome-keyring
+            title: gnome-keyring
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -59,21 +68,23 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ccache
-          key: ccache-noctalia-${{ github.run_id }}
-          restore-keys: ccache-noctalia-
+          key: ccache-${{ matrix.package }}-${{ github.run_id }}
+          restore-keys: ccache-${{ matrix.package }}-
 
       - name: Build, Install and Run the Package
-        run: nix run --no-update-lock-file .#just -- check-noctalia "$RUNNER_TEMP/ccache"
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: nix run --no-update-lock-file .#just -- check-patched "$PACKAGE" "$RUNNER_TEMP/ccache"
 
       - name: Save the Compiler Cache
         if: env.SAVE_CACHE == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ccache
-          key: ccache-noctalia-${{ github.run_id }}
+          key: ccache-${{ matrix.package }}-${{ github.run_id }}
 
       - name: Delete Replaced Compiler Caches
         if: env.SAVE_CACHE == 'true'
         uses: ./.github/actions/delete-replaced-caches
         with:
-          prefix: ccache-noctalia-
+          prefix: ccache-${{ matrix.package }}-

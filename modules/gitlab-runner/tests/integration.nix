@@ -57,8 +57,9 @@ let
               inherit configFiles;
             }
             // pkgs.lib.optionalAttrs (enable != null) { inherit enable; };
-            # The patched Noctalia build is not part of the Runner contract.
+            # The patched builds are not part of the Runner contract.
             desktop.noctalia.patch = false;
+            services.gnomeKeyring.patch = false;
           }
           extra
         ];

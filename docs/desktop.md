@@ -69,6 +69,20 @@ gnome-keyring keeps the secrets of the applications and the Git credentials. The
 
 `nacre checkhealth` reports a locked keyring and another Secret Service. If the keyring has an old password, install Seahorse and change the password of the `Login` keyring to your login password. If you do not know the old password, its secrets are lost. Then move `~/.local/share/keyrings` away and restart the session.
 
+### Patched gnome-keyring
+
+gnome-keyring can abort when a program calls it for the first time. The keyring then stays locked until you lock and unlock the session. Until upstream fixes this, Nacre has a patch, which is off by default:
+
+```nix
+services.gnomeKeyring.patch = true;
+```
+
+On Arch, `nacre upgrade system` compiles the package, as it does for [the patched Noctalia](#patched-noctalia). These points differ:
+
+- The running keyring stays open, and the patched one starts with the next session. Log out and in, or restart the machine.
+- The package follows Arch through the daily update of Nacre. To get a new release, run `nacre upgrade self`, then `nacre upgrade system`.
+- A direct `pacman -Syu` can install a newer package of Arch over it. `nacre switch` then stops. Run `nacre upgrade self` and `nacre upgrade system`, or turn the option off.
+
 ### Git credentials
 
 `programs.git.credentialStore` selects where Git Credential Manager keeps the credentials of Git over HTTPS:
