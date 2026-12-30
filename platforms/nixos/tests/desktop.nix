@@ -111,7 +111,9 @@ pkgs.testers.runNixOSTest {
         user("busctl --user call org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.DBus.Properties Get ss org.freedesktop.portal.Settings version")
         backend = user("busctl --user call org.freedesktop.impl.portal.desktop.hyprland /org/freedesktop/portal/desktop org.freedesktop.DBus.Introspectable Introspect")
         assert "org.freedesktop.impl.portal.ScreenCast" in backend, backend
-        machine.sleep(10)
+        # A unit that starts or restarts can still fail.
+        machine.wait_until_succeeds("test -z \"$(systemctl list-jobs --no-legend)\"", timeout=60)
+        machine.wait_until_succeeds("test -z \"$(su - fixture -c '${session} systemctl --user list-jobs --no-legend')\"", timeout=60)
         failed = machine.succeed("systemctl --failed --no-legend --plain") + user("systemctl --user --failed --no-legend --plain")
         assert failed.strip() == "", f"failed units:\n{failed}"
   '';

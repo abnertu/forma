@@ -46,6 +46,8 @@ let
   '';
   helpers = ''
     import json
+    import re
+    import time
 
 
     def in_session(command):
@@ -69,11 +71,40 @@ let
     LOOP = "python3 -I /etc/nix-config/session-lock( --reason idle)?$"
 
 
-    def wait_for_lock():
+    # The background of the lock without a valid theme.
+    OWN_COLOR = "26 27 38"
+    THEME = "/home/fixture/.local/state/nix-config/session-lock-theme"
+
+
+    def corner():
+        """The color in the corner of the screen, or nothing before it has one."""
+        shot = in_session('timeout 5 grim -g "0,0 1x1" -t ppm - | tail -c 3 | od -An -tu1')
+        return " ".join(machine.execute(shot)[1].split())
+
+
+    def wait_for_lock(*colors):
+        """Wait for the surface of the locker, which takes no key before."""
         machine.wait_until_succeeds(f"pgrep -u fixture -f '{LOCKER}'", timeout=120)
         machine.wait_until_succeeds(in_session("hyprctl monitors") + " | grep -q '^Monitor '", timeout=60)
-        # hyprlock needs time for its surface before it takes keys.
-        machine.sleep(4)
+        if not colors:
+            theme = machine.execute(f"cat {THEME}")[1]
+            background = re.findall(r"(?m)^background ([0-9a-f]{6})$", theme)
+            # The theme can come after the start of the locker.
+            colors = (OWN_COLOR, *(" ".join(map(str, bytes.fromhex(b))) for b in background))
+        # A bar of the unlocked desktop can have the same color.
+        machine.wait_until_succeeds(in_session("timeout 5 hyprctl locked") + " | grep -qx true", timeout=60)
+        end = time.monotonic() + 60
+        while (found := corner()) not in colors:
+            assert time.monotonic() < end, f"the corner is {found!r}, not one of {colors}"
+            time.sleep(0.2)
+
+
+    def kill_until_new_lock(pattern):
+        """Kill the processes of `pattern`, and wait for another locker."""
+        old = machine.succeed(f"pgrep -u fixture -f '{LOCKER}'").strip()
+        machine.succeed(f"pkill -KILL -u fixture -f '{pattern}'")
+        machine.wait_until_succeeds(f"pgrep -u fixture -f '{LOCKER}' | grep -vx '{old}'", timeout=60)
+        wait_for_lock()
 
 
     def unlock():
@@ -151,20 +182,15 @@ in
         machine.wait_until_succeeds(in_session("hyprctl -j clients") + " | grep -q ghostty", timeout=60)
 
     with subtest("the lock takes the colors of the Noctalia theme, and its own without them"):
-        theme = "/home/fixture/.local/state/nix-config/session-lock-theme"
-        machine.wait_until_succeeds(f"test $(wc -l <{theme}) -eq 6", timeout=60)
-        own = "26 27 38"
+        machine.wait_until_succeeds(f"test $(wc -l <{THEME}) -eq 6", timeout=60)
         for change, expected in (
-            (f"sed -i 's/^background .*/background 102030/' {theme}", "16 32 48"),
-            (f"sed -i 's/^accent .*/accent $(id)/' {theme}", own),
-            (f"rm {theme}", own),
+            (f"sed -i 's/^background .*/background 102030/' {THEME}", "16 32 48"),
+            (f"sed -i 's/^accent .*/accent $(id)/' {THEME}", OWN_COLOR),
+            (f"rm {THEME}", OWN_COLOR),
         ):
             machine.succeed(change)
             machine.succeed(in_session("systemd-run --user --quiet --collect /etc/nix-config/session-lock"))
-            wait_for_lock()
-            user('grim -g "0,0 1x1" -t ppm /tmp/pixel.ppm')
-            found = machine.succeed("tail -c 3 /tmp/pixel.ppm | od -An -tu1").split()
-            assert " ".join(found) == expected, found
+            wait_for_lock(expected)
             unlock()
 
     with subtest("the notices name each cause, and end with it"):
@@ -220,9 +246,7 @@ in
 
     with subtest("the login password creates and opens the keyring, then the units start"):
         # The locker must fail once without a start of the units.
-        machine.succeed(f"pkill -KILL -u fixture -f '{LOCKER}'")
-        machine.sleep(2)
-        wait_for_lock()
+        kill_until_new_lock(LOCKER)
         assert state("waiting.service") == "activating"
         unlock()
         machine.wait_until_succeeds(in_session("systemctl --user is-active waiting.service"), timeout=10)
@@ -251,16 +275,12 @@ in
         machine.execute(in_session("uwsm stop"))
         wait_for_lock()
         assert_locked()
-        machine.succeed("pkill -KILL -u fixture -f 'bin/Hyprland --watchdog-fd'")
-        machine.sleep(5)
-        wait_for_lock()
+        kill_until_new_lock("bin/Hyprland --watchdog-fd")
         assert_locked()
 
     with subtest("a killed locker comes back, also without the setting of the bundled configuration"):
         user('hyprctl eval "hl.config({ misc = { allow_session_lock_restore = false } })"')
-        machine.succeed(f"pkill -KILL -u fixture -f '{LOCKER}'")
-        machine.sleep(2)
-        wait_for_lock()
+        kill_until_new_lock(LOCKER)
         assert_locked()
 
     with subtest("a locker that cannot start leaves the session locked until the repair"):
@@ -278,7 +298,7 @@ in
         machine.copy_from_host("${
           pkgs.writeText "hyprlock.conf" ownLook.environment.etc."nix-config/hyprlock.conf".text
         }", "/etc/nix-config/hyprlock.conf")
-        wait_for_lock()
+        wait_for_lock("32 48 64")
         machine.screenshot("own-look")
         unlock()
         machine.succeed("mv /root/hyprlock.conf /etc/nix-config/hyprlock.conf")
@@ -317,13 +337,9 @@ in
         assert_locked()
         unlock()
 
-    with subtest("an idle session locks, and a killed locker comes back"):
+    with subtest("an idle session locks"):
         wait_for_lock()
         machine.screenshot("locked-after-idle")
-        assert_locked()
-        machine.succeed(f"pkill -KILL -u fixture -f '{LOCKER}'")
-        machine.sleep(2)
-        wait_for_lock()
         assert_locked()
         unlock()
   '';
