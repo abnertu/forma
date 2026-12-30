@@ -3,10 +3,13 @@
 # tests/test_completions.py checks the bash completion against it.
 
 _nacre_generations() {
-  local profiles=${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles
+  # The profile that `nacre rollback` reads.
+  local profile=nix-config-system
+  [[ -e $NACRE_ROOT/etc/NIXOS ]] && profile=system
   local -a numbers
-  numbers=(${${${(f)"$(print -l $profiles/home-manager-<->-link(N:t))"}#home-manager-}%-link})
-  _describe -t generations 'home generation' numbers
+  numbers=($NACRE_ROOT/nix/var/nix/profiles/$profile-<->-link(N:t))
+  numbers=(${${numbers#$profile-}%-link})
+  _describe -t generations 'system generation' numbers
 }
 
 _nacre() {
@@ -24,8 +27,8 @@ _nacre() {
     'checkhealth:report problems that need attention; changes nothing'
     'packages:list declared, unmanaged and duplicate packages'
     'changes:package changes since the last update'
-    'generations:list home generations'
-    'rollback:activate an earlier home generation'
+    'generations:list system generations'
+    'rollback:switch to an earlier system generation with its home'
     'check:run every flake check'
     'build:build the deployment without activating'
     'ai:prepare the pinned llama.cpp build and models'

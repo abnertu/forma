@@ -22,12 +22,12 @@ class CompletionTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.home = Path(temporary.name)
-        profiles = self.home / ".local/state/nix/profiles"
-        profiles.mkdir(parents=True)
-        for number in (4, 7):
-            (profiles / f"home-manager-{number}-link").symlink_to(self.home)
-
-        self.env = {"HOME": str(self.home), "PATH": os.environ["PATH"], "TERM": "dumb"}
+        self.env = {
+            "HOME": str(self.home),
+            "NACRE_ROOT": str(self.home / "root"),
+            "PATH": os.environ["PATH"],
+            "TERM": "dumb",
+        }
 
     def bash(self, line):
         words = line.split(" ")
@@ -146,10 +146,27 @@ class CompletionTests(unittest.TestCase):
                 self.assertTrue(offered)
                 self.assertEqual(self.zsh(line), offered)
 
-    def test_rollback_offers_existing_generations(self):
-        for shell in (self.bash, self.zsh):
-            with self.subTest(shell.__name__):
-                self.assertEqual(shell("nacre rollback "), {"4", "7"})
+    def test_rollback_offers_the_system_generations_of_the_platform(self):
+        root = self.home / "root"
+        profiles = root / "nix/var/nix/profiles"
+        homes = self.home / ".local/state/nix/profiles"
+        for directory, name, numbers in (
+            (profiles, "nix-config-system", (3, 5)),
+            (profiles, "system", (12, 14)),
+            (homes, "home-manager", (4, 7)),
+        ):
+            directory.mkdir(parents=True, exist_ok=True)
+            for number in numbers:
+                (directory / f"{name}-{number}-link").symlink_to(self.home)
+
+        for platform, offered in (("arch", {"3", "5"}), ("nixos", {"12", "14"})):
+            if platform == "nixos":
+                (root / "etc").mkdir()
+                (root / "etc/NIXOS").touch()
+
+            for shell in (self.bash, self.zsh):
+                with self.subTest(platform=platform, shell=shell.__name__):
+                    self.assertEqual(shell("nacre rollback "), offered)
 
     def test_runner_role_and_repeatable_configuration_files(self):
         (self.home / "frontend.toml").touch()

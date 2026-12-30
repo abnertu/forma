@@ -49,10 +49,12 @@ _nacre() {
     packages) ((position == 0)) && words='--json' ;;
     changes) ((position == 0)) && words='--since' ;;
     rollback)
-      local profiles=${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles link
-      for link in "$profiles"/home-manager-*-link; do
+      # The profile that `nacre rollback` reads.
+      local profile=${NACRE_ROOT:-}/nix/var/nix/profiles/nix-config-system link
+      [[ -e ${NACRE_ROOT:-}/etc/NIXOS ]] && profile=${profile%/*}/system
+      for link in "$profile"-*-link; do
         [[ -L $link ]] || continue
-        link=${link##*/home-manager-}
+        link=${link#"$profile-"}
         words+=" ${link%-link}"
       done
       ;;
