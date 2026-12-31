@@ -5,9 +5,7 @@ native runner directly; production accepts no root/command overrides.
 """
 
 import copy
-import hashlib
 import json
-import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, cast
@@ -29,10 +27,7 @@ from nix_adapter.plan import STYLES, styled
 from nix_adapter.system import (
     check_discard_support,
     get_hostname,
-    get_timezone,
-    is_ntp_synchronized,
     set_hostname,
-    set_timezone,
 )
 from schema import Console, Locale, SystemRequest
 from state import (
@@ -56,31 +51,25 @@ VCONSOLE = "/etc/vconsole.conf"
 LOCALE_GEN = "/etc/locale.gen"
 LOCALE_CONF = "/etc/locale.conf"
 SUPPORTED_LOCALES = "/usr/share/i18n/SUPPORTED"
-LOCALTIME = "/etc/localtime"
 HOSTNAME = "/etc/hostname"
 
 
-# Native commands that convergence of each setting runs.
+# Native commands that the checks and the convergence of each setting run.
 NATIVE_COMMANDS: dict[str, tuple[str, ...]] = {
     "locale": ("locale", "locale-gen"),
     "timeZone": ("timedatectl",),
     "hostname": ("hostnamectl",),
-    "timeSync": ("systemctl", "timedatectl"),
-    "journal": ("systemctl", "systemd-tmpfiles", "journalctl"),
+    "timeSync": ("systemctl",),
+    "journal": ("systemctl",),
     "trim": ("systemctl", "lsblk"),
     "hotspot": ("nmcli", "ip", "iw"),
     "firewall": ("systemctl",),
 }
-# The pending-marker action of each setting.
+# The pending-marker action of each setting that this adapter converges.
 PENDING_ACTIONS = {
     "locale": "locale",
-    "timeZone": "timezone",
     "hostname": "hostname",
-    "timeSync": "timesyncd",
-    "journal": "journald",
     "console": "console",
-    "power": "power",
-    "trim": "trim",
     "hotspot": "hotspot",
 }
 
@@ -201,28 +190,10 @@ class System(BaseAdapter[SystemRequest]):
             "-", "forgot", f" {request}; the native state stays as it is, unmanaged"
         )
 
-    def desired_dropins(self) -> dict[str, str]:
-        """The path of each declared drop-in, by setting name."""
-        d = self.desired
-        paths = {name: dropin_path(name) for name in d["files"]}
-        if d["trim"] is not None:
-            paths["trim"] = TRIM_DROPIN
-
-        return paths
-
-    def record_dropin(self, name: str, path: str, text: str) -> None:
-        self.record(
-            f"dropin:{name}",
-            {"kind": "dropin", "name": name, "path": path, "sha256": digest(text)},
-        )
-
     def declared(self, record: dict[str, Any]) -> bool:
         """Whether the manifest still declares the setting of `record`."""
         d = self.desired
         kind = record["kind"]
-        if kind == "dropin":
-            return record["name"] in self.desired_dropins()
-
         if kind == "hotspot":
             hotspot = d["hotspot"]
             return hotspot is not None and hotspot["connection"] == record["name"]
@@ -230,7 +201,6 @@ class System(BaseAdapter[SystemRequest]):
         setting = {
             "locale": "locale",
             "console": "console",
-            "timezone": "timeZone",
             "hostname": "hostname",
         }.get(kind)
 
@@ -279,9 +249,6 @@ class System(BaseAdapter[SystemRequest]):
             return hotspot_drifted(self, record)
 
         # A run that stopped before its change leaves the value before Nacre.
-        if kind == "timezone":
-            return self.localtime() not in (record["applied"], record["previous"])
-
         if kind == "hostname":
             live = get_hostname(native=self.native)
             return live not in (record["applied"], record["previous"])
@@ -298,73 +265,26 @@ class System(BaseAdapter[SystemRequest]):
         """Raise `Conflict` if a withdrawn record changed since Nacre set it."""
         for key, record in self.withdrawn(purge).items():
             if self.drift(key, record):
-                subject = record.get(
-                    "path", key.partition(":")[0].replace("timezone", "time zone")
-                )
+                subject = record.get("path", key.partition(":")[0])
                 raise Conflict(
                     f"{subject} changed since Nacre set it; restore it, "
                     f"or run `nacre forget {key}` to leave it unmanaged"
                 )
 
-    def withdraw(self, purge: bool = False) -> list[str]:
-        """Return withdrawn settings to their state before Nacre.
+    def withdraw(self, purge: bool = False) -> None:
+        """Return withdrawn settings to their state before Nacre."""
+        for key, record in self.withdrawn(purge).items():
+            if record["kind"] == "hotspot":
+                withdraw_hotspot(self, record)
+            else:
+                self.restore(key, record)
 
-        Return the names of the removed drop-ins.
-        """
-        withdrawn = self.withdrawn(purge)
-        removed = self.withdraw_dropins(list(withdrawn.values()))
-        for key, record in withdrawn.items():
-            self.withdraw_record(key, record)
             self.drop(key)
-
-        return removed
-
-    def withdraw_dropins(self, records: list[dict[str, Any]]) -> list[str]:
-        """Remove withdrawn drop-ins and apply the change; return their names."""
-        removed = [
-            record["name"]
-            for record in records
-            if record["kind"] == "dropin" and self.remove(record["path"])
-        ]
-        if removed:
-            self.systemd.daemon_reload()
-            self.actions += 1
-
-        units = {
-            "timesyncd": "systemd-timesyncd.service",
-            "journald": "systemd-journald.service",
-            "trim": "fstrim.timer",
-        }
-        for name in removed:
-            if name in units:
-                self.run("systemctl", "try-restart", units[name])
-            elif name == "logind":
-                self.result("-", "logind settings apply after the next boot.")
-
-        return removed
-
-    def withdraw_record(self, key: str, record: dict[str, Any]) -> None:
-        """Withdraw one record other than a drop-in."""
-        kind = record["kind"]
-        if kind == "dropin":
-            return
-
-        if kind == "hotspot":
-            withdraw_hotspot(self, record)
-        else:
-            self.restore(key, record)
 
     def restore(self, key: str, record: dict[str, Any]) -> None:
         """Return one withdrawn value or file to its state before Nacre."""
         kind = record["kind"]
-        if kind == "timezone":
-            if record["previous"] is None:
-                target = self.files.path("/etc/localtime", symlink_leaf=True)
-                if target.is_symlink():
-                    target.unlink()
-            elif self.localtime() != record["previous"]:
-                set_timezone(record["previous"], native=self.native)
-        elif kind == "hostname":
+        if kind == "hostname":
             for flag in ("--static", "--transient"):
                 set_hostname(record["previous"], native=self.native, kind=flag)
         elif key == "locale:gen":
@@ -388,11 +308,7 @@ class System(BaseAdapter[SystemRequest]):
         changes: list[Change] = []
         for key, record in self.withdrawn().items():
             kind = record["kind"]
-            if kind == "timezone":
-                changes.append(
-                    Change("~", f"time zone -> {record['previous'] or 'unset'}")
-                )
-            elif kind == "hostname":
+            if kind == "hostname":
                 changes.append(Change("~", f"hostname -> {record['previous']}"))
             elif key == "locale:gen":
                 changes.append(Change("~", f"{record['path']} (remove managed block)"))
@@ -413,16 +329,6 @@ class System(BaseAdapter[SystemRequest]):
 
         return changes
 
-    def boot_id(self) -> str:
-        # A kernel pseudo-file, not a managed path: skip ownership checks.
-        path = self.files.root / "proc/sys/kernel/random/boot_id"
-        return path.read_text() if path.is_file() else ""
-
-    def service(self, name: str, action: str, restart: bool = False) -> None:
-        self.converge_unit(
-            name, restart=restart, before_change=lambda: self.files.mark(action)
-        )
-
     def remove(self, name: str) -> bool:
         path = self.files.path(name)
         if not path.exists():
@@ -437,19 +343,10 @@ class System(BaseAdapter[SystemRequest]):
         return True
 
     def purge(self) -> None:
-        """Withdraw the drop-ins this adapter owns; keep the system's own values.
-
-        The other settings return to their values before Nacre.
-        """
+        """Return every setting to its value before Nacre."""
         self.check_withdrawn(purge=True)
-        removed = self.withdraw(purge=True)
-        print(
-            f"System settings withdrawn: {len(removed)} drop-ins removed; the other "
-            "settings returned to their values before Nacre."
-        )
-
-    def localtime(self) -> str | None:
-        return get_timezone(native=self.native, root=self.files.root)
+        self.withdraw(purge=True)
+        print("System settings returned to their values before Nacre.")
 
     def console(self, desired: Console) -> str:
         values = {"KEYMAP": desired["keymap"]}
@@ -470,13 +367,9 @@ class System(BaseAdapter[SystemRequest]):
         """`path` (locale.conf) with `LANG` set to `lang`."""
         return replace_keys(self.files.read(path), {"LANG": lang}, source=path)
 
-    def trim_dropin(self, content: str) -> tuple[str, str]:
-        """The managed fstrim.timer drop-in and its content.
-
-        Raise `Conflict` if another drop-in sets the timer schedule, or sets
-        `Persistent=` to anything but `false`.
-        """
-        self.files.read(TRIM_DROPIN)  # Validate the target path.
+    def check_trim_dropins(self) -> None:
+        """Raise `Conflict` if a drop-in that Nacre does not own sets the timer
+        schedule, or sets `Persistent=` to anything but `false`."""
         for base in SYSTEMD_BASES:
             directory = self.files.path(base + "/systemd/system/fstrim.timer.d")
             if not directory.exists():
@@ -486,8 +379,6 @@ class System(BaseAdapter[SystemRequest]):
                 name = self.files.system_name(file)
                 if name != TRIM_DROPIN:
                     self.check_trim_override(name)
-
-        return TRIM_DROPIN, content
 
     def check_trim_override(self, name: str) -> None:
         """Raise `Conflict` if drop-in `name` changes TRIM timing or catch-up."""
@@ -620,7 +511,8 @@ class System(BaseAdapter[SystemRequest]):
             )
 
     def check_files(self) -> None:
-        """Read every file that a declared setting rewrites, so conflicts stop here."""
+        """Read every file that a declared setting rewrites or shares, so conflicts
+        stop here. Core writes the drop-ins and the time zone link."""
         d, f = self.desired, self.files
         if (locale := d["locale"]) is not None:
             self.check_supported_locales(locale["generated"])
@@ -628,7 +520,7 @@ class System(BaseAdapter[SystemRequest]):
             self.locale_conf(LOCALE_CONF, locale["lang"])
 
         if d["timeZone"] is not None:
-            self.localtime()
+            self.check_rtc()
 
         if d["hostname"] is not None:
             f.read(HOSTNAME)
@@ -640,7 +532,15 @@ class System(BaseAdapter[SystemRequest]):
             self.console(console)
 
         if d["trim"] is not None:
-            self.trim_dropin(d["trimDropin"])
+            self.check_trim_dropins()
+
+    def check_rtc(self) -> None:
+        """Raise `Conflict` if the hardware clock keeps local time."""
+        show = ("timedatectl", "show", "--property=LocalRTC", "--value")
+        if self.run(*show).stdout.strip() != "no":
+            raise Conflict(
+                "timedatectl reports LocalRTC; a local RTC needs an operator decision"
+            )
 
     def check_supported_locales(self, names: list[str]) -> None:
         """Raise `Conflict` for a name without a UTF-8 line in glibc's list.
@@ -683,9 +583,6 @@ class System(BaseAdapter[SystemRequest]):
         if (console := d["console"]) is not None and installed:
             self.check_console_assets(console)
 
-        if d["power"] is not None and not self.boot_id().strip():
-            raise Conflict("boot identity is unavailable")
-
         if d["trim"] is not None:
             self.check_trim()
             if installed:
@@ -700,20 +597,11 @@ class System(BaseAdapter[SystemRequest]):
         if (locale := d["locale"]) is not None:
             language_changed = self.converge_locale(locale)
 
-        if (zone := d["timeZone"]) is not None:
-            self.converge_timezone(zone)
-
         if (hostname := d["hostname"]) is not None:
             self.converge_hostname(hostname)
 
-        for name, text in d["files"].items():
-            self.converge_dropin(name, text)
-
         if (console := d["console"]) is not None:
             self.converge_console(console)
-
-        if d["trim"] is not None:
-            self.converge_trim()
 
         if (hotspot := d["hotspot"]) is not None:
             Hotspot(self, hotspot).converge()
@@ -771,50 +659,6 @@ class System(BaseAdapter[SystemRequest]):
 
         return changed
 
-    def converge_timezone(self, zone: str) -> None:
-        """Point /etc/localtime at `zone` through timedated."""
-        f = self.files
-        localtime_path = LOCALTIME
-        target = f.path(localtime_path, symlink_leaf=True)
-        expected = "/usr/share/zoneinfo/" + zone
-        previous = (
-            self.records["timezone:zone"]["previous"]
-            if "timezone:zone" in self.records
-            else (self.localtime() if target.is_symlink() else None)
-        )
-        # Record first: a crash after the change still leaves its record.
-        self.record(
-            "timezone:zone",
-            {"kind": "timezone", "name": "zone", "applied": zone, "previous": previous},
-        )
-        matches = target.is_symlink() and os.readlink(target) in (
-            expected,
-            ".." + expected,
-        )
-        if (
-            not matches
-            or self.localtime() != zone
-            or f.pending("timezone")
-            or not f.metadata_matches(localtime_path, symlink=True)
-        ):
-            f.mark("timezone")
-            set_timezone(zone, native=self.native)
-            if not target.is_symlink() and not target.exists():
-                # timedated changes nothing when the zone already matches,
-                # and a missing /etc/localtime already reads as UTC.
-                target.symlink_to(".." + expected)
-
-            self.actions += 1
-            if (
-                self.localtime() != zone
-                or not target.is_symlink()
-                or os.readlink(target) not in (expected, ".." + expected)
-            ):
-                raise Conflict("timezone did not converge")
-
-            self.updates += int(f.repair_metadata(localtime_path, symlink=True))
-            f.clear("timezone")
-
     def converge_hostname(self, hostname: str) -> None:
         """Set the static and transient hostname, and repair /etc/hostname."""
         f = self.files
@@ -850,60 +694,6 @@ class System(BaseAdapter[SystemRequest]):
 
         f.clear("hostname")
 
-    def converge_dropin(self, name: str, text: str) -> None:
-        """Install the drop-in of service `name` and apply it."""
-        f = self.files
-        target = f.dropin(name, text, file_name=DROPIN_FILE)
-        self.record_dropin(name, target, text)
-        if name == "logind":
-            # logind changes wait until reboot; power() reports that.
-            self.power(target, text)
-            return
-
-        self.write(target, text, name)
-        pending = f.pending(name)
-        if name == "timesyncd":
-            self.converge_timesyncd(restart=pending)
-        elif name == "journald":
-            self.converge_journald(restart=pending)
-
-        f.clear(name)
-
-    def converge_timesyncd(self, *, restart: bool) -> None:
-        """Run systemd-timesyncd with its drop-in and report synchronization."""
-        self.service("systemd-timesyncd.service", "timesyncd", restart=restart)
-        if is_ntp_synchronized(native=self.native):
-            print("Time synchronization: synchronized.")
-        else:
-            self.result(
-                "-", "Time synchronization: waiting for network synchronization."
-            )
-
-    def converge_journald(self, *, restart: bool) -> None:
-        """Restart journald when its drop-in changed or it is not active.
-
-        Persistent storage gets its directory first, and stored logs are
-        flushed afterwards. Raise `Conflict` if journald does not come back.
-        """
-        unit = "systemd-journald.service"
-        self.ready_unit(unit)
-        if not restart and self.unit(unit).get("ActiveState") == "active":
-            return
-
-        self.files.mark("journald")
-        journal = self.desired["journal"]
-        storage = journal["storage"] if journal else "auto"
-        if storage == "persistent":
-            self.run("systemd-tmpfiles", "--create", "--prefix=/var/log/journal")
-
-        self.systemd.restart(unit)
-        if storage in ("auto", "persistent"):
-            self.run("journalctl", "--flush")
-
-        self.actions += 1
-        if self.unit(unit).get("ActiveState") != "active":
-            raise Conflict("journald did not become ready")
-
     def converge_console(self, console: Console) -> None:
         """Prepare the console keymap and font for the next boot."""
         f = self.files
@@ -917,22 +707,6 @@ class System(BaseAdapter[SystemRequest]):
         self.record_file("console:vconsole", vconsole_path, original)
         f.clear("console")
 
-    def converge_trim(self) -> None:
-        """Install the TRIM timer drop-in and restart the timer when it changed."""
-        f = self.files
-        d = self.desired
-        path, text = self.trim_dropin(d["trimDropin"])
-        self.record_dropin("trim", path, text)
-        self.write(path, text, "trim")
-        pending = f.pending("trim")
-        if pending:
-            # Disable catch-up, so starting an overdue timer cannot request
-            # an immediate full trim during deployment. Keep native schedule.
-            self.systemd.daemon_reload()
-
-        self.service("fstrim.timer", "trim", restart=pending)
-        f.clear("trim")
-
     def plan(self) -> list[Change]:
         """What converge would change, judged the way converge judges it."""
         self.preflight(installed=True)
@@ -941,23 +715,12 @@ class System(BaseAdapter[SystemRequest]):
         if (locale := d["locale"]) is not None:
             changes += self.plan_locale(locale)
 
-        if (zone := d["timeZone"]) is not None:
-            changes.append(self.plan_timezone(zone))
-
         if (hostname := d["hostname"]) is not None:
             changes.append(self.plan_hostname(hostname))
-
-        for name, text in d["files"].items():
-            changes += self.plan_dropin(name, text)
 
         if (console := d["console"]) is not None:
             vconsole_path = VCONSOLE
             changes.append(self.plan_file(vconsole_path, self.console(console)))
-
-        if d["trim"] is not None:
-            path, text = self.trim_dropin(d["trimDropin"])
-            changes.append(self.plan_file(path, text))
-            changes += self.plan_unit("fstrim.timer")
 
         if (hotspot := d["hotspot"]) is not None:
             changes += Hotspot(self, hotspot).plan()
@@ -986,14 +749,6 @@ class System(BaseAdapter[SystemRequest]):
 
         return changes
 
-    def plan_timezone(self, zone: str) -> Change:
-        """The time zone change, if any."""
-        current = self.localtime()
-        if current != zone or self.files.pending("timezone"):
-            return Change("~", f"time zone {current} -> {zone}")
-
-        return Change("=", f"time zone {current}")
-
     def plan_hostname(self, hostname: str) -> Change:
         """The hostname change, if the static, transient or file name differs."""
         hostname_path = HOSTNAME
@@ -1007,47 +762,3 @@ class System(BaseAdapter[SystemRequest]):
             return Change("~", f"hostname {current} -> {hostname}")
 
         return Change("=", f"hostname {current}")
-
-    def plan_dropin(self, name: str, text: str) -> list[Change]:
-        """The drop-in change of service `name` and the restart it implies."""
-        target = self.files.dropin(name, text, file_name=DROPIN_FILE)
-        change = self.plan_file(target, text)
-        changes = [change]
-        changed = change.kind != "=" or self.files.pending(name)
-        if name == "logind" and change.kind != "=":
-            changes.append(Change("~", "logind settings apply after the next boot"))
-        elif name == "timesyncd":
-            changes += self.plan_unit("systemd-timesyncd.service")
-            if changed:
-                changes.append(Change("~", "restart systemd-timesyncd.service"))
-        elif name == "journald" and changed:
-            changes.append(Change("~", "restart systemd-journald.service"))
-
-        return changes
-
-    def power(self, path: str, text: str) -> None:
-        f = self.files
-        boot = self.boot_id().strip()
-        digest = hashlib.sha256(text.encode()).hexdigest()
-        receipt = f"{boot} {digest}\n"
-        if not f.matches(path, text):
-            f.mark("power", receipt)
-            self.updates += int(f.write(path, text))
-
-        if f.pending("power"):
-            previous = f.read(f.marker("power")).split()
-            if len(previous) != 2:
-                raise Conflict("invalid power pending receipt")
-
-            if previous[0] != boot and previous[1] == digest:
-                f.clear("power")
-            else:
-                # Never restart logind with live sessions. A new desired value
-                # after a failed write also needs a complete boot boundary.
-                if previous[1] != digest:
-                    f.mark("power", receipt)
-
-                self.result(
-                    "-",
-                    "Power event configuration pending: reboot required; desktop inhibitors still apply.",
-                )

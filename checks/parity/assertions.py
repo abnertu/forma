@@ -21,6 +21,11 @@ GC_COMMAND = (
     'printf %s "$cmd" | grep -q -- "--delete-older-than 21d" || '
     'grep -qs -- "--delete-older-than 21d" "$script"'
 )
+# The value that the running logind uses, not the one in its files.
+LID_SWITCH = (
+    "busctl get-property org.freedesktop.login1 /org/freedesktop/login1 "
+    "org.freedesktop.login1.Manager HandleLidSwitch"
+)
 SSHD_SETTINGS = [
     "port 2222",
     "permitrootlogin no",
@@ -54,6 +59,7 @@ CHECKS = {
             "the firewall accepts the SSH port",
             "nft list chain inet nacre input | grep -q 'tcp dport 2222 accept'",
         ),
+        ("logind ignores the lid", f'test "$({LID_SWITCH})" = \'s "ignore"\''),
         ("the GC timer is enabled", "systemctl is-enabled --quiet nix-gc.timer"),
         ("the GC timer runs", "systemctl is-active --quiet nix-gc.timer"),
         ("the GC service removes old generations", GC_COMMAND),
@@ -88,6 +94,10 @@ CHECKS = {
         (
             "the declared SSH key goes away",
             "! grep -rqs snakeoil /etc/ssh/authorized_keys.d",
+        ),
+        (
+            "logind suspends on a closed lid without a boot",
+            f'test "$({LID_SWITCH})" = \'s "suspend"\'',
         ),
         (
             "the GC timer is disabled",

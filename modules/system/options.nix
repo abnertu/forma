@@ -1,4 +1,4 @@
-# Options of the native settings that the system adapter owns. Each section
+# Options of the system settings. Each section
 # has an enable switch: a disabled section leaves the host setting as it is.
 { lib }:
 let

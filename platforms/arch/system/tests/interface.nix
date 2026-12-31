@@ -3,16 +3,14 @@
 # message cases in checks/configuration.nix.
 {
   lib,
-  pkgs,
   inputs,
 }:
 let
   fixtures = import ../../../../checks/lib.nix { inherit inputs lib; };
   evaluate = module: fixtures.evaluate [ module ];
   valid = module: (builtins.tryEval (evaluate module).checked).success;
-  optional = import ../default.nix {
-    inherit lib pkgs;
-    hostName = "fixture";
+  optional = import ../render.nix {
+    inherit lib;
     config =
       (evaluate {
         services.timesyncd.servers = [ "ntp.example.test" ];

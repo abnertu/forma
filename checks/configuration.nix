@@ -543,6 +543,29 @@ assert
   && demo.triggers == null
   && demo.reloads != null
   && !(lib.any (unit: unit.name == "quiet.service") units);
+# A restart of logind can end the sessions, so its settings only reload it.
+# A disabled section leaves nothing to the engine.
+assert
+  let
+    logind =
+      enable:
+      let
+        inherit (evaluate [ { services.logind = { inherit enable; }; } ]) config;
+      in
+      {
+        file = lib.any (entry: entry.name == "systemd/logind.conf.d/60-nix-config.conf") config.arch.etc;
+        unit = lib.findFirst (unit: unit.name == "systemd-logind.service") null config.arch.units;
+      };
+    managed = logind true;
+  in
+  managed.file
+  && managed.unit.reloads != null
+  && managed.unit.triggers == null
+  &&
+    logind false == {
+      file = false;
+      unit = null;
+    };
 assert etcText [ { environment.etc.${mainConf}.text = "plain\n"; } ] mainConf == "plain\n";
 assert
   etcText [ { environment.etc.${mainConf}.text = lib.mkDefault "default\n"; } ] mainConf

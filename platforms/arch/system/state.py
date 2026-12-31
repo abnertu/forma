@@ -19,10 +19,8 @@ ADOPTED = f"{STATE}/adopted"
 VERSION = 1
 # Record kinds that `nacre forget` routes to this adapter.
 KINDS = (
-    "dropin",
     "locale",
     "console",
-    "timezone",
     "hostname",
     "hotspot",
 )
@@ -66,7 +64,7 @@ def load_receipt(files: Files) -> Receipt:
         if kind not in KINDS or key.partition(":")[0] != kind:
             raise Conflict(
                 f"receipt {RECEIPT} has a record {key} that this version does not know; "
-                "uninstall with the Nacre version that wrote it first"
+                "withdraw its setting with the Nacre version that wrote it first"
             )
 
     return cast(Receipt, data)

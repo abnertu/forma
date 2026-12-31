@@ -63,8 +63,8 @@ class SystemManifest(TypedDict):
     # Whether Nacre's nftables firewall is enabled.
     firewall: bool
     hotspot: Hotspot | None
+    # The text of each drop-in that core writes, which other sources must agree with.
     files: dict[str, str]
-    trimDropin: str
 
 
 class SystemRequest(SystemManifest, total=False):

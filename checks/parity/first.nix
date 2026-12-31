@@ -14,6 +14,8 @@
     wantedBy = [ "multi-user.target" ];
   };
   boot.kernel.sysctl."net.ipv4.tcp_fin_timeout" = 37;
+  # The second generation returns to the default, "suspend".
+  services.logind.lidSwitch = "ignore";
   nix.gc = {
     enable = true;
     keepDays = 21;

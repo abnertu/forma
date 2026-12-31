@@ -122,9 +122,8 @@ in
             f"arch.etcReserved lacks {path}"
             for path in (
                 store.PACMAN_CONF, receipts.NIX_CONF,
-                accounts.SYSUSERS, grub.DROPIN, grubpassword.DROPIN, system.TRIM_DROPIN, system.VCONSOLE,
-                system.LOCALE_GEN, system.LOCALE_CONF, system.LOCALTIME,
-                system.HOSTNAME, *drop,
+                accounts.SYSUSERS, grub.DROPIN, grubpassword.DROPIN, system.VCONSOLE,
+                system.LOCALE_GEN, system.LOCALE_CONF, system.HOSTNAME,
             )
             if missing(path, paths["etcReserved"])
         ] + [
@@ -146,7 +145,7 @@ in
       '';
   system-settings-interface =
     assert import ./system/tests/interface.nix {
-      inherit pkgs inputs;
+      inherit inputs;
       inherit (pkgs) lib;
     };
     pkgs.writeText "system-settings-interface" "passed";

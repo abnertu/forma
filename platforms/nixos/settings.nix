@@ -1,6 +1,6 @@
 # The managed native settings. An unmanaged setting keeps the NixOS default.
 { checked, hostName }:
-{ lib, ... }:
+{ config, lib, ... }:
 let
   settings = checked.system.settings;
   present = value: value != null;
@@ -42,6 +42,10 @@ lib.mkMerge [
       HandlePowerKey = power.powerKey;
       HandleLidSwitch = power.lidSwitch;
     };
+    # The logind unit of NixOS ignores a changed logind.conf until the next boot.
+    systemd.services.systemd-logind.reloadTriggers = [
+      config.environment.etc."systemd/logind.conf".source
+    ];
   })
   (lib.mkIf (present settings.trim) {
     services.fstrim.enable = true;

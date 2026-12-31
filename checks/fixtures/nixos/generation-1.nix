@@ -31,6 +31,5 @@
   console.keymap = "de";
   services.timesyncd.servers = [ "time.example.org" ];
   services.journald.systemMaxUseMiB = 64;
-  services.logind.lidSwitch = "ignore";
   users.users.fixture.homeModules = [ ./home.nix ];
 }

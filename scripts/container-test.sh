@@ -542,7 +542,7 @@ fi
 step 'A receipt record of an unknown kind stops the deployment'
 receipt=/var/lib/nix-config/arch/receipts/system.json
 podman exec "$name" cp "$receipt" /tmp/system-receipt.json
-podman exec "$name" sed -i '0,/"records": {/s//"records": {"ufw:allow in 22\/tcp": {"kind": "ufw", "name": "allow in 22\/tcp"},/' "$receipt"
+podman exec "$name" sed -i '0,/"records": {/s//"records": {"dropin:journald": {"kind": "dropin", "name": "journald"},/' "$receipt"
 status=0
 deploy unknown-kind.log || status=$?
 podman exec "$name" cp /tmp/system-receipt.json "$receipt"
@@ -571,6 +571,8 @@ if probe '0 1' podman exec "$name" test -e /etc/systemd/system/nacre-demo.servic
   probe '0 1' podman exec "$name" test -L /etc/nacre-container-link; then
   fail 'a withdrawn file stayed'
 fi
+grep -Fq 'restarted systemd-journald.service, as before Nacre' "$work/withdrawn.log" ||
+  fail 'journald kept its withdrawn configuration'
 if [[ $(podman exec "$name" readlink /etc/nacre-container-adopted) != /usr/share/zoneinfo/UTC ]] ||
   [[ $(podman exec "$name" stat -c %U:%G /etc/nacre-container-adopted) != "$user:wheel" ]]; then
   fail 'the adopted /etc link did not come back with its owner'

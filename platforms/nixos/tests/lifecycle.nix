@@ -228,6 +228,7 @@ pkgs.testers.runNixOSTest {
           assert machine.succeed("readlink -f /run/current-system") == before
 
       with subtest("switch activates the second generation"):
+          logind_pid = machine.succeed("systemctl show -P MainPID systemd-logind.service")
           firewall_invocation = machine.succeed("systemctl show -P InvocationID nacre-firewall.service")
           # The booted test system is not registered; register it as the first generation.
           machine.succeed("nix-env -p /nix/var/nix/profiles/system --set $(readlink -f /run/current-system)")
@@ -242,6 +243,8 @@ pkgs.testers.runNixOSTest {
 
       with subtest("parity: the second generation withdraws each item"):
           parity["check"]("second", machine.execute)
+          # A restarted logind can end the sessions.
+          assert machine.succeed("systemctl show -P MainPID systemd-logind.service") == logind_pid
 
       with subtest("the second generation withdraws and adds items"):
           machine.succeed("systemctl is-active fixture-second.service")

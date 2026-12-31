@@ -1,10 +1,10 @@
 # System settings
 
-The system adapter owns locale, timezone, console, hostname, hotspot and selected native service settings. Core adapters own the remaining native files, units, group memberships, system accounts and kernel parameters. Their Nix-generated manifests define both convergence and uninstall. Home Manager does not own these `/etc` files.
+The system adapter owns the locale, console, hostname and hotspot. The core adapter owns the time zone link, the systemd drop-ins and the remaining native resources. Their Nix-generated manifests define both convergence and uninstall. Home Manager does not own these `/etc` files.
 
 | Options | Native resources |
 | --- | --- |
-| `i18n`, `time`, `console` | Locale, timezone, keymap and font |
+| `i18n`, `time`, `console` | Locale, the link `/etc/localtime`, keymap and font |
 | `networking.hostname`, `networking.hotspot` | Hostname and an existing NetworkManager AP |
 | `services.timesyncd`, `services.journald`, `services.logind`, `services.fstrim`, `services.powerpanel` | Native settings, service state and UPS configuration |
 
@@ -14,12 +14,19 @@ Preflight checks files, ownership, commands and units before mutations. Missing 
 
 When a setting goes away, Nacre returns it to its state before Nacre. The system receipt `/var/lib/nix-config/arch/receipts/system.json` records each change:
 
-- A drop-in goes away. systemd reloads and the service restarts. logind changes apply after the next boot.
-- The locale, console, time zone and hostname get their values before Nacre back. A file that Nacre created goes away.
+- The locale, console and hostname get their values before Nacre back. A file that Nacre created goes away.
 - The `locale.gen` block goes away, and `locale-gen` runs.
 - The hotspot connection gets its properties back. An AP that Nacre brought up goes down. The connection and its credentials stay.
 
-A value that changed since Nacre set it stops the deployment. Restore it, or run `nacre forget <kind>:<name>` to leave it unmanaged. The kinds are `dropin`, `locale`, `console`, `timezone`, `hostname` and `hotspot`.
+A value that changed since Nacre set it stops the deployment. Restore it, or run `nacre forget <kind>:<name>` to leave it unmanaged. The kinds are `locale`, `console`, `hostname` and `hotspot`.
+
+The time zone, timesyncd, journald, logind and fstrim are [files under /etc](native-files.md#files-under-etc) and [system units](native-files.md#system-units). These rules apply when one goes away:
+
+- The time zone link returns to the link or the file before Nacre. Without one, it goes away.
+- The drop-in goes away. journald restarts and logind reloads.
+- `systemd-timesyncd.service` and `fstrim.timer` return to their state before Nacre. A timer that ran before Nacre gets its catch-up back, and this can start an overdue TRIM.
+
+To leave one unmanaged, name its file. Examples are `nacre forget file:systemd/journald.conf.d/60-nix-config.conf` and `nacre forget file:localtime`.
 
 ## Locales
 
@@ -191,6 +198,10 @@ Check address assignment, DNS and internet access from a client. `iw dev <interf
 
 ## Changes and recovery
 
-Adapters compare content, owner and mode before atomic replacement. logind changes wait until reboot. The adapter does not restart an active login session. fstrim keeps the native schedule with catch-up disabled. It refuses conflicting schedules.
+Adapters compare content, owner and mode before atomic replacement. A logind change applies at once through a reload, and open sessions stay. fstrim keeps the native schedule with catch-up disabled. Preflight refuses these conflicts:
+
+- A drop-in from another source that overrides a declared value.
+- Another TRIM schedule or time provider.
+- A hardware clock in local time.
 
 To recover from a failure, follow [Recovery](operation.md#recovery).

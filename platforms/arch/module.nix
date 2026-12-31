@@ -29,7 +29,7 @@ let
     config = config.programs.ai;
     tailscale = config.services.tailscale.enable;
   };
-  # The drop-ins of the system adapter, and the GRUB drop-ins of core.
+  # The drop-ins that the system adapter checks, and the GRUB drop-ins of core.
   dropins = import ./system/dropins.nix;
   dropinDir = name: "systemd/${name}.conf.d";
   trimDir = "systemd/system/fstrim.timer.d";
@@ -73,14 +73,11 @@ let
     # System settings.
     "locale.conf"
     "locale.gen"
-    "localtime"
     "hostname"
     "vconsole.conf"
   ]
   ++ grubDropins
-  ++ map (name: "${dropinDir name}/${dropins.file}") dropins.names
   ++ [
-    "${trimDir}/${dropins.file}"
     # AI.
     aiPaths.caddyMain
     aiPaths.caddySite
@@ -100,7 +97,10 @@ let
   };
 in
 {
-  imports = [ ./assertions.nix ];
+  imports = [
+    ./assertions.nix
+    ./system/module.nix
+  ];
 
   options.arch = {
     paccache.enable = mkOption {

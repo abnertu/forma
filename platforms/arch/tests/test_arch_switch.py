@@ -2010,10 +2010,10 @@ class ArchSwitchTests(unittest.TestCase):
         system.write_text(json.dumps({"files": {}}))
         self.config["adapters"]["system"]["manifest"] = str(system)
         self.write_config()
-        self.invoke("--forget", "dropin:journald")
+        self.invoke("--forget", "console:conf")
         self.assertEqual(self.state["forget_adapter"], "/fixture/system-adapter")
         self.assertEqual(
-            self.state["forget_request"], {"files": {}, "forget": "dropin:journald"}
+            self.state["forget_request"], {"files": {}, "forget": "console:conf"}
         )
         self.state["forget_unknown"] = True
         self.save()
