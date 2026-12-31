@@ -15,6 +15,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
 import time
 import tomllib
@@ -205,8 +206,11 @@ class FormaTests(unittest.TestCase):
     def recorded(self):
         return self.calls.read_text().splitlines() if self.calls.exists() else []
 
-    def run_forma_tty(self, *args, **env):
+    def run_forma_tty(self, *args, size=(0, 0), **env):
+        """Run forma on a terminal of `size` rows and columns; return its exit
+        status and its output."""
         master, slave = pty.openpty()
+        termios.tcsetwinsize(slave, size)
         process = subprocess.Popen(
             [FORMA, *args],
             env=(self.env | env),
@@ -3969,6 +3973,64 @@ class FormaTests(unittest.TestCase):
 
         unrecorded = self.run_forma("checkhealth", **env)
         self.assertIn("pass self to forma.lib.mkFlake", unrecorded.stdout)
+
+    def health_terminal(self):
+        """Return a function that runs checkhealth on a terminal, on a machine
+        with or without a problem, and gives its lines and what follows them."""
+        head, env = self.nixos_machine()
+        self.script(
+            self.root / "bin/noctalia-config",
+            'echo "Noctalia preferences match the declaration"',
+        )
+        self.color_terminal()
+
+        def run(*, problem, size=(40, 100), **changed):
+            env["SYSTEM_REVISION"] = "0" * 40 if problem else head
+            plain = self.run_forma("checkhealth", **env)
+            self.assertEqual("warn" in plain.stdout, problem, plain.stdout)
+            code, output = self.run_forma_tty(
+                "checkhealth", size=size, **(env | changed)
+            )
+            self.assertEqual(code, int(problem))
+            output = ROW.sub("", output)
+            lines = "".join(
+                output.splitlines(keepends=True)[: plain.stdout.count("\n")]
+            )
+            self.assertEqual(without_styles(lines), plain.stdout)
+
+            return output.removeprefix(lines)
+
+        return run
+
+    def test_checkhealth_ends_with_the_figure_of_the_state(self):
+        run = self.health_terminal()
+        for colors in ({}, {"COLORTERM": "truecolor"}):
+            with self.subTest(colors):
+                figures = [run(problem=problem, **colors) for problem in (False, True)]
+                self.assertNotEqual(*figures)
+                for figure in figures:
+                    self.assertTrue(figure.startswith("\n"), figure)
+                    self.assertRegex(figure, "[▀▄]")
+                    self.assertLessEqual(set(without_styles(figure)), set("\n ▀▄"))
+                    for line in figure.splitlines():
+                        self.assertTrue(last_code_resets(line), repr(line))
+
+    def test_checkhealth_prints_no_figure_that_a_terminal_cannot_show(self):
+        run = self.health_terminal()
+        for name, size, changed in (
+            ("16 colors", (40, 100), {"TERM": "linux"}),
+            ("few rows", (10, 100), {}),
+            ("few columns", (200, 10), {}),
+            # Ten lines, six of the figure and three more need 19 rows, but
+            # each line wraps here.
+            ("wrapped lines", (22, 24), {}),
+            ("no size", (0, 0), {}),
+            ("NO_COLOR", (40, 100), {"NO_COLOR": ""}),
+            ("CI", (40, 100), {"CI": "1"}),
+            ("dumb", (40, 100), {"TERM": "dumb"}),
+        ):
+            with self.subTest(name):
+                self.assertEqual(run(problem=False, size=size, **changed), "")
 
 
 if __name__ == "__main__":

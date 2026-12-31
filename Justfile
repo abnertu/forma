@@ -70,13 +70,14 @@ check-patched package ccache=(env("XDG_CACHE_HOME", env("HOME") + "/.cache") + "
 aur-lock:
     FORMA_AUR_LOCK={{ quote(justfile_directory() + "/checks/fixtures/aur.lock") }} nix run {{ quote(justfile_directory()) }}#forma -- --dir {{ quote(justfile_directory()) }} upgrade aur --yes
 
-# Regenerate the references under docs/reference.
+# Regenerate the references under docs/reference and the mascot.
 docs:
     #!/usr/bin/env bash
     set -euo pipefail
     out=$(nix build --no-link --print-out-paths .#docs)
     mkdir -p docs/reference
     install -m 644 "$out"/reference/*.md docs/reference/
+    install -m 644 "$out"/assets/mascot.svg docs/assets/
 
 # Build a deployment without activation.
 build deployment="deployment":

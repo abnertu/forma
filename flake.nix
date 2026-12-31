@@ -103,7 +103,7 @@
           ./checks/container/withdrawn.nix
         ];
       };
-      # Generated references; `just docs` copies them under docs/.
+      # Generated references and the mascot; `just docs` copies them under docs/.
       docs = pkgs.runCommand "forma-docs" { } ''
         mkdir -p "$out/reference"
         cp ${
@@ -121,6 +121,9 @@
             inherit (machinePackages) forma;
           }
         } "$out/reference/cli.md"
+        mkdir "$out/assets"
+        PYTHONPATH=${./lib/cli/forma} ${adapterPython}/bin/python -B -c \
+          'from forma.mascot import svg; print(svg(), end="")' > "$out/assets/mascot.svg"
         cp ${
           pkgs.writeText "packages.md" (
             import ./modules/packages/reference.nix {
@@ -224,10 +227,11 @@
           powershell-source
           source-gate
           ;
-        # A committed reference that differs from its generator is stale.
+        # A committed file that differs from its generator is stale.
         docs-reference = pkgs.runCommand "docs-reference" { } ''
-          if ! diff -ru ${./docs/reference} ${docs}/reference; then
-            echo "docs/reference is stale; run just docs" >&2
+          if ! diff -ru ${./docs/reference} ${docs}/reference ||
+            ! diff -u ${./docs/assets/mascot.svg} ${docs}/assets/mascot.svg; then
+            echo "docs/reference or the mascot is stale; run just docs" >&2
             exit 1
           fi
           touch "$out"

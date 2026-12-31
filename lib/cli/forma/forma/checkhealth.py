@@ -158,9 +158,10 @@ class Checkout:
 def checkhealth(machine: Machine) -> int:
     """Print one line for each check; return 1 if any found a problem.
 
-    On a terminal, a row names the running check.
+    On a terminal, a row names the running check, and the mascot stands below
+    the lines: at rest, or stopped when a check found a problem.
     """
-    # Both load rich, which the other commands do not need.
+    # These load rich, which the other commands do not need.
     from host_engine import Progress
 
     from .look import LOOK
@@ -199,6 +200,7 @@ def checkhealth(machine: Machine) -> int:
         ]
     )
     problems = 0
+    lines: list[str] = []
     with (
         Progress(look=LOOK) as progress,
         progress.task(checks[0][0], transient=True) as task,
@@ -210,8 +212,10 @@ def checkhealth(machine: Machine) -> int:
             state, style = (
                 ("warn", Style.ATTENTION) if finding.problem else ("ok", Style.GOOD)
             )
-            text = hints(finding.problem or finding.fine, sys.stdout)
+            message = finding.problem or finding.fine
+            text = hints(message, sys.stdout)
             padding = " " * (5 - len(state))
+            lines.append(f"{state}{padding} {label:<9} {message}")
             # The row stops for the line, or a redraw could wipe it.
             with task.external_output():
                 print(
@@ -220,7 +224,39 @@ def checkhealth(machine: Machine) -> int:
                     flush=True,
                 )
 
+    for line in closing_figure(lines, stopped=problems > 0):
+        print(line)
+
     return 1 if problems else 0
+
+
+def closing_figure(lines: list[str], *, stopped: bool) -> list[str]:
+    """The figure below `lines` with the empty line before it.
+
+    It is empty for a stream or a terminal that cannot show it, and where it
+    would move a line of `lines` out of the screen.
+    """
+    from host_engine.output import ColorDepth, color_depth
+
+    depth = color_depth(sys.stdout)
+    if depth < ColorDepth.EXTENDED:
+        return []
+
+    from rich.cells import cell_len
+
+    from .mascot import figure, figure_width
+
+    columns, rows = os.get_terminal_size(sys.stdout.fileno())
+    if columns < figure_width(stopped=stopped):
+        return []
+
+    drawing = figure(stopped=stopped, depth=depth)
+    used = sum(max(1, -(-cell_len(line) // columns)) for line in lines)
+    # The empty line, the prompt and one row to spare.
+    if rows < used + len(drawing) + 3:
+        return []
+
+    return ["", *drawing]
 
 
 def check_switch(checkout: Checkout) -> Finding:

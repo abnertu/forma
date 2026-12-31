@@ -192,8 +192,10 @@ On a terminal, the style of a word or a line shows what needs attention:
 | Amber | Forma works. On a terminal with 16 colors, it is cyan | The turning block beside a running task |
 
 A diff in the AUR review shows added lines in green and removed lines in red.
-The turning block is a sign without a word, and it stands beside the name of the task. No other style replaces a word, so plain output holds the same text.
+The turning block and the mascot below `checkhealth` are signs without a word. The block stands beside the name of the task, and the mascot repeats the state of the lines above it. No other style replaces a word, so plain output holds the same text.
 The font of the Linux console has no such block, so that console shows ASCII signs.
+The mascot has its colors when each line above it is `ok`. It is gray and its loose block lies on the ground when a line says `warn`.
+The mascot shows only on a terminal with 256 colors or more, and only when the window has room for it below the lines.
 `NO_COLOR`, `TERM=dumb` and a non-empty `CI` disable the styles.
 Redirected output is plain. The `forma` command decides for stdout and stderr separately.
 A deployment prints its result lines plain if stdout or stderr is redirected, or in verbose mode.
