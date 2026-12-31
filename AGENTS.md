@@ -31,6 +31,7 @@ Forma builds typed machine policy into a fixed Arch deployment with an embedded 
 - A reproducible bug fix gets a regression test.
 - Run throwaway tests freely to check your work.
 - Keep throwaway tests out of the repo unless they meet the bar above.
+- Test the engine in host-engine. A test here covers what Forma adds: its phases and their order, its declarations and its own resources.
 - Tests exercise behavior through the real entry point. They use temporary roots, fake native commands or isolated VMs.
 - Delete a test that does one of these:
   - Restates values copied from source: defaults, package lists, flags, recipe names or help text.

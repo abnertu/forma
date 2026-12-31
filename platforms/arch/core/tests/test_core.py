@@ -29,7 +29,6 @@ runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
 import accounts  # noqa: E402
 import grubpassword  # noqa: E402
-from group import Group  # noqa: E402
 
 GRUB_POLICY = json.loads(Path(sys.argv.pop()).read_text())
 
@@ -202,9 +201,6 @@ class Fake(FakeNative):
         self.grub_native = False
         self.groups = {"wheel"}
         self.units: dict[str, dict[str, bool]] = {}
-        # Socket properties: Accept=yes sockets, Triggers= and restart counts.
-        self.accepting: set[str] = set()
-        self.triggers: dict[str, list[str]] = {}
         self.restarts: collections.Counter[str] = collections.Counter()
         self.reloads: collections.Counter[str] = collections.Counter()
         # systemd gives each start of a unit a new invocation.
@@ -231,7 +227,6 @@ class Fake(FakeNative):
         self.restored: list[str] = []
         # The version that pacman -Q reports for each installed package.
         self.versions: dict[str, str] = {}
-        self.provides: set[str] = set()
         self.required_by: dict[str, list[str]] = {}
         self.dependencies: set[str] = set()
 
@@ -322,14 +317,6 @@ class Fake(FakeNative):
 
         return 0, ""
 
-    def refuses_restart(self, name):
-        """systemd refuses to restart an Accept=no socket while its service runs."""
-        return (
-            name.endswith(".socket")
-            and name not in self.accepting
-            and any(self.unit(other)["active"] for other in self.triggers.get(name, []))
-        )
-
     def gpasswd(self, rest):
         if rest[0] == "--delete":
             self.groups.discard(rest[-1])
@@ -345,22 +332,11 @@ class Fake(FakeNative):
         unit = self.unit(name)
         active = "active" if unit["active"] else "inactive"
         enabled = "enabled" if unit["enabled"] else "disabled"
-        accept = "yes" if name in self.accepting else "no"
 
         return (
             f"LoadState=loaded\nActiveState={active}\nUnitFileState={enabled}\n"
-            f"Accept={accept}\nTriggers={' '.join(self.triggers.get(name, []))}\n"
             f"InvocationID={self.starts[name]}\n"
         )
-
-    def start_on_failure(self, name):
-        """Start the units that the OnFailure= lines name, if `name` did not start."""
-        file = self.root / "etc/systemd/system" / name
-        if not self.unit(name)["active"] and file.is_file():
-            for line in file.read_text().splitlines():
-                if line.startswith("OnFailure="):
-                    for other in line.removeprefix("OnFailure=").split():
-                        self.systemctl(["start", other])
 
     def systemctl(self, rest):
         verb, *units = [value for value in rest if value not in ("--quiet", "--now")]
@@ -379,8 +355,6 @@ class Fake(FakeNative):
             unit["enabled"] = True
         elif verb == "disable":
             unit.update(enabled=False, active=False)
-        elif verb == "restart" and self.refuses_restart(units[0]):
-            return 1, ""
         elif verb in ("start", "restart"):
             module = self.unit_modules.get(units[0])
             unit["active"] = units[0] not in self.stay_inactive and (
@@ -388,7 +362,6 @@ class Fake(FakeNative):
             )
             self.restarts[units[0]] += verb == "restart"
             self.starts[units[0]] += 1
-            self.start_on_failure(units[0])
         elif verb == "stop":
             unit["active"] = False
         elif verb not in ("daemon-reload", "reload"):
@@ -478,7 +451,7 @@ class Fake(FakeNative):
     def pacman(self, rest):
         if rest[:2] == ["-T", "--"]:
             package = rest[2]
-            if package in self.packages | self.provides or any(
+            if package in self.packages or any(
                 name == package for name, _ in self.owners.values()
             ):
                 return 0, ""
@@ -632,6 +605,7 @@ class CoreTests(Harness):
         self.native.calls.clear()
         core = self.deploy()
         self.assertEqual((core.updates, core.actions), (0, 0))
+        self.assertIn("Core converged: 0 files updated", self.output.getvalue())
         self.assertEqual(self.snapshot(), before)
         self.assertFalse(
             any(
@@ -742,25 +716,6 @@ class CoreTests(Harness):
         self.assertEqual(main.read_text(), "operator\n")
         self.assertEqual((self.root / "etc/pacman.conf").read_text(), "[options]\n")
 
-    def test_failed_trigger_restart_is_retried(self):
-        self.deploy()
-        self.manifest["units"][0]["triggers"] = "nm-2"
-        self.native.fail = ("systemctl", "restart", "NetworkManager.service")
-        with self.assertRaises(Conflict):
-            self.deploy()
-
-        self.native.fail = None
-        self.native.calls.clear()
-        self.deploy()
-        self.assertIn(
-            ("systemctl", "restart", "NetworkManager.service"), self.native.calls
-        )
-        self.native.calls.clear()
-        self.deploy()
-        self.assertNotIn(
-            ("systemctl", "restart", "NetworkManager.service"), self.native.calls
-        )
-
     def upgradable(self, **options):
         """NetworkManager supplied by its package at version 1.0, after one deploy."""
         self.manifest["units"][0].update(package="networkmanager", **options)
@@ -812,119 +767,6 @@ class CoreTests(Harness):
         self.upgrade("2.0")
         self.assertEqual(len(self.restarts()), 1)
 
-    def test_an_upgrade_and_a_trigger_change_restart_once(self):
-        self.upgradable()
-        self.upgrade("2.0")
-        self.manifest["units"][0]["triggers"] = "nm-2"
-        self.assertEqual(len(self.restarts()), 1)
-
-    def test_a_failed_upgrade_restart_is_retried(self):
-        self.upgradable()
-        self.upgrade("2.0")
-        self.native.fail = ("systemctl", "restart", "NetworkManager.service")
-        with self.assertRaises(Conflict):
-            self.deploy()
-
-        self.native.fail = None
-        self.assertIn(
-            "~ restart NetworkManager.service (after the upgrade of networkmanager)",
-            self.plan(),
-        )
-        self.assertEqual(len(self.restarts()), 1)
-        self.assertEqual(self.restarts(), [])
-
-    def test_opt_out_cancels_an_upgrade_restart_that_failed(self):
-        self.upgradable()
-        self.upgrade("2.0")
-        self.native.fail = ("systemctl", "restart", "NetworkManager.service")
-        with self.assertRaises(Conflict):
-            self.deploy()
-
-        self.native.fail = None
-        self.manifest["units"][0]["restartIfChanged"] = False
-        self.assertEqual(self.restarts(), [])
-
-    def test_an_upgrade_restarts_the_unit_supplied_by_a_virtual_package(self):
-        self.manifest["units"][0]["package"] = "networkmanager"
-        self.native.provides.add("networkmanager")
-        path = "/usr/lib/systemd/system/NetworkManager.service"
-        self.native.owners[path] = ("networkmanager-custom", "1.0")
-        self.deploy()
-        self.core().record_packages()
-        self.native.owners[path] = ("networkmanager-custom", "2.0")
-        self.assertEqual(len(self.restarts()), 1)
-
-    def test_a_restart_that_ends_the_session_is_not_repeated(self):
-        self.upgradable()
-        self.upgrade("2.0")
-        self.manifest["units"][0]["triggers"] = "nm-2"
-        run = self.native.run
-
-        def session_ends(*args, **kwargs):
-            result = run(*args, **kwargs)
-            if args == ("systemctl", "restart", "NetworkManager.service"):
-                raise SystemExit(129)
-
-            return result
-
-        with (
-            patch.object(self.native, "run", side_effect=session_ends),
-            self.assertRaises(SystemExit),
-        ):
-            self.deploy()
-
-        self.assertEqual(self.restarts(), [])
-
-    def test_an_upgrade_restarts_nothing_that_is_stopped_opted_out_or_withdrawn(self):
-        cases = {
-            "opted out": lambda: None,
-            "started by converge": lambda: self.native.unit(
-                "NetworkManager.service"
-            ).update(active=False),
-            "withdrawn": lambda: self.manifest["units"].pop(0),
-        }
-        for case, change in cases.items():
-            with self.subTest(case):
-                self.setUp()
-                self.manifest["units"][0]["triggers"] = None
-                self.upgradable(restartIfChanged=case != "opted out")
-                self.upgrade("2.0")
-                withdrawn = self.manifest["units"][0]
-                change()
-                self.assertEqual(self.restarts(), [])
-                if case == "withdrawn":
-                    self.manifest["units"].insert(0, withdrawn)
-
-                self.manifest["units"][0]["restartIfChanged"] = True
-                self.native.unit("NetworkManager.service")["active"] = True
-                self.upgrade("3.0", record=False)
-                self.assertEqual(self.restarts(), [])
-
-    def test_an_upgrade_skips_a_unit_that_does_not_run(self):
-        self.manifest["units"].append(
-            unit("pwrstatd.service", start=False, package="powerpanel")
-        )
-        self.native.packages.add("powerpanel")
-        self.deploy()
-        self.core().record_packages()
-        self.native.versions["powerpanel"] = "2.0"
-        self.assertEqual(self.restarts("pwrstatd.service"), [])
-        self.native.unit("pwrstatd.service")["active"] = True
-        self.native.versions["powerpanel"] = "3.0"
-        self.assertEqual(self.restarts("pwrstatd.service"), [])
-
-    def test_plan_lists_a_pending_upgrade_restart(self):
-        self.upgradable()
-        self.upgrade("2.0")
-        self.assertIn(
-            "~ restart NetworkManager.service (after the upgrade of networkmanager)",
-            self.plan(),
-        )
-        self.manifest["units"][0]["restartIfChanged"] = False
-        self.assertFalse(
-            any("after the upgrade" in line for line in self.plan()), self.plan()
-        )
-
     def test_failed_initramfs_is_retried_and_a_missing_image_rebuilt(self):
         self.native.fail = ("mkinitcpio",)
         with self.assertRaises(Conflict):
@@ -948,53 +790,6 @@ class CoreTests(Harness):
         self.assertEqual(main.stat().st_mode & 0o777, 0o644)
         self.assertEqual(self.native.sysctl["net.ipv4.ip_forward"], "1")
         self.assertTrue(self.native.unit("libvirtd.socket")["active"])
-
-    def test_unit_that_stays_inactive_after_start_fails_with_its_name(self):
-        self.native.stay_inactive.add("libvirtd.socket")
-        with self.assertRaisesRegex(
-            Conflict, "libvirtd.socket did not become enabled and active"
-        ):
-            self.deploy()
-
-    def test_trigger_change_restarts_only_a_running_unit(self):
-        self.manifest["units"].append(
-            unit("pwrstatd.service", start=False, triggers="p-1")
-        )
-        self.deploy()
-        self.native.unit("NetworkManager.service")["active"] = True
-        for item in self.manifest["units"]:
-            item["triggers"] = item["triggers"] and item["triggers"] + "-new"
-
-        self.native.calls.clear()
-        self.deploy()
-        restarts = [
-            call for call in self.native.calls if call[:2] == ("systemctl", "restart")
-        ]
-        self.assertEqual(restarts, [("systemctl", "restart", "NetworkManager.service")])
-
-    def test_unit_started_now_is_not_restarted_and_a_running_one_without_hash_is(self):
-        self.native.calls.clear()
-        self.deploy()
-        restarts = [
-            call
-            for call in self.native.calls
-            if call[:2] == ("systemctl", "restart") and "nix-daemon" not in call[2]
-        ]
-        self.assertEqual(restarts, [])
-        receipt = self.root / "var/lib/nix-config/arch/receipts/core.json"
-        data = json.loads(receipt.read_text())
-        data["triggers"] = {}
-        receipt.write_text(json.dumps(data))
-        self.native.calls.clear()
-        self.deploy()
-        self.assertIn(
-            ("systemctl", "restart", "NetworkManager.service"), self.native.calls
-        )
-        self.native.calls.clear()
-        self.deploy()
-        self.assertNotIn(
-            ("systemctl", "restart", "NetworkManager.service"), self.native.calls
-        )
 
     def test_unterminated_block_fails_preflight_without_writes(self):
         path = self.root / "etc/mkinitcpio.conf"
@@ -1147,46 +942,6 @@ class EtcHarness(Harness):
 class EtcTests(EtcHarness):
     """environment.etc entries: receipts, adoption, withdrawal and recovery."""
 
-    def test_entry_gets_its_mode_group_and_record(self):
-        gid = os.getgid()
-        (self.root / "etc/group").write_text(f"root:x:{gid + 1}:\ndemo:x:{gid}:\n")
-        self.manifest["etc"] = [entry("foo/bar.conf", "x\n", mode="0640", group="demo")]
-        self.manifest["blocks"] = []
-        self.deploy()
-        info = self.path("foo/bar.conf").stat()
-        self.assertEqual(self.path("foo/bar.conf").read_text(), "x\n")
-        self.assertEqual((info.st_mode & 0o777, info.st_gid), (0o640, gid))
-        record = self.receipt()["records"]["file:foo/bar.conf"]
-        self.assertEqual(record["sha256"], hashlib.sha256(b"x\n").hexdigest())
-        self.assertEqual(
-            (record["mode"], record["uid"], record["gid"]), ("0640", os.getuid(), gid)
-        )
-        self.assertEqual(self.deploy().updates, 0)
-
-    def test_differing_unmanaged_file_needs_adopt(self):
-        self.existing("hosts", "operator\n")
-        self.manifest["etc"] = [entry("hosts", "forma\n", adopt=False)]
-        with self.assertRaisesRegex(Conflict, "/etc/hosts .*adopt"):
-            self.core().preflight()
-
-        self.assertEqual(self.path("hosts").read_text(), "operator\n")
-
-    def test_adoption_saves_the_original_and_withdrawal_restores_it(self):
-        self.existing("hosts", "operator\n")
-        self.path("hosts").chmod(0o600)
-        self.manifest["etc"] = [entry("hosts", "forma\n", adopt=True)]
-        self.deploy()
-        self.assertEqual(self.path("hosts").read_text(), "forma\n")
-        self.assertIn("operator", self.original("hosts").read_text())
-        self.assertEqual(self.original("hosts").stat().st_mode & 0o777, 0o600)
-        self.manifest["etc"] = []
-        self.native.calls.clear()
-        self.deploy()
-        self.assertEqual(self.path("hosts").read_text(), "operator\n")
-        self.assertEqual(self.path("hosts").stat().st_mode & 0o777, 0o600)
-        self.assertFalse(self.original("hosts").exists())
-        self.assertNotIn("file:hosts", self.receipt()["records"])
-
     def test_locked_mirrorlist_changes_before_the_package_transaction(self):
         name = "pacman.d/mirrorlist"
         self.existing(name, "Server = https://mirror.example/$repo/os/$arch\n")
@@ -1204,33 +959,6 @@ class EtcTests(EtcHarness):
         core.preflight()
         core.repositories()
         self.assertIn("mirror.example", self.path(name).read_text())
-
-    def test_identical_file_is_adopted_without_adopt_and_kept_on_withdrawal(self):
-        self.existing("hosts", "same\n")
-        self.manifest["etc"] = [entry("hosts", "same\n", adopt=False)]
-        self.deploy()
-        self.manifest["etc"] = []
-        self.deploy()
-        self.assertEqual(self.path("hosts").read_text(), "same\n")
-
-    def test_created_file_is_removed_on_withdrawal(self):
-        self.manifest["etc"] = [entry("new.conf", "x\n")]
-        self.deploy()
-        self.manifest["etc"] = []
-        self.deploy()
-        self.assertFalse(self.path("new.conf").exists())
-        self.assertEqual(self.receipt()["records"], {})
-
-    def test_package_file_created_after_preflight_is_adopted(self):
-        self.manifest["etc"] = [entry("pwrstatd.conf", "forma\n", adopt=False)]
-        core = self.core()
-        core.preflight()
-        self.existing("pwrstatd.conf", "package default\n")
-        self.native.owners["/etc/pwrstatd.conf"] = ("powerpanel", "1.4")
-        core.repositories()
-        core.converge()
-        self.assertEqual(self.path("pwrstatd.conf").read_text(), "forma\n")
-        self.assertIn("package default", self.original("pwrstatd.conf").read_text())
 
     def test_other_file_created_after_preflight_is_runtime_drift(self):
         self.manifest["etc"] = [entry("hosts", "forma\n", adopt=False)]
@@ -1251,55 +979,6 @@ class EtcTests(EtcHarness):
             self.core().preflight()
 
         self.assertEqual(self.path("new.conf").read_text(), "edited\n")
-
-    def test_missing_withdrawn_file_drops_its_record(self):
-        self.manifest["etc"] = [entry("new.conf", "x\n")]
-        self.deploy()
-        self.path("new.conf").unlink()
-        self.manifest["etc"] = []
-        self.deploy()
-        self.assertEqual(self.receipt()["records"], {})
-
-    def test_restore_warns_when_the_package_changed_since_adoption(self):
-        self.existing("pwrstatd.conf", "package default\n")
-        self.native.owners["/etc/pwrstatd.conf"] = ("powerpanel", "1.4")
-        self.manifest["etc"] = [entry("pwrstatd.conf", "forma\n")]
-        self.deploy()
-        self.native.owners["/etc/pwrstatd.conf"] = ("powerpanel", "1.5")
-        self.manifest["etc"] = []
-        self.deploy()
-        self.assertEqual(self.path("pwrstatd.conf").read_text(), "package default\n")
-        self.assertIn("predates powerpanel 1.5", self.output.getvalue())
-
-    def test_edited_declared_file_is_overwritten_and_planned_as_drift(self):
-        self.manifest["etc"] = [entry("new.conf", "x\n")]
-        self.deploy()
-        self.path("new.conf").write_text("edited\n")
-        self.assertIn("~ /etc/new.conf (drifted, overwrite)", self.plan())
-        self.deploy()
-        self.assertEqual(self.path("new.conf").read_text(), "x\n")
-
-    def test_plan_names_adoptions_restores_and_removals_without_content(self):
-        self.existing("hosts", "operator\n")
-        self.manifest["etc"] = [
-            entry("hosts", "declared-text\n"),
-            entry("new.conf", "x\n"),
-        ]
-        self.assertIn("~ /etc/hosts (adopt, save original)", self.plan())
-        self.deploy()
-        self.manifest["etc"] = []
-        lines = self.plan()
-        self.assertTrue(
-            any(
-                line.startswith("~ /etc/hosts (restore original from ")
-                for line in lines
-            ),
-            lines,
-        )
-        self.assertIn("~ /etc/new.conf (withdrawn, remove)", lines)
-        self.assertFalse(
-            any("operator" in line or "declared-text" in line for line in lines)
-        )
 
     def test_interrupted_write_keeps_the_pre_forma_original(self):
         self.deploy()
@@ -1363,6 +1042,24 @@ class EtcTests(EtcHarness):
         self.deploy()
         self.assertFalse(self.path(name).exists())
 
+    def test_lost_receipt_identical_source_and_link_are_forma_s(self):
+        blob = self.root / "blob"
+        blob.write_bytes(b"\x00binary\xff\xfe\n")
+        self.manifest["etc"] = [
+            entry("blob.bin", None, source=str(blob)),
+            entry("zone", None, target="/usr/share/zoneinfo/UTC"),
+        ]
+        self.deploy()
+        (self.root / STATE / "receipts/core.json").unlink()
+        lines = self.plan()
+        self.assertIn("~ /etc/blob.bin (adopt as Forma's)", lines)
+        self.assertIn("~ /etc/zone (adopt as Forma's)", lines)
+        self.deploy()
+        self.manifest["etc"] = []
+        self.deploy()
+        self.assertFalse(os.path.lexists(self.path("blob.bin")))
+        self.assertFalse(os.path.lexists(self.path("zone")))
+
     def test_lost_receipt_plan_names_identical_text_as_forma_created(self):
         self.deploy()
         (self.root / STATE / "receipts/core.json").unlink()
@@ -1404,524 +1101,23 @@ class EtcTests(EtcHarness):
             if call[:1] == ("systemctl",) and call[1] in verbs
         ]
 
-    def test_authored_unit_is_written_reloaded_enabled_and_started(self):
-        self.manifest["etc"] = [
-            entry("systemd/system/demo.service", "[Service]\n", unit="demo.service")
-        ]
-        self.manifest["units"] = [unit("demo.service")]
-        self.deploy()
-        self.assertTrue(self.path("systemd/system/demo.service").is_file())
-        self.assertEqual(
-            self.native.unit("demo.service"), {"enabled": True, "active": True}
-        )
-        self.assertEqual(
-            self.systemctl("daemon-reload"), [("systemctl", "daemon-reload")]
-        )
-        first = self.native.calls.index(("systemctl", "daemon-reload"))
-        self.assertLess(
-            first, self.native.calls.index(("systemctl", "enable", "demo.service"))
-        )
-
-    def test_changed_authored_unit_restarts_unless_restart_if_changed_is_off(self):
-        name = "systemd/system/demo.service"
-        self.manifest["units"] = [unit("demo.service")]
-        for restart, expected in ((True, 1), (False, 0)):
-            with self.subTest(restart=restart):
-                self.manifest["etc"] = [
-                    entry(
-                        name,
-                        f"[Service]\n# {restart}\n",
-                        unit="demo.service",
-                        restartIfChanged=restart,
-                    )
-                ]
-                self.deploy()
-                self.manifest["etc"][0]["text"] += "# changed\n"
-                self.native.calls.clear()
-                self.deploy()
-                self.assertEqual(len(self.systemctl("daemon-reload")), 1)
-                self.assertEqual(
-                    len(self.systemctl("restart"))
-                    - len(
-                        [c for c in self.systemctl("restart") if "nix-daemon" in c[2]]
-                    ),
-                    expected,
-                )
-
-    def test_core_and_a_group_keep_their_records_and_pending_work_apart(self):
+    def test_new_packet_filter_starts_before_the_old_one_goes(self):
         def declare(name):
-            path = f"systemd/system/{name}"
-            return {
-                "etc": [entry(path, "[Service]\n", unit=name)],
-                "units": [unit(name, triggers="t-1", reloads="r-1")],
-            }
-
-        self.manifest.update(declare("core.service"))
-        group = {
-            "group": "demo",
-            "label": "Demo",
-            "assets": None,
-            "checks": [],
-            "coreUnits": [],
-            "serve": [],
-            **declare("group.service"),
-        }
-
-        def converge_group():
-            adapter = Group(group, self.files, self.native)
-            adapter.withdraw_undeclared()
-            adapter.converge()
-
-        def state(owner):
-            directory = self.root / STATE
-            markers = [
-                path
-                for path in directory.glob("*.pending")
-                if path.name.startswith("demo-") == (owner == "group-demo")
+            text = "[Unit]\nBefore=network-pre.target\n"
+            self.manifest["etc"] = [
+                entry(f"systemd/system/{name}.service", text, unit=f"{name}.service")
             ]
-            receipt = directory / f"receipts/{owner}.json"
+            self.manifest["units"] = [unit(f"{name}.service")]
 
-            return {path.name: path.read_text() for path in [receipt, *markers]}
-
+        declare("old")
         self.deploy()
-        converge_group()
-        for prefix in ("", "demo-"):
-            unit_name = "group.service" if prefix else "core.service"
-            for action in ("restart", "reload", "upgrade"):
-                self.marker(f"{prefix}{action}-{unit_name}").write_text("")
-
-            self.marker(f"{prefix}units").write_text("")
-
-        core, demo = state("core"), state("group-demo")
-        converge_group()
-        self.assertEqual(state("core"), core)
-        self.marker("demo-restart-group.service").write_text("")
-        demo = state("group-demo")
-        self.deploy()
-        self.assertEqual(state("group-demo"), demo)
-
-    def test_plan_lists_the_start_of_a_unit_that_changes_its_owner(self):
-        empty = {
-            "group": "demo",
-            "label": "Demo",
-            "assets": None,
-            "checks": [],
-            "coreUnits": [],
-            "serve": [],
-            "etc": [],
-            "units": [],
-        }
-        owned = {**empty, "units": [unit("proxy.service", reloads="r-1")]}
-        takeover = "~ enable and start proxy.service after its earlier owner"
-
-        def deploy(core, group):
-            """Plan and deploy both; return the lines about the unit."""
-            self.manifest["units"] = core
-            adapter = Group(group, self.files, self.native)
-            changes = [f"{change.kind} {change.text}" for change in adapter.plan()]
-            lines = [line for line in self.plan() + changes if "proxy.service" in line]
-            Group(group, self.files, self.native).withdraw_undeclared()
-            self.deploy()
-            Group(group, self.files, self.native).converge()
-
-            return [line for line in lines if "start" in line or "reload" in line]
-
-        deploy([], owned)
-        self.assertEqual(deploy([unit("proxy.service")], empty), [takeover])
-        self.assertTrue(self.native.unit("proxy.service")["active"])
-        self.assertEqual(deploy([], owned), [takeover])
-        self.assertTrue(self.native.unit("proxy.service")["active"])
-        # A unit that someone stopped has one start in the plan, not two.
-        self.native.unit("proxy.service")["active"] = False
-        self.assertEqual(deploy([unit("proxy.service")], empty), [takeover])
-
-    def test_plan_lists_what_a_changed_unit_file_does_to_its_running_unit(self):
-        name = "systemd/system/demo.service"
-        restart = "~ restart demo.service (unit file changed)"
-        reload = "~ reload demo.service (unit file changed)"
-        cases = (
-            ("restart", True, None, True, [restart]),
-            ("reload", False, "r-1", True, [reload]),
-            ("opted out", False, None, True, []),
-            ("stopped", True, None, False, []),
-        )
-        for case, restarts, reloads, running, expected in cases:
-            with self.subTest(case=case):
-                self.manifest["units"] = [
-                    unit("demo.service", start=False, reloads=reloads)
-                ]
-                self.manifest["etc"] = [
-                    entry(
-                        name,
-                        "[Service]\n",
-                        unit="demo.service",
-                        restartIfChanged=restarts,
-                    )
-                ]
-                self.deploy()
-                self.native.unit("demo.service")["active"] = running
-                self.manifest["etc"][0]["text"] += f"# {case}\n"
-                listed = [
-                    line
-                    for line in self.plan()
-                    if line.startswith(("~ restart demo", "~ reload demo"))
-                ]
-                self.assertEqual(listed, expected)
-
-    def test_reload_triggers_reload_a_running_unit_and_never_restart_it(self):
-        name = "systemd/system/demo.service"
-        self.manifest["units"] = [unit("demo.service", reloads="r-1")]
-        self.manifest["etc"] = [
-            entry(name, "[Service]\n", unit="demo.service", restartIfChanged=False)
-        ]
-        self.deploy()
-        self.assertEqual(self.native.reloads["demo.service"], 0)
-        # A changed trigger reloads; a changed file reloads too.
-        for change in ("triggers", "file"):
-            with self.subTest(change=change):
-                if change == "triggers":
-                    self.manifest["units"][0]["reloads"] += "-new"
-                    self.assertIn(
-                        "~ reload demo.service (reload triggers changed)", self.plan()
-                    )
-                else:
-                    self.manifest["etc"][0]["text"] += "# changed\n"
-
-                before = self.native.reloads["demo.service"]
-                self.deploy()
-                self.assertEqual(self.native.reloads["demo.service"], before + 1)
-                self.assertEqual(self.native.restarts["demo.service"], 0)
-                self.deploy()
-                self.assertEqual(self.native.reloads["demo.service"], before + 1)
-
-        # A restart trigger restarts and applies the reload trigger with it.
-        self.manifest["units"][0].update(triggers="t-1", reloads="r-2")
-        self.deploy()
-        self.assertEqual(self.native.restarts["demo.service"], 1)
-        self.assertEqual(self.native.reloads["demo.service"], 2)
-
-    def socket(self, name="demo.socket", accept=False, text="[Socket]\n"):
-        """A running authored socket whose service runs; returns the service."""
-        service = "demo@1.service" if accept else "demo.service"
-        self.manifest["units"] = [unit(name)]
-        self.manifest["etc"] = [entry(f"systemd/system/{name}", text, unit=name)]
-        self.deploy()
-        if accept:
-            self.native.accepting.add(name)
-
-        self.native.triggers[name] = [service]
-        self.native.unit(service)["active"] = True
-
-        return service
-
-    def test_changed_socket_restarts_with_its_running_service(self):
-        service = self.socket()
-        self.manifest["etc"][0]["text"] += "# changed\n"
-        self.deploy()
-        self.assertTrue(self.native.unit("demo.socket")["active"])
-        self.assertTrue(self.native.unit(service)["active"])
-        self.assertFalse(self.marker("restart-demo.socket").exists())
-
-    def test_changed_accepting_socket_restarts_and_keeps_its_connections(self):
-        instance = self.socket(accept=True)
-        self.manifest["etc"][0]["text"] += "# changed\n"
-        self.deploy()
-        self.assertEqual(self.native.restarts["demo.socket"], 1)
-        self.assertTrue(self.native.unit(instance)["active"])
-
-    def test_interrupted_socket_restart_starts_the_saved_service(self):
-        service = self.socket()
-        self.native.unit("demo.socket")["active"] = False
-        self.native.unit(service)["active"] = False
-        self.marker("restart-demo.socket").write_text(f'["{service}"]\n')
-        self.deploy()
-        self.assertTrue(self.native.unit("demo.socket")["active"])
-        self.assertTrue(self.native.unit(service)["active"])
-        self.assertEqual(self.native.restarts["demo.socket"], 0)
-        self.assertFalse(self.marker("restart-demo.socket").exists())
-
-    def test_withdrawn_socket_after_an_interrupted_restart(self):
-        """The saved service starts again only beside a socket from before Forma."""
-        marker = self.marker("restart-demo.socket")
-        for before in (True, False):
-            with self.subTest(before=before):
-                socket = self.native.unit("demo.socket")
-                service = self.native.unit("demo.service")
-                socket.update(enabled=before, active=before)
-                self.native.triggers["demo.socket"] = ["demo.service"]
-                self.manifest["units"] = [unit("demo.socket", triggers="t-1")]
-                self.deploy()
-                # A restart that stopped after its stops.
-                socket["active"] = service["active"] = False
-                marker.write_text('["demo.service"]\n')
-                self.manifest["units"] = []
-                planned = "~ restart demo.socket, as before Forma" in self.plan()
-                self.assertEqual(planned, before)
-                self.deploy()
-                self.assertEqual(socket, {"enabled": before, "active": before})
-                self.assertEqual(service["active"], before)
-                self.assertFalse(marker.exists())
-
-    def test_withdrawn_authored_socket_after_an_interrupted_restart_stays_away(self):
-        service = self.socket()
-        self.native.unit("demo.socket")["active"] = False
-        self.native.unit(service)["active"] = False
-        self.marker("restart-demo.socket").write_text(f'["{service}"]\n')
-        self.manifest["units"] = self.manifest["etc"] = []
-        self.deploy()
-        self.assertFalse(self.native.unit("demo.socket")["active"])
-        self.assertFalse(self.marker("restart-demo.socket").exists())
-
-    def test_plan_names_the_service_that_a_socket_restart_stops(self):
-        self.socket()
-        self.marker("restart-demo.socket").write_text("")
-        self.assertIn("~ restart demo.socket and its service (pending)", self.plan())
-        self.native.unit("demo.service")["active"] = False
-        self.assertIn("~ restart demo.socket (pending)", self.plan())
-
-    def test_changed_timer_and_path_restart_like_services(self):
-        names = ("demo.timer", "demo.path")
-        self.manifest["units"] = [unit(name) for name in names]
-        self.manifest["etc"] = [
-            entry(f"systemd/system/{name}", "[Unit]\n", unit=name) for name in names
-        ]
-        self.deploy()
-        for item in self.manifest["etc"]:
-            item["text"] += "# changed\n"
-
-        self.deploy()
-        for name in names:
-            self.assertEqual(self.native.restarts[name], 1, name)
-
-    def test_withdrawn_authored_unit_stops_before_its_file_goes(self):
-        name = "systemd/system/demo.service"
-        self.manifest["etc"] = [entry(name, "[Service]\n", unit="demo.service")]
-        self.manifest["units"] = [unit("demo.service")]
-        self.deploy()
-        self.manifest["etc"] = []
-        self.manifest["units"] = []
-        self.native.calls.clear()
-        self.deploy()
-        self.assertEqual(
-            self.native.unit("demo.service"), {"enabled": False, "active": False}
-        )
-        self.assertFalse(self.path(name).exists())
-        self.assertLess(
-            self.native.calls.index(("systemctl", "disable", "--now", "demo.service")),
-            self.native.calls.index(("systemctl", "daemon-reload")),
-        )
-
-    def packet_filter(self, name, source=None):
-        """Declare one unit that loads /etc/NAME.nft before the network.
-
-        On failure it starts a unit that loads /etc/NAME-fallback.nft. With
-        `source`, that file holds the text of the first unit.
-        """
-        service, fallback = f"{name}.service", f"{name}-fallback.service"
-        text = (
-            f"[Unit]\nBefore=network-pre.target\nOnFailure={fallback}\n"
-            f"[Service]\nExecStart=nft -f /etc/{name}.nft\n"
-        )
-        if source is not None:
-            source.write_text(text)
-
-        # The fallback first: withdrawal must not follow the order of the entries.
-        self.manifest["etc"] = [
-            entry(f"{name}-fallback.nft", "table\n"),
-            entry(f"{name}.nft", "table\n"),
-            entry(
-                f"systemd/system/{fallback}",
-                f"[Service]\nExecStart=nft -f /etc/{name}-fallback.nft\n",
-                unit=fallback,
-            ),
-            entry(
-                f"systemd/system/{service}",
-                text if source is None else None,
-                unit=service,
-                source=source and str(source),
-            ),
-        ]
-        self.manifest["units"] = [
-            {**unit(service, reloads="r-1"), "reloadFiles": [f"{name}.nft"]},
-            {
-                **unit(fallback, start=False, reloads="r-1"),
-                "reloadFiles": [f"{name}-fallback.nft"],
-            },
-        ]
-
-    def filter_files(self, name):
-        """The files of `packet_filter` that exist."""
-        return [
-            path
-            for path in (
-                f"{name}.nft",
-                f"{name}-fallback.nft",
-                f"systemd/system/{name}.service",
-                f"systemd/system/{name}-fallback.service",
-            )
-            if self.path(path).exists()
-        ]
-
-    def test_renamed_packet_filter_starts_before_the_old_one_stops(self):
-        for old, new, source in (
-            ("one", "two", None),
-            ("two", "three", self.root / "three.service"),
-        ):
-            with self.subTest(source=source is not None):
-                self.packet_filter(old)
-                self.deploy()
-                self.packet_filter(new, source)
-                every = [len(self.filter_files(old)), 4]
-                ordinary = f"after-{new}.service"
-                self.manifest["etc"].append(
-                    entry(f"systemd/system/{ordinary}", "[Service]\n", unit=ordinary)
-                )
-                self.manifest["units"].append(unit(ordinary))
-                # The files of both filters when the new one starts and when the
-                # old one stops, and which other units run then.
-                seen: dict[str, list[int]] = {}
-                running: list[bool] = []
-                native = self.native.systemctl
-
-                def systemctl(
-                    rest,
-                    old=old,
-                    new=new,
-                    ordinary=ordinary,
-                    native=native,
-                    seen=seen,
-                    running=running,
-                ):
-                    files = [len(self.filter_files(name)) for name in (old, new)]
-                    if rest == ["start", f"{new}.service"]:
-                        seen["start"] = files
-                    elif rest == ["disable", "--now", f"{old}.service"]:
-                        seen["stop"] = files
-                        running += [
-                            self.native.unit(name)["active"]
-                            for name in (f"{new}.service", ordinary)
-                        ]
-
-                    return native(rest)
-
-                self.native.calls.clear()
-                with patch.object(self.native, "systemctl", systemctl):
-                    self.deploy()
-
-                self.assertEqual(seen, {"start": every, "stop": every})
-                self.assertEqual(running, [True, False])
-                self.assertTrue(self.native.unit(ordinary)["active"])
-                self.assertLess(
-                    self.native.calls.index(("systemctl", "daemon-reload")),
-                    self.native.calls.index(("systemctl", "start", f"{new}.service")),
-                )
-                self.assertEqual(self.filter_files(old), [])
-                self.native.calls.clear()
-                self.deploy()
-                self.assertFalse(self.systemctl("daemon-reload"))
-
-    def test_packet_filter_that_does_not_start_leaves_the_old_one(self):
-        self.packet_filter("old")
-        self.deploy()
-        self.packet_filter("new")
+        declare("new")
         self.native.stay_inactive.add("new.service")
         with self.assertRaisesRegex(Conflict, "old.service stays"):
             self.deploy()
 
-        self.assertEqual(
-            self.native.unit("old.service"), {"enabled": True, "active": True}
-        )
-        self.assertEqual(len(self.filter_files("old")), 4)
-        # The fallback would block each new connection beside the old filter,
-        # and an enabled unit would load it again at each boot.
-        stopped = {"enabled": False, "active": False}
-        self.assertEqual(self.native.unit("new.service"), stopped)
-        self.assertEqual(self.native.starts["new-fallback.service"], 1)
-        self.assertEqual(self.native.unit("new-fallback.service"), stopped)
-        self.native.stay_inactive.clear()
-        self.deploy()
-        self.assertEqual(
-            self.native.unit("new.service"), {"enabled": True, "active": True}
-        )
-        self.assertEqual(self.filter_files("old"), [])
-        core = self.deploy()
-        self.assertEqual((core.updates, core.actions), (0, 0))
-
-    def test_packet_filter_that_does_not_start_fails_closed_without_an_old_one(self):
-        ordinary = "ordinary.service"
-        self.manifest["etc"] = [
-            entry(f"systemd/system/{ordinary}", "[Service]\n", unit=ordinary)
-        ]
-        self.manifest["units"] = [unit(ordinary)]
-        self.deploy()
-        self.native.stay_inactive |= {"first.service", "second.service"}
-        # A withdrawn unit that is no filter, then a filter that does not run.
-        for name in ("first", "second"):
-            with self.subTest(name=name):
-                self.packet_filter(name)
-                with self.assertRaises(Conflict):
-                    self.deploy()
-
-                self.assertEqual(
-                    self.native.unit(f"{name}.service"),
-                    {"enabled": True, "active": False},
-                )
-                self.assertTrue(self.native.unit(f"{name}-fallback.service")["active"])
-
-    def test_drop_in_only_writes_reloads_and_withdraws_its_file(self):
-        name = "systemd/system/getty@tty1.service.d/overrides.conf"
-        dropin = entry(name, "[Service]\n", unit="getty@tty1.service", dropin=True)
-        self.manifest["etc"] = [dropin]
-        self.deploy()
-        dropin["text"] += "# changed\n"
-        self.deploy()
-        self.manifest["etc"] = []
-        self.deploy()
-        self.assertFalse(self.path(name).exists())
-        self.assertEqual(len(self.systemctl("daemon-reload")), 3)
-        self.assertFalse(
-            any(
-                "getty@tty1.service" in call
-                for call in self.native.calls
-                if call[1] != "daemon-reload"
-            )
-        )
-        self.assertEqual(list((self.root / STATE).glob("*.pending")), [])
-
-    def test_plan_of_a_new_authored_unit_starts_it_without_a_conflict(self):
-        self.manifest["etc"] = [
-            entry("systemd/system/demo.service", "[Service]\n", unit="demo.service")
-        ]
-        self.manifest["units"] = [unit("demo.service")]
-        self.native.unknown.add("demo.service")
-        lines = self.plan()
-        self.assertIn("+ /etc/systemd/system/demo.service", lines)
-        self.assertIn("+ enable and start demo.service", lines)
-        self.assertFalse(any(line.startswith("!") for line in lines), lines)
-
-    def test_withdrawn_packaged_unit_returns_to_its_state_before_forma(self):
-        self.native.unit("before.service").update(enabled=True, active=True)
-        self.manifest["units"] = [
-            unit("NetworkManager.service"),
-            unit("before.service"),
-        ]
-        self.deploy()
-        self.assertEqual(
-            self.native.unit("NetworkManager.service"),
-            {"enabled": True, "active": True},
-        )
-        self.manifest["units"] = []
-        self.assertIn("~ disable NetworkManager.service, as before Forma", self.plan())
-        self.assertIn("~ stop NetworkManager.service, as before Forma", self.plan())
-        self.deploy()
-        self.assertEqual(
-            self.native.unit("NetworkManager.service"),
-            {"enabled": False, "active": False},
-        )
-        # A unit that ran before Forma keeps running.
-        self.assertEqual(
-            self.native.unit("before.service"), {"enabled": True, "active": True}
-        )
+        self.assertTrue(self.native.unit("old.service")["active"])
+        self.assertTrue(self.path("systemd/system/old.service").exists())
 
     def test_withdrawn_running_packaged_unit_reloads_after_its_files_go(self):
         name = "ssh/sshd_config.d/00-nix-config.conf"
@@ -1965,82 +1161,6 @@ class EtcTests(EtcHarness):
                 self.assertEqual(self.native.restarts["sshd.service"], 0)
                 self.deploy()
                 self.assertEqual(seen, [False])
-
-    def test_withdrawn_running_packaged_unit_restarts_after_its_files_go(self):
-        name = "before.conf.d/60-nix-config.conf"
-        seen: list[bool] = []
-        systemctl = self.native.systemctl
-
-        def record(rest):
-            if rest[0] == "restart" and rest[1] == "before.service":
-                seen.append(self.path(name).exists())
-
-            return systemctl(rest)
-
-        self.native.systemctl = record
-        for withdrawal in ("deploy", "uninstall"):
-            with self.subTest(withdrawal=withdrawal):
-                self.native.unit("before.service").update(enabled=True, active=True)
-                self.manifest["etc"] = [entry(name, "[Demo]\n")]
-                self.manifest["units"] = [
-                    unit("before.service", triggers="t-1", reloads="r-1")
-                ]
-                self.deploy()
-                seen.clear()
-                self.manifest["etc"] = []
-                self.manifest["units"] = []
-                if withdrawal == "deploy":
-                    self.assertIn(
-                        "~ restart before.service, as before Forma", self.plan()
-                    )
-                    self.deploy()
-                else:
-                    self.core().purge()
-
-                # Restarted once, after the drop-in went; never stopped.
-                self.assertEqual(seen, [False])
-                self.assertEqual(self.native.reloads["before.service"], 0)
-                self.assertEqual(
-                    self.native.unit("before.service"),
-                    {"enabled": True, "active": True},
-                )
-                self.deploy()
-                self.assertEqual(seen, [False])
-
-    def test_withdrawn_restart_repeats_only_when_it_did_not_happen(self):
-        """A restart that ends the run took place; one that fails did not."""
-        restart = ("systemctl", "restart", "before.service")
-        run = self.native.run
-
-        def ends(*args, **kwargs):
-            result = run(*args, **kwargs)
-            if args == restart:
-                raise SystemExit(129)
-
-            return result
-
-        def fails(*args, **kwargs):
-            if args == restart:
-                raise Conflict("injected native failure")
-
-            return run(*args, **kwargs)
-
-        for effect, error, repeats in ((ends, SystemExit, 0), (fails, Conflict, 1)):
-            with self.subTest(effect=effect.__name__):
-                self.native.unit("before.service").update(enabled=True, active=True)
-                self.manifest["units"] = [unit("before.service", triggers="t-1")]
-                self.deploy()
-                self.manifest["units"] = []
-                with (
-                    patch.object(self.native, "run", side_effect=effect),
-                    self.assertRaises(error),
-                ):
-                    self.deploy()
-
-                self.native.calls.clear()
-                self.deploy()
-                self.assertEqual(self.native.calls.count(restart), repeats)
-                self.assertEqual(list((self.root / STATE).glob("*.pending")), [])
 
     def test_withdrawn_remote_access_unit_keeps_running_without_a_restart(self):
         """A restart of the network that carries the session ends the run."""
@@ -2369,195 +1489,6 @@ class EtcTests(EtcHarness):
 
         self.assertEqual((self.root / "etc/nix/nix.conf").read_text(), nix)
         self.assertTrue((self.root / STATE / "receipts/core.json").exists())
-
-
-BLOB = b"\x00binary\xff\xfe\n"
-
-
-class BinaryAndLinkTests(EtcHarness):
-    """source entries copy bytes; target entries are symlinks that Forma never follows."""
-
-    def setUp(self):
-        super().setUp()
-        self.store = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        (self.store / "blob").write_bytes(BLOB)
-
-    def blob(self, name="blob.bin", **options):
-        return entry(name, None, source=str(self.store / "blob"), **options)
-
-    def link(self, name, target, **options):
-        return entry(name, None, target=target, **options)
-
-    def test_binary_source_is_copied_byte_identical_and_repeat_is_quiet(self):
-        self.manifest["etc"] = [self.blob(mode="0600")]
-        self.deploy()
-        self.assertEqual(self.path("blob.bin").read_bytes(), BLOB)
-        self.assertEqual(self.path("blob.bin").stat().st_mode & 0o777, 0o600)
-        before = self.snapshot()
-        self.assertIn("= /etc/blob.bin", self.plan())
-        self.deploy()
-        self.assertEqual(self.snapshot(), before)
-
-    def test_adopted_binary_original_is_restored_byte_identical(self):
-        self.path("blob.bin").write_bytes(b"\x00old\xff")
-        self.path("blob.bin").chmod(0o600)
-        self.manifest["etc"] = [self.blob()]
-        self.deploy()
-        self.assertEqual(self.path("blob.bin").read_bytes(), BLOB)
-        self.manifest["etc"] = []
-        self.deploy()
-        self.assertEqual(self.path("blob.bin").read_bytes(), b"\x00old\xff")
-        self.assertEqual(self.path("blob.bin").stat().st_mode & 0o777, 0o600)
-
-    def test_target_entry_links_without_following_and_withdraws(self):
-        (self.root / "srv").mkdir()
-        self.manifest["etc"] = [
-            self.link("dangling", "/missing/file"),
-            self.link("directory", "/srv"),
-        ]
-        self.deploy()
-        self.assertEqual(os.readlink(self.path("dangling")), "/missing/file")
-        self.assertEqual(os.readlink(self.path("directory")), "/srv")
-        self.assertIn("= /etc/dangling", self.plan())
-        self.deploy()
-        self.assertIn("Core converged: 0 files updated", self.output.getvalue())
-        self.manifest["etc"] = []
-        self.deploy()
-        self.assertFalse(os.path.lexists(self.path("dangling")))
-        self.assertFalse(os.path.lexists(self.path("directory")))
-        self.assertTrue((self.root / "srv").is_dir())
-
-    def test_changed_link_is_restored_and_a_changed_withdrawn_link_stops(self):
-        self.manifest["etc"] = [self.link("zone", "/usr/share/zoneinfo/UTC")]
-        self.deploy()
-        self.path("zone").unlink()
-        self.path("zone").symlink_to("/elsewhere")
-        self.assertIn("~ /etc/zone (drifted, overwrite)", self.plan())
-        self.deploy()
-        self.assertEqual(os.readlink(self.path("zone")), "/usr/share/zoneinfo/UTC")
-        # A file with the link's mode and bytes is still not that link.
-        self.path("zone").unlink()
-        self.path("zone").write_text("/usr/share/zoneinfo/UTC")
-        self.path("zone").chmod(0o777)
-        self.assertIn("~ /etc/zone (drifted, overwrite)", self.plan())
-        self.deploy()
-        self.path("zone").unlink()
-        self.path("zone").symlink_to("/elsewhere")
-        self.manifest["etc"] = []
-        with self.assertRaisesRegex(Conflict, "forma forget file:zone"):
-            self.core().preflight()
-
-    def test_existing_links_need_adopt_and_come_back(self):
-        self.path("resolv.conf").symlink_to("../run/systemd/resolve/stub-resolv.conf")
-        self.manifest["etc"] = [
-            entry("resolv.conf", "nameserver 1.1.1.1\n", adopt=False)
-        ]
-        with self.assertRaisesRegex(Conflict, "set adopt = true"):
-            self.core().preflight()
-
-        self.manifest["etc"] = [
-            self.link(
-                "resolv.conf", "/run/systemd/resolve/stub-resolv.conf", adopt=False
-            )
-        ]
-        with self.assertRaisesRegex(Conflict, "set adopt = true"):
-            self.core().preflight()
-
-        self.manifest["etc"] = [entry("resolv.conf", "nameserver 1.1.1.1\n")]
-        self.existing("hosts", "operator\n")
-        self.manifest["etc"].append(self.link("hosts", "/srv/hosts"))
-        self.deploy()
-        self.assertEqual(self.path("resolv.conf").read_text(), "nameserver 1.1.1.1\n")
-        self.assertEqual(os.readlink(self.path("hosts")), "/srv/hosts")
-        self.manifest["etc"] = []
-        self.deploy()
-        self.assertEqual(
-            os.readlink(self.path("resolv.conf")),
-            "../run/systemd/resolve/stub-resolv.conf",
-        )
-        self.assertFalse(self.path("hosts").is_symlink())
-        self.assertEqual(self.path("hosts").read_text(), "operator\n")
-
-    def test_lost_receipt_identical_source_and_link_are_forma_s(self):
-        self.manifest["etc"] = [
-            self.blob(),
-            self.link("zone", "/usr/share/zoneinfo/UTC"),
-        ]
-        self.deploy()
-        (self.root / STATE / "receipts/core.json").unlink()
-        lines = self.plan()
-        self.assertIn("~ /etc/blob.bin (adopt as Forma's)", lines)
-        self.assertIn("~ /etc/zone (adopt as Forma's)", lines)
-        self.deploy()
-        self.manifest["etc"] = []
-        self.deploy()
-        self.assertFalse(os.path.lexists(self.path("blob.bin")))
-        self.assertFalse(os.path.lexists(self.path("zone")))
-
-    def test_interrupted_link_write_is_recorded_on_the_next_run(self):
-        self.manifest["etc"] = [self.link("zone", "/usr/share/zoneinfo/UTC")]
-        self.deploy()
-        receipt = self.receipt()
-        record = receipt["records"].pop("file:zone")
-        (self.root / STATE / "receipts/core.json").write_text(json.dumps(receipt))
-        (self.root / STATE / "receipts/core.intent").write_text(
-            json.dumps({"op": "write", "key": "file:zone", "record": record})
-        )
-        self.core().preflight()
-        self.deploy()
-        self.assertEqual(self.receipt()["records"]["file:zone"], record)
-
-    def test_paths_that_are_neither_file_nor_link_stop_preflight(self):
-        self.path("dir.conf").mkdir()
-        self.manifest["etc"] = [entry("dir.conf", "x\n")]
-        with self.assertRaisesRegex(
-            Conflict, "/etc/dir.conf is not a regular file or symlink"
-        ):
-            self.core().preflight()
-
-        self.manifest["etc"] = [entry("fifo.conf", "x\n")]
-        self.deploy()
-        self.path("fifo.conf").unlink()
-        os.mkfifo(self.path("fifo.conf"))
-        self.manifest["etc"] = []
-        with self.assertRaisesRegex(
-            Conflict, "/etc/fifo.conf is not a regular file or symlink"
-        ):
-            self.core().preflight()
-
-    def test_target_that_resolves_into_the_store_stops_preflight(self):
-        (self.root / "nix/store/abc-x").mkdir(parents=True)
-        (self.root / "usr/share").mkdir(parents=True)
-        (self.root / "usr/share/profile").symlink_to(self.root / "nix/store/abc-x")
-        self.manifest["etc"] = [self.link("profile", "/usr/share/profile")]
-        with self.assertRaisesRegex(
-            Conflict, "/etc/profile.*resolves into the Nix store"
-        ):
-            self.core().preflight()
-
-        # A recorded entry is checked too.
-        self.manifest["etc"] = [self.link("profile", "/srv")]
-        self.deploy()
-        self.manifest["etc"] = [self.link("profile", "/usr/share/profile")]
-        with self.assertRaisesRegex(
-            Conflict, "/etc/profile.*resolves into the Nix store"
-        ):
-            self.core().preflight()
-
-    def test_saved_original_without_content_stops_withdrawal(self):
-        self.existing("hosts", "operator\n")
-        self.manifest["etc"] = [entry("hosts", "forma\n")]
-        self.deploy()
-        saved = json.loads(self.original("hosts").read_text())
-        del saved["text"]
-        self.original("hosts").write_text(json.dumps(saved))
-        self.manifest["etc"] = []
-        with self.assertRaisesRegex(
-            Conflict, "saved original of /etc/hosts is invalid"
-        ):
-            self.deploy()
-
-        self.assertEqual(self.path("hosts").read_text(), "forma\n")
 
 
 class ServiceAccountTests(EtcHarness):
