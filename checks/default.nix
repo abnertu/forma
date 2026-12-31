@@ -54,7 +54,8 @@
         ];
       }
       ''
-        python ${../scripts}/tests/test_update_patched.py ${../scripts}/update_patched.py
+        PYTHONPATH=${../lib/cli/forma/forma} \
+          python ${../scripts}/tests/test_update_patched.py ${../scripts}/update_patched.py
         python ${../scripts}/tests/test_land_update.py ${../scripts}/land_update.py
         python ${../scripts}/tests/test_build_checks.py ${../scripts}/build_checks.py
         touch "$out"

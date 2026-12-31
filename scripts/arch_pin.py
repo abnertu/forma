@@ -6,7 +6,8 @@ digest, so a test result changes only with the code or with this file.
   arch_pin.py image        print the locked image reference
   arch_pin.py snapshot     print the locked archive date
   arch_pin.py mirrorlist   print a pacman mirrorlist of the locked date
-  arch_pin.py update       move the lock to yesterday and the image before it
+  arch_pin.py update       move the lock to the newest archived day and the
+                           image before it
 """
 
 import datetime
@@ -17,7 +18,11 @@ import urllib.request
 from pathlib import Path
 from typing import TypedDict, cast
 
-LOCK = Path(__file__).resolve().parent.parent / "checks" / "arch.json"
+REPO = Path(__file__).resolve().parent.parent
+LOCK = REPO / "checks" / "arch.json"
+# `forma upgrade system` finds its archive date with the module here. The path goes
+# last, so that no module there hides one of the standard library.
+sys.path.append(str(REPO / "lib/cli/forma/forma"))
 REPOSITORY = "docker.io/archlinux/archlinux"
 TAGS = (
     "https://hub.docker.com/v2/repositories/archlinux/archlinux/tags"
@@ -81,8 +86,14 @@ def image_before(snapshot: datetime.date) -> str:
 
 
 def next_snapshot() -> datetime.date:
-    """The archive date that `update` locks: yesterday, the newest complete day."""
-    return datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=1)
+    """The archive date that `update` locks, as `forma upgrade system` does: the
+    newest day before today that the archive holds."""
+    from rules import ArchiveError, newest_snapshot
+
+    try:
+        return datetime.date.fromisoformat(newest_snapshot())
+    except ArchiveError as error:
+        raise SystemExit(str(error)) from None
 
 
 def update() -> None:

@@ -50,7 +50,7 @@ Each step prints its duration. The installation of a new machine prints three du
 
 `just check-patched PACKAGE` builds, tests and installs a patched package, `noctalia` or `gnome-keyring`, with makepkg in an Arch container. It keeps a ccache in `~/.cache/forma/ccache` unless you give another directory.
 
-[`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just check-patched` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `FORMA_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes yesterday. Update Flake Lock moves the lock to yesterday each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
+[`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just check-patched` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `FORMA_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes the newest day before today that the archive holds. Update Flake Lock moves the lock to that day each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
 
 ## Workflows
 

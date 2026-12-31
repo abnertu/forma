@@ -53,15 +53,26 @@ def lines(*changed: str) -> str:
 
 
 class Archive(http.server.BaseHTTPRequestHandler):
-    """The package database of each date, or `status` alone."""
+    """The archive without the last `missing` days: the package database of the
+    newest day, or `status` alone."""
 
+    missing = 0
     status = 200
     database = b""
 
-    def do_GET(self) -> None:
-        # arch_pin.py locks yesterday. The test can run over midnight UTC.
+    def days(self) -> list[datetime.date]:
+        """The newest day. The test can run over midnight UTC, so also the one before."""
         today = datetime.datetime.now(datetime.UTC).date()
-        days = [today - datetime.timedelta(days=ago) for ago in (1, 2)]
+
+        return [today - datetime.timedelta(days=self.missing + ago) for ago in (1, 2)]
+
+    def do_HEAD(self) -> None:
+        found = any(f"/{day:%Y/%m/%d}/" in self.path for day in self.days())
+        self.send_response(200 if found else 404)
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        days = self.days()
         found = self.path in {
             f"/{day:%Y/%m/%d}/extra/os/x86_64/extra.db" for day in days
         }
@@ -154,6 +165,7 @@ class UpdatePatchedTest(unittest.TestCase):
                 database.addfile(tarfile.TarInfo(f"{package}/desc"))
 
         Archive.database, Archive.status = stream.getvalue(), status
+        Archive.missing = 0
 
     def source(self, text: str) -> None:
         (self.root / "source").mkdir(exist_ok=True)
@@ -176,6 +188,7 @@ class UpdatePatchedTest(unittest.TestCase):
                 **os.environ,
                 "PATH": f"{self.root}/bin:{os.environ['PATH']}",
                 "FAKE_SOURCE": f"{self.root}/source",
+                "FORMA_TEST_ARCHIVE": f"http://127.0.0.1:{self.server.server_port}",
             },
             capture_output=True,
             text=True,
@@ -253,6 +266,11 @@ class UpdatePatchedTest(unittest.TestCase):
         self.arch("5.8.0", epoch=2)
         self.archive("gnome-keyring-2:5.8.0-1")
         self.assert_refused("epoch 2")
+
+    def test_a_day_that_the_archive_lacks_does_not_stop_the_update(self) -> None:
+        Archive.missing = 2
+        result = self.run_script()
+        self.assertEqual((result.returncode, result.stdout), (0, "1:5.10.0-2\n"))
 
     def test_release_waits_until_the_archive_date_holds_it(self) -> None:
         before = self.state()
