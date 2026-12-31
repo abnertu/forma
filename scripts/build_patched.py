@@ -59,8 +59,12 @@ BUILDENV=("${BUILDENV[@]/#!ccache/ccache}")
 PREPARE = f"""\
 set -euo pipefail
 printf '%s' "$MIRRORLIST" > /etc/pacman.d/mirrorlist
-# shellcheck disable=SC2086 # word splitting is the point
-pacman -Syu --noconfirm --needed ccache sudo $PACKAGES
+install_packages() {{
+  # shellcheck disable=SC2086 # word splitting is the point
+  pacman -Syu --noconfirm --needed ccache sudo $PACKAGES
+}}
+# The archive can stall; the second try keeps the finished downloads.
+install_packages || install_packages
 useradd --create-home {BUILDER}
 printf '%s\\n' '{BUILDER} ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/{BUILDER}
 install -d -o {BUILDER} /build
