@@ -33,7 +33,7 @@ RPC_TIMEOUT = 60
 # answering takes this long.
 GIT_LIMIT = 300
 # The bare clones under the XDG cache home; arch-switch reads them too
-# (platforms/arch/switch.py aur_clones).
+# (platforms/arch/orchestration/aur.py aur_clones).
 CLONES = "nacre/aur/clones"
 # Sources whose content follows a branch: the built version then differs
 # from the locked one.

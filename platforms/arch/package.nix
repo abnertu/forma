@@ -41,6 +41,7 @@ let
       root = ../..;
       fileset = lib.fileset.unions [
         ./switch.py
+        ./orchestration
         ../../lib/cli/nacre/nacre/limited.py
       ];
     }

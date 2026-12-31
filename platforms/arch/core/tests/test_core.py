@@ -2676,9 +2676,10 @@ class PackageTests(EtcHarness):
     def test_queued_aur_build_reaches_arch_switch_and_the_cli(self):
         self.lock_aur()
         self.core().queue_aur()
-        switch = load_program("SWITCH_SOURCE", "arch_switch", self.root)
+        load_program("SWITCH_SOURCE", "arch_switch", self.root)
+        aur = sys.modules["orchestration.aur"]
         common = load_program("COMMON_SOURCE", "nacre_common", self.root)
-        self.assertTrue(switch.aur_marker(self.root, "foo").exists())
+        self.assertTrue(aur.aur_marker(self.root, "foo").exists())
         self.assertIn("aurbuild-foo", common.pending_work())
 
     def test_withdrawn_aur_package_drops_the_marker_of_a_failed_first_build(self):

@@ -152,19 +152,19 @@ def running(pid):
     return status.rpartition(")")[2].split()[0] != "Z"
 
 
-def load_switch():
-    """Load SOURCE as a module, for the parts that no fake command reaches."""
+def load_sudo():
+    """The sudo module of SOURCE, for the parts that no fake command reaches."""
     spec = importlib.util.spec_from_file_location("arch_switch", SOURCE)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    return module
+    return sys.modules["orchestration.sudo"]
 
 
 class SudoRefreshTests(unittest.TestCase):
     def setUp(self):
-        self.switch = load_switch()
+        self.sudo = load_sudo()
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
@@ -182,10 +182,10 @@ class SudoRefreshTests(unittest.TestCase):
         denied = mock.patch.object(
             subprocess.Popen, "kill", side_effect=PermissionError(1, "denied")
         )
-        limit = mock.patch.object(self.switch, "SUDO_RENEW_LIMIT", 0.1)
+        limit = mock.patch.object(self.sudo, "SUDO_RENEW_LIMIT", 0.1)
         with denied, limit:
-            self.assertFalse(self.switch.renewed(self.hold()))
-            refresh = self.switch.SudoRefresh("/unused", 3600)
+            self.assertFalse(self.sudo.renewed(self.hold()))
+            refresh = self.sudo.SudoRefresh("/unused", 3600)
             refresh.running = self.hold()
             refresh.stop()
 
@@ -206,7 +206,7 @@ class SudoRefreshTests(unittest.TestCase):
 
             return False
 
-        refresh = self.switch.SudoRefresh(str(sudo), 0.01)
+        refresh = self.sudo.SudoRefresh(str(sudo), 0.01)
         self.addCleanup(refresh.stop)
         refresh.start()
         self.assertTrue(recorded(1))
@@ -222,7 +222,7 @@ class SudoRefreshTests(unittest.TestCase):
         errors = []
         hook = mock.patch.object(threading, "excepthook", errors.append)
         with hook:
-            refresh = self.switch.SudoRefresh(str(self.root / "absent"), 0.01)
+            refresh = self.sudo.SudoRefresh(str(self.root / "absent"), 0.01)
             refresh.start()
             end = time.monotonic() + 5
             while refresh.stopping is not None and time.monotonic() < end:
@@ -1650,8 +1650,8 @@ class ArchSwitchTests(unittest.TestCase):
             "module = importlib.util.module_from_spec(spec)\n"
             "spec.loader.exec_module(module)\n"
             "for name, limit in json.loads(sys.argv[2]).items():\n"
-            "    getattr(module, name)\n"
-            "    setattr(module, name, limit)\n"
+            "    getattr(sys.modules['orchestration.aur'], name)\n"
+            "    setattr(sys.modules['orchestration.aur'], name, limit)\n"
             "sys.exit(module.main(sys.argv[3:]))\n"
         )
         process = subprocess.Popen(

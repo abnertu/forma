@@ -17,7 +17,7 @@ executionEnvironments = [
   { root = "platforms/arch/engine", extraPaths = ["platforms/arch", "platforms/arch/engine/tests"] },
   { root = "platforms/arch/system", extraPaths = ["platforms/arch/system"] },
   { root = "platforms/arch/ai", extraPaths = ["platforms/arch", "platforms/arch/engine/tests"] },
-  { root = "platforms/arch", extraPaths = ["lib/cli/nacre/nacre"] },
+  { root = "platforms/arch", extraPaths = ["platforms/arch", "lib/cli/nacre/nacre"] },
 ]
 # Production code is strict. Tests drive it through fakes and opt down with a
 # "# pyright: standard" first line.

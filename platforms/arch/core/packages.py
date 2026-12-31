@@ -8,7 +8,7 @@ from nix_adapter import Change, Conflict
 from store import NOLOGIN, CoreStore
 
 # The pending action of an AUR build; arch-switch reads its marker
-# (switch.py AUR_MARKER).
+# (orchestration/aur.py AUR_MARKER).
 AUR_ACTION = "aurbuild-"
 
 

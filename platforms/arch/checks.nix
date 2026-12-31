@@ -72,12 +72,12 @@ in
             ("${./system}", "SystemRequest", "${arch-switch.manifests.system}"),
             ("${./engine}", "GroupRequest", "${arch-switch.manifests.ai}"),
             ("${../../modules/gitlab-runner}", "Manifest", "${runnerManifest}"),
-            ("${arch-switch.program}", "Config", "${arch-switch}/share/arch-switch/config.json"),
+            ("${dirOf arch-switch.program}/orchestration", "Config", "${arch-switch}/share/arch-switch/config.json"),
         ):
             data = json.load(open(manifest))
             # A schema can import the engine beside its directory.
             sys.path[0] = "${./.}"
-            entry = {"Manifest": "/adapter.py", "Config": ""}.get(schema, "/schema.py")
+            entry = {"Manifest": "/adapter.py", "Config": "/config.py"}.get(schema, "/schema.py")
             module = load(directory + entry, schema)
             validate(getattr(module, schema), data, manifest)
             # Nested entries that a typed list carries; validate checks top-level keys.

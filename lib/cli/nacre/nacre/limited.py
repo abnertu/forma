@@ -1,6 +1,6 @@
 """Run a command that must not outlive its limit.
 
-arch-switch (platforms/arch/switch.py) imports this module too.
+arch-switch (platforms/arch/orchestration) imports this module too.
 """
 
 from __future__ import annotations
