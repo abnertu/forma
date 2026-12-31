@@ -55,6 +55,7 @@ in
               ../scripts/source_files.py
               ../pyproject.toml
               ../statix.toml
+              ../modules/hyprland/.luacheckrc
             ]
           );
         };
@@ -85,10 +86,12 @@ in
             print(1)
         print(2)
         EOF
+        reports check-format Lua layout.lua <<<'local x=1'
         reports lint Nix unused.nix <<<'{ unused }: 1'
         reports lint Python unused.py <<<'import sys'
         reports lint Bash unquoted.sh <<<'#!/bin/bash
         rm $1'
+        reports lint Lua undefined.lua <<<'print(undefined)'
         touch "$out"
       '';
   # PSScriptAnalyzer can hang.

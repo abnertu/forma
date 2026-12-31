@@ -191,7 +191,7 @@ jobs:
             "$(python3 scripts/arch_pin.py image)" bash -euo pipefail -c '
               printf "%s" "$MIRRORLIST" > /etc/pacman.d/mirrorlist
               install_packages() {
-                pacman -Syu --noconfirm --needed diffutils git just lua stylua luacheck lua-language-server hyprland python
+                pacman -Syu --noconfirm --needed diffutils git just lua lua-language-server hyprland python
               }
               # The archive can stall; the second try keeps the finished downloads.
               install_packages || install_packages

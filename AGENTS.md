@@ -218,7 +218,7 @@ One configuration gives the same effect on Arch and NixOS, so each rule below ho
 ## Validation
 
 - Load the `code-quality` skill before you change code.
-- Format changed files with `just fmt <files>`. It covers each language of the repo except Lua, which `just check-hyprland` checks.
+- Format changed files with `just fmt <files>`. It covers each language of the repo.
 - `scripts/source_files.py` lists the formatter and the linter of each language. Add a new file type there, or to its list of files without a tool.
 - `scripts/blank-lines.py` is a copy of the file in that skill. Change it there first.
 - Run `just docs` after you change an option declaration, `forma --help`, the package catalog or an inventory. An option declaration covers its name, type, default, example and description.

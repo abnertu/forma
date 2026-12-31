@@ -58,7 +58,7 @@ check-fast:
 check-install:
     python3 {{ quote(justfile_directory() + "/scripts/tests/test_install_probes.py") }} --repo {{ quote(justfile_directory()) }}
 
-# Lint and load the Hyprland configuration; needs Hyprland and the Lua tools.
+# Type-check, load and test the Hyprland configuration; needs Hyprland, Lua and lua-language-server.
 check-hyprland:
     just --justfile {{ quote(justfile_directory() + "/modules/hyprland/justfile") }} check
 

@@ -11,6 +11,7 @@ rec {
     pkgs.ruff
     pkgs.rumdl
     pkgs.shfmt
+    pkgs.stylua
     pkgs.taplo
     pkgs.yamlfmt
   ];
@@ -20,6 +21,7 @@ rec {
     pkgs.biome
     pkgs.cppcheck
     pkgs.deadnix
+    pkgs.luajitPackages.luacheck
     pkgs.lychee
     pkgs.qt6.qtdeclarative
     pkgs.ruff

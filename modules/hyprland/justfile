@@ -2,20 +2,8 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 lua := env("LUA", "lua")
 
-# Format Lua, then run every validation check.
-all: fmt check
-
-# Run the same checks as CI without changing formatting.
-check: fmt-check lint typecheck keymap config test helpers data profiles
-
-# Format the Lua configuration and tests.
-fmt: (_lua-check "stylua")
-
-# Check Lua formatting.
-fmt-check: (_lua-check "stylua" "--check")
-
-# Check Lua style and undefined names.
-lint: (_lua-check "luacheck")
+# Run the checks of the configuration. `just check-fast` of the repository checks the format and the style.
+check: typecheck keymap config test helpers data profiles
 
 # Check annotations against Hyprland's installed stubs.
 typecheck:
@@ -69,18 +57,3 @@ data:
 # Parse every shipped profile with native Hyprland.
 profiles:
     python3 tests/profiles_test.py
-
-[positional-arguments]
-[private]
-_lua-check command *args:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    files=$(mktemp)
-    trap 'rm -f "$files"' EXIT
-    git ls-files -z --cached --others --exclude-standard -- '*.lua' >"$files"
-    sources=()
-    while IFS= read -r -d '' source; do
-        if [[ -f "$source" ]]; then sources+=("$source"); fi
-    done <"$files"
-    [[ ${#sources[@]} -gt 0 ]]
-    "$@" "${sources[@]}"

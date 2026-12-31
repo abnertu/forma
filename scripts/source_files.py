@@ -186,6 +186,16 @@ LANGUAGES = (
         linters=(on_files(*POWERSHELL, "scripts/powershell.ps1", "lint"),),
     ),
     Language(
+        # stylua reads the .stylua.toml above each file. luacheck reads one file.
+        "Lua",
+        ("*.lua",),
+        formatters=(on_files("stylua"),),
+        checks=(on_files("stylua", "--check"),),
+        linters=(
+            on_files("luacheck", "--quiet", "--config", "modules/hyprland/.luacheckrc"),
+        ),
+    ),
+    Language(
         "C",
         ("*.c",),
         formatters=(on_files("clang-format", "-i"),),
@@ -278,8 +288,7 @@ COPIED = (
 """Unchanged copies of the files of another project. No tool reads them."""
 
 WITHOUT_TOOL = (
-    # `just check-hyprland` runs stylua and luacheck.
-    "modules/hyprland/*.lua",
+    # The configuration of luacheck, in Lua without the suffix.
     "modules/hyprland/.luacheckrc",
     # The configuration of applications, in formats of their own.
     ".editorconfig",

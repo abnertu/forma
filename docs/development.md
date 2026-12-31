@@ -24,7 +24,7 @@ Validate skips a check that passed before with the same derivation. `scripts/bui
 
 `just check-fast` builds the format, lint, type, interface and reference checks.
 
-`just fmt` formats the files of each language in place. Paths limit the run, as in `just fmt docs lib`. `source-format` and `source-lint` run the same formatters and the linters. `powershell-source` does both for PowerShell, and runs again only after a change to a PowerShell file. `source-gate` gives the formatters and the linters six violations, and fails when one passes. `just check-hyprland` covers Lua.
+`just fmt` formats the files of each language in place. Paths limit the run, as in `just fmt docs lib`. `source-format` and `source-lint` run the same formatters and the linters. `powershell-source` does both for PowerShell, and runs again only after a change to a PowerShell file. `source-gate` gives the formatters and the linters eight violations, and fails when one passes. `just check-hyprland` runs the tests of the Hyprland configuration.
 
 ## Container test
 
