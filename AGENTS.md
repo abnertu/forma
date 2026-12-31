@@ -1,12 +1,13 @@
 # AGENTS Instructions
 
-Forma builds typed machine policy into a fixed Arch deployment with an embedded Home Manager generation. Keep real machines in separate flakes. Use `checks/fixtures` for this repository's machine outputs.
+Forma builds one typed Nix policy into the deployment of an Arch Linux or NixOS machine. Operators run it on their own live machines.
 
 ## Secrets
 
-- **Never read or print secrets or mutable application data.** Secrets include credentials, private keys, password stores, registration tokens and Noctalia keys.
+- Never read or print secrets or mutable application data. Secrets include credentials, private keys, password stores, registration tokens and Noctalia keys.
 - Keep them out of Git, derivations, command arguments, logs and error messages.
-- Use synthetic values in tests and fixtures.
+- Use fake values in tests and fixtures.
+- Adopted originals can hold secrets. Never print, log or copy them outside `/var/lib/nix-config/arch/adopted/`.
 
 ## Git
 
@@ -68,7 +69,6 @@ Forma builds typed machine policy into a fixed Arch deployment with an embedded 
 - Give each download in scripts and CI a time limit and a retry. One lost connection otherwise fails the whole run.
 - Run the checks in a workflow on `pull_request` and on `push` to `main`.
 - In a workflow with a `paths` filter, include each local action and each reusable workflow that the workflow uses. A change to one of them then starts the workflow.
-- `Publish Release` starts by hand on a `v*` tag and runs every gate again before it publishes. It stops when the tag does not match `VERSION`.
 - A release builds each check fresh. A reused result is no second run.
 - A tag pipeline uses the CI config of the tagged commit. Merge a CI change to `main` before you tag.
 - Report each uncovered contract and each unavailable check.
@@ -76,15 +76,21 @@ Forma builds typed machine policy into a fixed Arch deployment with an embedded 
 ## Docs
 
 - Keep each doc concise and plain. Each sentence must carry information.
-- Write only standing rules in `AGENTS.md`. A standing rule changes how an agent does later, unrelated tasks.
+- Write only general rules in `AGENTS.md`. A general rule changes how an agent does later, unrelated tasks.
 - Record a fact about one place or one failure at its source: a code comment, a test, a commit body, an ADR or an issue.
 - Generate a reference for options, commands and an API from the code. Write Markdown by hand only for content that no declaration holds. A hand-copied table goes stale.
 - Give the reason of a rule in the same list item, when an agent cannot derive it. The reason decides the cases that the rule does not name.
-- Write English docs in US English, to the [ASD-STE100](https://www.asd-ste100.org/) writing rules:
-  - An instruction has 20 words or fewer. A description has 25 words or fewer.
+- Start a section of rules with a lead paragraph only when its rules share one reason or one principle. State it in one to three descriptions.
+- Write no instruction in a lead. Write each rule as a list item, one rule for each item.
+- A lead must decide a case that no item names. Delete a lead for which you can name no such case.
+- State only what a reader can check in the code, a test, a measurement or a source. Describe a planned feature as planned.
+- Leave out praise words, such as `powerful` or `seamless`. Use `all`, `each` and `never` in a claim only when the code enforces it.
+- Use the word that a developer with English as a second language knows. Explain a term of the project once, at its first use.
+- Write English docs in US English. Follow these rules of [ASD-STE100](https://www.asd-ste100.org/), but not its dictionary:
   - Give one instruction in each sentence.
   - Write instructions in the imperative and in the active voice.
   - Use one word for one meaning, and one meaning for one word.
+  - An instruction has 20 words or fewer. A description has 25 words or fewer.
 - Review each sentence over these limits. Split it if it holds more than one instruction or fact.
 - Use a numbered list for three or more instructions in a fixed order, also across sentences.
 - Write a set of full-sentence items, or of more than five items, as a bullet list. Otherwise, the set can stay in one sentence, even when the sentence is over the limits.
@@ -92,7 +98,6 @@ Forma builds typed machine policy into a fixed Arch deployment with an embedded 
 - Read the relevant [operator guide](docs/) before you change a feature.
 - Read [docs/development.md](docs/development.md) before you change a check, a workflow or a locked CI input.
 - Read the [recorder guide](docs/assets/demo/README.md) before you record the demos of the README.
-- [README.md](README.md) is the entry point for users.
 - Write all documentation in English.
 - Write any future non-English doc in two passes:
   1. Write an English draft to these rules.
@@ -108,8 +113,11 @@ Forma builds typed machine policy into a fixed Arch deployment with an embedded 
 
 ## Ownership
 
-Assign one owner to each resource. Feature modules state requirements through platform-neutral options, and package inventories through `packageInventory`. The platform consumes the merged result.
+A feature module states what it needs through platform-neutral options, and its packages through `packageInventory`. The platform consumes the merged result. A resource with two owners has two sources of truth, and one of them goes stale.
 
+- Assign one owner to each resource.
+- Keep real machines in separate flakes.
+- Use `checks/fixtures` for this repository's machine outputs.
 - Register each feature once in `modules/default.nix`: its policy module, its per-account switches and its gated home parts.
 - Home modules read the machine through `formaConfig` and the account through `user`.
 - Keep shared home infrastructure in `lib/home/`.
@@ -138,12 +146,12 @@ Assign one owner to each resource. Feature modules state requirements through pl
 
 ## Deployment contracts
 
-One configuration gives the same effect on Arch and NixOS. These rules apply on both platforms:
+One configuration gives the same effect on Arch and NixOS, so each rule below holds on both platforms. An operator relies on two results: the machine matches the declaration, and a removed declaration takes its changes back. Where Forma cannot restore the earlier state, it keeps what is there: data, credentials, an account, an edit of the operator.
 
 - Each deployment makes every resource that Forma manages match the declaration, including removals.
 - Packages converge only in `forma upgrade system`. A routine switch stops while a declared package is missing. `forma plan` lists pending removals.
 - An optional module whose preparation never completed skips as `not ready`.
-- A withdrawn resource returns to its state before Forma.
+- A withdrawn resource is one that the declaration no longer holds. It returns to its state before Forma.
 - `forma plan` lists each change before it happens.
 - A withdrawal that would destroy something beyond recovery disables the resource or leaves management instead.
 - Forma leaves data, credentials and runtime state alone.
@@ -177,7 +185,6 @@ One configuration gives the same effect on Arch and NixOS. These rules apply on 
 - A withdrawn file that changed since Forma wrote it stops the deployment, so an operator edit is never lost. `forma forget` leaves it unmanaged.
 - `--uninstall` runs the withdrawal path and skips Home Manager. It removes the packages that Forma installed. It keeps accounts, registrations and mutable data.
 - Deployment does no directory backups or garbage collection. It saves only the originals of adopted files.
-- Adopted originals can hold secrets. Never print, log or copy them outside `/var/lib/nix-config/arch/adopted/`.
 - Keep backward compatibility out of the code. A host of an older version uninstalls with that version first.
 - Verify the prepared AI source selector, build receipt, and each model identity and checksum before services converge.
 - Prepared binaries and models live outside the store.
@@ -214,23 +221,18 @@ One configuration gives the same effect on Arch and NixOS. These rules apply on 
 - Format changed files with `just fmt <files>`. It covers each language of the repo except Lua, which `just check-hyprland` checks.
 - `scripts/source_files.py` lists the formatter and the linter of each language. Add a new file type there, or to its list of files without a tool.
 - `scripts/blank-lines.py` is a copy of the file in that skill. Change it there first.
-- Run `just docs` after you change an option declaration, `forma --help`, the package catalog or an inventory.
-- An option declaration covers its name, type, default, example and description.
+- Run `just docs` after you change an option declaration, `forma --help`, the package catalog or an inventory. An option declaration covers its name, type, default, example and description.
 - `just check-fast` runs the `docs-reference` check, which fails while `docs/reference/` is stale.
+- For composition, adapter or test changes, run these from the repo root:
 
-For composition, adapter or test changes, run these from the repo root:
+  ```bash
+  just check-fast
+  just check
+  just build
+  git diff --check
+  ```
 
-```bash
-just check-fast
-just check
-just build
-git diff --check
-```
-
-To verify a change against a real machine, build or plan from its machine flake. Use `forma --override-input forma path:<this checkout>`. Never commit that override.
-
-These commands build without activation.
-
+- To verify a change against a real machine, build or plan from its machine flake. Use `forma --override-input forma path:<this checkout>`. Never commit that override. These commands build without activation.
 - Keep large files, such as disk images, out of the checkout, also in ignored directories. A `path:` reference copies the whole directory into the Nix store on each change.
 - For deployment or adapter changes, also run `just container-test` when podman is available. It deploys into a disposable container, never into the host.
 - Deployment, preparation, registration, package installation and service operations change live state. Get the user's go-ahead before them.
