@@ -85,11 +85,12 @@ let
       ./podman-usb.patch
     ];
   });
-  # This version matches the Windows image in WinBoat's Podman template.
+  # The Windows image in the Podman template of WinBoat; sourceEdits compares it.
+  dockurVersion = "6.05";
   dockurSource = pkgs.fetchFromGitHub {
     owner = "dockur";
     repo = "windows";
-    tag = "v6.05";
+    tag = "v${dockurVersion}";
     hash = "sha256-IyqDVXPQZzJpG865YLtqNbTFaDzNY+IXq/pIoo2R34c=";
   };
   cldrWindowsZones = pkgs.fetchurl {
@@ -137,6 +138,12 @@ let
       windowsTimeZones,
     }:
     ''
+      # The answer file of another version can break a new guest installation.
+      grep -q -F '"ghcr.io/dockur/windows:${dockurVersion}"' src/renderer/data/podman.ts || {
+        image=$(grep -o 'ghcr.io/dockur/windows:[^"]*' src/renderer/data/podman.ts || true)
+        echo "WinBoat uses the Windows image ''${image:-of another name}, but modules/winboat/overlay.nix pins Dockur ${dockurVersion}" >&2
+        exit 1
+      }
       # Without fuzz, a changed install.bat fails the hook patch instead of moving it.
       # The patch comes from stdin, so patch does not name it in the log.
       echo "applying patch guest-provision.patch"
