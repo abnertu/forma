@@ -193,6 +193,8 @@ Without such an application, the taskbar shows the class as the name and a gener
 A desktop entry with that exact `StartupWMClass` sets the name and icon of the RemoteApp.
 The entry must be visible, without `NoDisplay`.
 If apps fail to open after initial setup, restart Windows from its desktop.
+The container mounts its setup script from `~/.local/share/nix-config/winboat/answer.sh`, which Forma manages.
+Without `programs.winboat.enable`, Forma removes this file, and the container cannot start.
 WinBoat manages its Windows data outside Forma.
 Forma declares only the [guest apps and registry values](#winboat-guest-apps) of a new installation.
 

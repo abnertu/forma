@@ -104,9 +104,8 @@ let
       ''
         python3 ${./windows-time-zones.py} ${cldrWindowsZones} ${pkgs.tzdata}/share/zoneinfo/tzdata.zi "$out"
       '';
-  # A guest mounts this store path from its creation on. The patches and the test
-  # of the script keep the variables of the old project name, so that the path
-  # stays and a guest that exists still starts.
+  # The Compose file of a guest that exists sets the variables of the old project
+  # name, so the patches and the test of the script keep them.
   dockurAnswer =
     pkgs.runCommand "winboat-dockur-answer.sh"
       {
@@ -130,6 +129,10 @@ let
         python3 ${./tests/guest-utc-clock.py} answer.sh answer-reference.sh ${dockurSource}/assets
         install -m 0555 answer.sh "$out"
       '';
+  # A container keeps this path from its creation on, so it is a link in the home
+  # (home.nix) and not a store path. Podman follows the link at each start. Another
+  # path here breaks every container that exists.
+  dockurAnswerTarget = ".local/share/nix-config/winboat/answer.sh";
   guestProvision = import ./guest-provision.nix {
     inherit pkgs;
     manifest = guestManifest;
@@ -139,7 +142,6 @@ let
     {
       freerdp,
       podmanCompose,
-      dockurAnswer,
       windowsTimeZones,
     }:
     ''
@@ -161,13 +163,12 @@ let
       substituteInPlace src/renderer/lib/containers/podman.ts \
         --replace-fail '"podman-compose"' '"${podmanCompose}"'
       substituteInPlace src/renderer/data/podman.ts \
-        --replace-fail '@formaDockurAnswer@' '${dockurAnswer}' \
+        --replace-fail '@formaDockurAnswer@' "\''${HOME}/${dockurAnswerTarget}" \
         --replace-fail '@formaWindowsTimeZones@' '${windowsTimeZones}'
     '';
   editPaths = {
     freerdp = "${freerdp}/bin/xfreerdp";
     podmanCompose = lib.getExe podmanCompose;
-    dockurAnswer = "${dockurAnswer}";
     windowsTimeZones = "${windowsTimeZones}";
   };
   # The recipe with the version of Forma, before the patches.
@@ -220,7 +221,7 @@ in
 {
   winboat = versioned.overrideAttrs (old: {
     passthru = old.passthru // {
-      inherit patchedSources;
+      inherit patchedSources dockurAnswerTarget;
       upstream = recipe;
     };
     meta = withoutMaintainers old.meta;
@@ -237,6 +238,7 @@ in
     # the payload.
     postInstall = (old.postInstall or "") + ''
       cp -r ${guestProvision} $out/share/winboat/resources/guest_server/nix-config
+      ln -s ${dockurAnswer} $out/share/winboat/dockur-answer.sh
     '';
     doInstallCheck = true;
     nativeInstallCheckInputs = (old.nativeInstallCheckInputs or [ ]) ++ [ pkgs.unzip ];

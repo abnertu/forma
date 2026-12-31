@@ -58,6 +58,12 @@ let
     }
   ] "login";
   loginProfile = pkgs.writeText "fixture-zprofile" loginHome.config.home.file.".zprofile".text;
+  winboatHome = fixtures.home [
+    {
+      programs.winboat.enable = true;
+      users.users.fixture.modules.hyprland.enable = false;
+    }
+  ] "fixture";
 in
 {
   overview-refresh = import ../../modules/overview/checks.nix { inherit pkgs; };
@@ -172,20 +178,36 @@ in
       cmp "$generation/home-files/.config/nvim/init.lua" "${nvim}/init.lua"
       touch "$out"
     '';
+  # A container keeps the mount paths of its creation. A store path among them
+  # breaks it when the garbage collection removes the generation that made it.
+  winboat-answer-script =
+    pkgs.runCommand "winboat-answer-script" { generation = winboatHome.activationPackage; }
+      ''
+        app=$generation/home-path/share/winboat/resources/app.asar
+        mount=$(grep -aoE "[^\"'\`]+:/run/answer\.sh:ro" "$app" | sort -u)
+        source=''${mount%:/run/answer.sh:ro}
+        case $source in
+        "\''${HOME}/"*) ;;
+        *)
+          echo "the container mounts $source, which is not in the home" >&2
+          exit 1
+          ;;
+        esac
+        script=$generation/home-files/''${source#"\''${HOME}/"}
+        [ -f "$script" ] && [ -x "$script" ] || {
+          echo "the home has no executable $source" >&2
+          exit 1
+        }
+        touch "$out"
+      '';
   # The directory that the WinBoat guest writes its report into is private, also
   # when the guest made it first. The directory above it keeps its mode.
   winboat-report-directory =
     let
-      home = fixtures.home [
-        {
-          programs.winboat.enable = true;
-          users.users.fixture.modules.hyprland.enable = false;
-        }
-      ] "fixture";
       activate = pkgs.writeShellScript "create-winboat-report-directory" ''
         set -eu
         run() { "$@"; }
-        ${home.config.home.activation.createWinboatReportDirectory.data}
+        ${winboatHome.config.home.activation.createWinboatReportDirectory.data}
       '';
     in
     pkgs.runCommand "winboat-report-directory" { } ''

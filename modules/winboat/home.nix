@@ -1,6 +1,16 @@
 # The host side of the WinBoat guest, for each account.
-{ lib, formaConfig, ... }:
 {
+  lib,
+  pkgs,
+  formaConfig,
+  ...
+}:
+{
+  # The container of the guest mounts this link (overlay.nix).
+  home.file = lib.mkIf formaConfig.programs.winboat.enable {
+    ${pkgs.winboat.dockurAnswerTarget}.source = "${pkgs.winboat}/share/winboat/dockur-answer.sh";
+  };
+
   # The guest writes its report here through the shared home. Without the
   # directory, the Samba server of the guest creates one that each host account
   # can write. The guest does not know XDG_STATE_HOME. A parent that exists
