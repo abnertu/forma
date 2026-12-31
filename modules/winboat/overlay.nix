@@ -144,10 +144,9 @@ let
         echo "WinBoat uses the Windows image ''${image:-of another name}, but modules/winboat/overlay.nix pins Dockur ${dockurVersion}" >&2
         exit 1
       }
-      # Without fuzz, a changed install.bat fails the hook patch instead of moving it.
       # The patch comes from stdin, so patch does not name it in the log.
       echo "applying patch guest-provision.patch"
-      patch -p1 -F0 < ${./guest-provision.patch}
+      patch ${toString patchFlags} < ${./guest-provision.patch}
       substituteInPlace package.json \
         --replace-fail '"version": "${upstreamVersion}"' '"version": "${version}"'
       substituteInPlace src/renderer/utils/getFreeRDP.ts \
@@ -180,9 +179,15 @@ let
       inherit name;
       inherit (package) src;
       prePatch = package.prePatch or "";
+      inherit patchFlags;
       patches = (package.patches or [ ]) ++ patches;
       postPatch = (package.postPatch or "") + edits;
     };
+  # With fuzz, a changed source can take a hunk at a wrong place and still build.
+  patchFlags = [
+    "-p1"
+    "-F0"
+  ];
   # `patches` of the app does not reach the separate Go build of the server.
   serverPatches = [ ./guest-server-clock.patch ];
   appPatches = [
@@ -215,9 +220,11 @@ in
     };
     meta = withoutMaintainers old.meta;
     guest-server = old.guest-server.overrideAttrs (server: {
+      inherit patchFlags;
       patches = (server.patches or [ ]) ++ serverPatches;
       meta = withoutMaintainers server.meta;
     });
+    inherit patchFlags;
     patches = (old.patches or [ ]) ++ appPatches;
     postPatch = (old.postPatch or "") + sourceEdits editPaths;
     # WinBoat copies guest_server to the guest's C:\OEM at each installation.

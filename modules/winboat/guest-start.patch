@@ -1,20 +1,32 @@
 diff --git a/src/renderer/data/podman.ts b/src/renderer/data/podman.ts
 --- a/src/renderer/data/podman.ts
 +++ b/src/renderer/data/podman.ts
-@@ -43,1 +43,1 @@
+@@ -41,7 +41,7 @@ export const PODMAN_DEFAULT_COMPOSE: ComposeConfig = {
+                 "./oem:/oem",
+                 "@nacreDockurAnswer@:/run/answer.sh:ro",
+             ],
 -            devices: ["/dev/kvm", "/dev/bus/usb"],
 +            devices: ["/dev/kvm"],
+         },
+     },
+ };
 diff --git a/src/renderer/lib/winboat.ts b/src/renderer/lib/winboat.ts
 --- a/src/renderer/lib/winboat.ts
 +++ b/src/renderer/lib/winboat.ts
-@@ -488,1 +488,2 @@
+@@ -486,13 +486,14 @@ export class Winboat {
+         this.containerActionLoading.value = true;
+         try {
              await this.containerMgr!.container("start");
 +            logger.info("Successfully started WinBoat container");
-@@ -492,4 +493,4 @@
+         } catch (e) {
+             logger.error("There was an error performing the container action.");
+             logger.error(e);
              throw e;
--        }
--        logger.info("Successfully started WinBoat container");
--        this.containerActionLoading.value = false;
 +        } finally {
 +            this.containerActionLoading.value = false;
-+        }
+         }
+-        logger.info("Successfully started WinBoat container");
+-        this.containerActionLoading.value = false;
+     }
+ 
+     async stopContainer() {
