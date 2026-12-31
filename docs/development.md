@@ -61,17 +61,17 @@ Each step prints its duration. The installation of a new machine prints three du
 | Test ISO Installation | installer changes in pushes to `main` and pull requests, request | fresh and restore ISO installations; with the `patched_noctalia` input, as in Publish Release, the fresh one builds the patched Noctalia |
 | Build Patched Packages | changes of the patched packages and the lock in pushes to `main` and pull requests, weekly, request | `just check-patched` for each package |
 | Publish Release | a `v*` tag; a request runs the gates only | all four workflows above, then the release |
-| Update Flake Lock | daily for the patched packages, weekly for the rest, request | the Arch releases of Noctalia and gnome-keyring, the flake inputs and `checks/arch.json`; it lands each update that passes the first four workflows |
+| Update Flake Lock | daily for the patched packages and WinBoat, weekly for the rest, request | the Arch releases of Noctalia and gnome-keyring, the flake inputs and `checks/arch.json`; it lands each update that passes the first four workflows. It prepares a new WinBoat on a branch and never lands it |
 
 ## Automatic updates
 
-Update Flake Lock pushes to `main` without a review. It does the first step daily and all steps weekly:
+Update Flake Lock pushes to `main` without a review. It does steps 1 and 3 daily and all steps weekly:
 
 1. It moves the pins of Noctalia and gnome-keyring to their releases in Arch `extra`, one after the other. It drops each patch that the release contains. The other patches must apply without fuzz. A new release waits until the Arch Linux Archive holds it for the date of the next test base.
 2. It updates the flake inputs. A failed update of a patched package does not stop this step.
-3. It opens an issue when nixpkgs has a new WinBoat. Nacre pins the WinBoat recipe, so the release waits for a person.
+3. It opens an issue when nixpkgs has a new WinBoat, and [prepares the release](#a-new-winboat) on a branch. It never lands this branch.
 
-Each update is one commit on a branch `automation/*`. After it lands, Validate runs on `main` to record the passed checks. When a workflow fails two times, `main` stays as it is. An issue then names the failed run, and the next update that lands closes it.
+Each update is one commit on a branch `automation/*`. After an update of step 1 or 2 lands, Validate runs on `main` to record the passed checks. When a workflow fails two times, `main` stays as it is. An issue then names the failed run, and the next update that lands closes it.
 
 When the tests reject the update of a patched package, or its patches do not fit, the schedule gives one notice. It tries again after one of these events:
 
@@ -98,6 +98,34 @@ When the update of a patched package stops, do the step that the issue names:
 - Arch changed the epoch: set `archEpoch` in `source.json`.
 
 Push the correction, then start the workflow again.
+
+### A new WinBoat
+
+`modules/winboat/recipe/` is an unchanged copy of the recipe of nixpkgs. `modules/winboat/overlay.nix` holds every change of Nacre.
+
+For a new release, the workflow copies the recipe to the branch `automation/update-winboat`. Then it applies the patches and edits of Nacre to the new source. When they fit, it runs the first four workflows on the branch. A comment in the issue gives the result:
+
+- The branch is ready.
+- A workflow failed two times. The comment names the run.
+- The release does not fit the overlay or the patches. The comment shows the errors, and the workflow fails.
+
+A test without a result, such as a missed deadline, runs again each day. The last line of the issue text records a result, and then the schedule stops. A closed issue also stops the preparation. To test an open issue again, run `gh workflow run update-flake-lock.yml`. This replaces the branch, so keep your own commits on another branch.
+
+Only a new version starts a copy. A change of the recipe in nixpkgs without a new version arrives with the next release.
+
+No check installs a Windows guest. To land the release:
+
+1. Fetch the branch. Compare its version with the title of the issue, because a newer release replaces the branch.
+2. Make a branch of your own from it.
+3. Rebase your branch onto `main`. The result in the issue is for an older `main`.
+4. Rebase each patch that does not apply.
+5. When the log names another Windows image, set `dockurVersion` and its hash in `overlay.nix`. Then rebase the `dockur-*.patch` files.
+6. Run `just check`.
+7. Try a new guest installation with the package.
+8. Squash the changes to one commit of your own, `feat(winboat): adopt WinBoat X.Y.Z`.
+9. Push it to `main`.
+10. Close the issue.
+11. Delete the branch `automation/update-winboat`.
 
 ## Native Runner test
 

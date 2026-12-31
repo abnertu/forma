@@ -14,6 +14,14 @@ a new notice when `--once` finds the failure in the issue: the reason of a
 `report`, or the content of the path when its tests failed. A run that a person
 starts always tests and reports.
 
+Three commands prepare a release that waits for a person, and never push to the
+target. `offer` opens one issue for the release and prints its number when this
+run must prepare the branch. `test` tests the branch as `land` does. `reject`
+publishes a branch that cannot be tested, and exits 1. Both comment in the
+issue, whose text records a result. `test` exits 0 when it has a result, also
+for a failure. A schedule prepares the branch again until there is a result, and
+a closed issue ends that.
+
 gh and git authenticate from the environment of the workflow.
 """
 
@@ -22,7 +30,7 @@ import json
 import os
 import subprocess
 import time
-from typing import TypedDict, cast
+from typing import NamedTuple, TypedDict, cast
 
 # Every workflow whose paths include flake.lock.
 WORKFLOWS = (
@@ -32,6 +40,8 @@ WORKFLOWS = (
     "build-patched-packages.yml",
 )
 PUSHES = 3
+# The line of an issue text that holds the result of the prepared branch.
+RESULT = "Result: "
 
 
 class Run(TypedDict):
@@ -41,6 +51,18 @@ class Run(TypedDict):
     conclusion: str | None
     run_attempt: int
     html_url: str
+
+
+class Issue(TypedDict):
+    number: int
+    state: str
+    title: str
+    body: str | None
+
+
+class Tested(NamedTuple):
+    commit: str
+    runs: list[str]
 
 
 class Stop(Exception):
@@ -83,8 +105,8 @@ def runs_of(commit: str) -> dict[str, Run]:
     }
 
 
-def wait(commit: str, deadline: float, poll: float) -> None:
-    """Return when every workflow succeeded on the commit."""
+def wait(commit: str, deadline: float, poll: float) -> list[str]:
+    """The URL of each run, when every workflow succeeded on the commit."""
     rerun: set[int] = set()
     while True:
         runs = runs_of(commit)
@@ -106,7 +128,7 @@ def wait(commit: str, deadline: float, poll: float) -> None:
                         raise Stop(f"{workflow} failed: {run['html_url']}")
 
         if not waiting:
-            return
+            return [runs[workflow]["html_url"] for workflow in WORKFLOWS]
 
         if time.monotonic() > deadline:
             late = [
@@ -118,23 +140,34 @@ def wait(commit: str, deadline: float, poll: float) -> None:
         time.sleep(poll)
 
 
+def publish(branch: str) -> str:
+    """Push the commit at HEAD to the branch, and return the commit."""
+    commit = output("git", "rev-parse", "HEAD")
+    # GITHUB_TOKEN cannot move a branch between commits with different
+    # workflow files, such as one that an earlier failure left. It can
+    # create the branch again.
+    if output("git", "ls-remote", "origin", f"refs/heads/{branch}"):
+        succeeds("git", "push", "origin", "--delete", branch)
+
+    if not succeeds("git", "push", "origin", f"{commit}:refs/heads/{branch}"):
+        raise Stop(f"GitHub refused the push to `{branch}`.")
+
+    return commit
+
+
+def test(branch: str, deadline: float, poll: float) -> Tested:
+    """Return when every workflow succeeded on the commit at HEAD."""
+    commit = publish(branch)
+    for workflow in WORKFLOWS:
+        if not succeeds("gh", "workflow", "run", workflow, "--ref", branch):
+            raise Stop(f"GitHub did not start {workflow}.")
+
+    return Tested(commit, wait(commit, deadline, poll))
+
+
 def land(target: str, branch: str, deadline: float, poll: float) -> None:
     for _ in range(PUSHES):
-        commit = output("git", "rev-parse", "HEAD")
-        # GITHUB_TOKEN cannot move a branch between commits with different
-        # workflow files, such as one that an earlier failure left. It can
-        # create the branch again.
-        if output("git", "ls-remote", "origin", f"refs/heads/{branch}"):
-            succeeds("git", "push", "origin", "--delete", branch)
-
-        if not succeeds("git", "push", "origin", f"HEAD:refs/heads/{branch}"):
-            raise Stop(f"GitHub refused the push to `{branch}`.")
-
-        for workflow in WORKFLOWS:
-            if not succeeds("gh", "workflow", "run", workflow, "--ref", branch):
-                raise Stop(f"GitHub did not start {workflow}.")
-
-        wait(commit, deadline, poll)
+        commit = test(branch, deadline, poll).commit
         if succeeds("git", "push", "origin", f"{commit}:refs/heads/{target}"):
             succeeds("git", "push", "origin", "--delete", branch)
             print(f"{commit} is on {target}")
@@ -179,11 +212,16 @@ def known(update: str, text: str) -> bool:
     )
 
 
-def report(update: str, reason: str) -> None:
+def update_run() -> str:
     server = os.environ.get("GITHUB_SERVER_URL", "")
     repository = os.environ.get("GITHUB_REPOSITORY", "")
-    run = f"{server}/{repository}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
-    body = f"{reason}\n\nUpdate run: {run}"
+    run = os.environ.get("GITHUB_RUN_ID", "")
+
+    return f"Update run: {server}/{repository}/actions/runs/{run}"
+
+
+def report(update: str, reason: str) -> None:
+    body = f"{reason}\n\n{update_run()}"
     issues = open_issues(update)
     if issues:
         # An edit notifies nobody, and a comment can come from anyone. So the
@@ -200,7 +238,113 @@ def resolve(update: str) -> None:
         output("gh", "issue", "close", number)
 
 
-def main() -> None:
+def without_result(text: str) -> str:
+    lines = [line for line in text.splitlines() if not line.startswith(RESULT)]
+
+    return "\n".join(lines).rstrip()
+
+
+def offer(update: str, pinned: str, release: str) -> str:
+    """The number of the issue whose branch this run must prepare, or nothing."""
+    name = f"{update} {release} is available"
+    query = "creator=github-actions%5Bbot%5D&state=all&per_page=100"
+    path = f"repos/{{owner}}/{{repo}}/issues?{query}"
+    listed = output("gh", "api", "--paginate", "--slurp", path)
+    pages = cast(list[list[Issue]], json.loads(listed))
+    issues = [issue for page in pages for issue in page if issue["title"] == name]
+    if not issues:
+        body = (
+            f"Nacre pins {update} {pinned}. Update Flake Lock prepares a branch with "
+            "the new release and comments here. The branch never lands by itself. "
+            "Close this issue to stop the preparation."
+        )
+        url = output("gh", "issue", "create", "--title", name, "--body", body)
+
+        return url.split("/")[-1]
+
+    issue = max(issues, key=lambda issue: issue["number"])
+    # A closed issue means that a person knows.
+    if issue["state"] != "open":
+        return ""
+
+    number, text = str(issue["number"]), issue["body"] or ""
+    if any(line.startswith(RESULT) for line in text.splitlines()):
+        if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+            return ""
+
+        output("gh", "issue", "edit", number, "--body", without_result(text))
+
+    return number
+
+
+def conclude(number: str, comment: str, result: str | None) -> None:
+    """Comment in the issue, and record the result if there is one."""
+    comment = f"{comment}\n\n{update_run()}"
+    output("gh", "issue", "comment", number, "--body", comment)
+    if result is None:
+        return
+
+    text = output("gh", "issue", "view", number, "--json", "body", "--jq", ".body")
+    body = f"{without_result(text)}\n\n{RESULT}{result}"
+    output("gh", "issue", "edit", number, "--body", body)
+
+
+def prepare(number: str, branch: str, deadline: float, poll: float) -> None:
+    try:
+        commit, runs = test(branch, deadline, poll)
+    except Failed as failure:
+        conclude(number, f"The branch `{branch}` fails: {failure}", "failed")
+    except (Stop, subprocess.CalledProcessError) as stop:
+        conclude(number, f"The branch `{branch}` has no result: {stop}", None)
+
+        raise SystemExit(str(stop)) from None
+    else:
+        links = "\n".join(f"- {run}" for run in runs)
+        comment = (
+            f"The branch `{branch}` is ready: every workflow passed on {commit}.\n\n"
+            f"{links}\n\nA person tries it and lands it, as docs/development.md tells."
+        )
+        conclude(number, comment, f"passed on {commit}")
+
+
+def reject(number: str, branch: str, reason: str) -> None:
+    try:
+        publish(branch)
+    except (Stop, subprocess.CalledProcessError) as stop:
+        # Without the branch, the next schedule must try again.
+        conclude(number, f"{reason}\n\n{stop}", None)
+    else:
+        held = f"The branch `{branch}` keeps the state of this attempt."
+        conclude(number, f"{reason}\n\n{held}", "rejected")
+
+    raise SystemExit(1)
+
+
+def land_or_report(options: argparse.Namespace) -> None:
+    content = ""
+    if options.once:
+        tree = output("git", "rev-parse", f"HEAD:{options.once}")
+        content = f"Content of `{options.once}`: {tree}"
+        if known(options.update, content):
+            print("This update failed before. Start the workflow to test it again.")
+            return
+
+    deadline = time.monotonic() + options.deadline
+    try:
+        land(options.target, options.branch, deadline, options.poll)
+    except (Stop, subprocess.CalledProcessError) as stop:
+        reason = f"{stop}\n\nThe update stays on the branch `{options.branch}`."
+        if isinstance(stop, Failed):
+            reason += f"\n{content}"
+
+        report(options.update, reason)
+
+        raise SystemExit(str(stop)) from None
+
+    resolve(options.update)
+
+
+def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("update", help="name of the update in the issue")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -214,8 +358,24 @@ def main() -> None:
     reporting.add_argument("--once", action="store_true")
     reporting.add_argument("reason")
     commands.add_parser("resolve")
-    options = parser.parse_args()
+    offering = commands.add_parser("offer")
+    offering.add_argument("--pinned", required=True)
+    offering.add_argument("--release", required=True)
+    testing = commands.add_parser("test")
+    testing.add_argument("--branch", required=True)
+    testing.add_argument("--issue", required=True)
+    testing.add_argument("--deadline", type=float, default=5 * 3600)
+    testing.add_argument("--poll", type=float, default=30)
+    rejecting = commands.add_parser("reject")
+    rejecting.add_argument("--branch", required=True)
+    rejecting.add_argument("--issue", required=True)
+    rejecting.add_argument("reason")
 
+    return parser.parse_args()
+
+
+def main() -> None:
+    options = arguments()
     if options.command == "report":
         # An empty reason is part of every issue, so `--once` would hide a failure.
         if not options.reason.strip():
@@ -231,28 +391,15 @@ def main() -> None:
 
     if options.command == "resolve":
         resolve(options.update)
-    else:
-        content = ""
-        if options.once:
-            tree = output("git", "rev-parse", f"HEAD:{options.once}")
-            content = f"Content of `{options.once}`: {tree}"
-            if known(options.update, content):
-                print("This update failed before. Start the workflow to test it again.")
-                return
-
+    elif options.command == "offer":
+        print(offer(options.update, options.pinned, options.release))
+    elif options.command == "test":
         deadline = time.monotonic() + options.deadline
-        try:
-            land(options.target, options.branch, deadline, options.poll)
-        except (Stop, subprocess.CalledProcessError) as stop:
-            reason = f"{stop}\n\nThe update stays on the branch `{options.branch}`."
-            if isinstance(stop, Failed):
-                reason += f"\n{content}"
-
-            report(options.update, reason)
-
-            raise SystemExit(str(stop)) from None
-
-        resolve(options.update)
+        prepare(options.issue, options.branch, deadline, options.poll)
+    elif options.command == "reject":
+        reject(options.issue, options.branch, options.reason)
+    else:
+        land_or_report(options)
 
 
 if __name__ == "__main__":

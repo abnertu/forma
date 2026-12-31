@@ -83,14 +83,36 @@ class LandUpdateTest(unittest.TestCase):
         }
         self.state.write_text(json.dumps(state | scenario))
 
-    def script(self, *arguments: str, event: str = "workflow_dispatch") -> int:
+    def run_script(self, *arguments: str, event: str) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, SCRIPT, "Demo", *arguments],
             cwd=self.work,
             env=self.environment | {"GITHUB_EVENT_NAME": event},
             capture_output=True,
+            text=True,
             check=False,
-        ).returncode
+        )
+
+    def script(self, *arguments: str, event: str = "workflow_dispatch") -> int:
+        return self.run_script(*arguments, event=event).returncode
+
+    def offer(self, event: str = "schedule") -> str:
+        """The issue whose branch this run must prepare, or nothing."""
+        done = self.run_script("offer", "--pinned=1.0", "--release=1.1", event=event)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+        return done.stdout.strip()
+
+    def try_branch(self, issue: str, deadline: float = 60) -> int:
+        return self.script(
+            *("test", "--branch=automation/demo", f"--issue={issue}"),
+            *(f"--deadline={deadline}", "--poll=0"),
+            event="schedule",
+        )
+
+    def restart(self, **scenario) -> None:
+        """Another day: the issues stay, and the runs and faults are new."""
+        self.github(issues=self.result()["issues"], **scenario)
 
     def land(self, deadline: float = 60, **options: str) -> int:
         return self.script(
@@ -242,6 +264,107 @@ class LandUpdateTest(unittest.TestCase):
         self.github(move=[["other", f"{n}\n"] for n in range(3)])
         self.assert_refused("moved during each")
         self.assertEqual(self.git("show", "main:pin", cwd=self.remote), "old")
+
+    def test_a_tested_branch_is_reported_and_never_lands(self) -> None:
+        self.assertEqual(self.try_branch(self.offer()), 0)
+        (issue,) = self.issues()
+        self.assertEqual(issue["title"], "Demo 1.1 is available")
+        (comment,) = issue["comments"]
+        for text in ("automation/demo", self.update, "passed"):
+            self.assertIn(text, comment)
+
+        branch = self.git("rev-parse", "automation/demo", cwd=self.remote)
+        self.assertEqual(branch, self.update)
+        self.assertEqual(self.main(), self.base)
+        self.assertNotIn("main", self.result()["started"])
+
+    def test_a_failed_branch_is_reported_with_its_run(self) -> None:
+        self.github(results={"validate.yml": ["failure", "failure"]})
+        self.assertEqual(self.try_branch(self.offer()), 0)
+        (comment,) = self.issues()[0]["comments"]
+        self.assertIn("validate.yml", comment)
+        self.assertIn("https://example.invalid/runs/1", comment)
+        self.git("rev-parse", "--verify", "automation/demo", cwd=self.remote)
+        self.assertEqual(self.main(), self.base)
+
+    def test_a_branch_without_a_result_fails_the_job(self) -> None:
+        hook = self.remote / "hooks/pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        for scenario, deadline, reason in (
+            ({}, 60, "refused the push to `automation/demo`"),
+            ({"refused": ["automation/demo"]}, 60, "did not start validate.yml"),
+            ({"hangs": ["validate.yml"]}, 0, "No result before the deadline"),
+        ):
+            with self.subTest(reason):
+                self.github(**scenario)
+                self.assertEqual(self.try_branch(self.offer(), deadline), 1)
+                (comment,) = self.issues()[0]["comments"]
+                self.assertIn(reason, comment)
+                self.assertEqual(self.main(), self.base)
+
+            hook.unlink(missing_ok=True)
+
+    def test_a_schedule_prepares_a_release_until_it_has_a_result(self) -> None:
+        for results in ([], ["failure", "failure"]):
+            with self.subTest(results=results):
+                self.github(missing=["validate.yml"])
+                issue = self.offer()
+                self.assertEqual(self.try_branch(issue, deadline=0), 1)
+
+                self.restart(results={"validate.yml": results} if results else {})
+                self.assertEqual(self.offer(), issue)
+                self.assertEqual(self.try_branch(issue), 0)
+                self.assertEqual(self.offer(), "")
+
+                # A person repeats the test, and it gives no result this time.
+                self.restart(missing=["validate.yml"])
+                self.assertIn("Nacre pins", self.issues()[0]["body"])
+                self.assertEqual(self.offer(event="workflow_dispatch"), issue)
+                self.assertIn("Nacre pins", self.issues()[0]["body"])
+                self.assertEqual(self.try_branch(issue, deadline=0), 1)
+                self.assertEqual(self.offer(), issue)
+                self.assertEqual(len(self.issues()), 1)
+
+    def test_a_closed_issue_ends_the_preparation(self) -> None:
+        closed = {"number": 2, "state": "closed", "title": "Demo 1.1 is available"}
+        # The issues after it fill the first page of the answer.
+        later = [
+            {"number": n, "state": "closed", "title": "Demo 1.0 is available"}
+            for n in range(3, 104)
+        ]
+        issues = self.result()["issues"]
+        for issue in (closed, *later):
+            issues.append(issue | {"body": "", "comments": []})
+
+        self.github(issues=issues)
+        for event in ("schedule", "workflow_dispatch"):
+            with self.subTest(event):
+                self.assertEqual(self.offer(event=event), "")
+                self.assertEqual(self.result()["issues"], issues)
+
+    def test_a_rejected_branch_is_a_result(self) -> None:
+        issue = self.offer()
+        reject = ("reject", "--branch=automation/demo", f"--issue={issue}")
+        self.assertEqual(self.script(*reject, "no patch fits"), 1)
+        (comment,) = self.issues()[0]["comments"]
+        self.assertIn("no patch fits", comment)
+        branch = self.git("rev-parse", "automation/demo", cwd=self.remote)
+        self.assertEqual(branch, self.update)
+        self.assertEqual(self.main(), self.base)
+        self.assertEqual(self.result()["started"], {})
+        self.assertEqual(self.offer(), "")
+
+    def test_a_rejection_without_its_branch_is_no_result(self) -> None:
+        hook = self.remote / "hooks/pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n")
+        hook.chmod(0o755)
+        issue = self.offer()
+        reject = ("reject", "--branch=automation/demo", f"--issue={issue}")
+        self.assertEqual(self.script(*reject, "no patch fits"), 1)
+        (comment,) = self.issues()[0]["comments"]
+        self.assertIn("no patch fits", comment)
+        self.assertEqual(self.offer(), issue)
 
 
 if __name__ == "__main__":

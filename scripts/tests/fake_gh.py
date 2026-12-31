@@ -74,12 +74,16 @@ match sys.argv[1:]:
         # A run of another event on the same commit, which never succeeds.
         done = {"status": "completed", "conclusion": "action_required"}
         start(workflow, commit, "pull_request", **done)
-    case ["api", path] if urlparse(path).path.endswith("/issues"):
+    case ["api", *options, path] if urlparse(path).path.endswith("/issues"):
         query = {key: value for key, (value,) in parse_qs(urlparse(path).query).items()}
         if query["creator"] != "github-actions[bot]":
             sys.exit("the update reads the issues of other people")
 
-        print(json.dumps([i for i in issues if i["state"] == query["state"]]))
+        newest = [i for i in reversed(issues) if query["state"] in (i["state"], "all")]
+        size = int(query["per_page"])
+        pages = [newest[n : n + size] for n in range(0, len(newest), size)] or [[]]
+        # Without `--paginate`, GitHub gives the first page alone.
+        print(json.dumps(pages if options == ["--paginate", "--slurp"] else pages[0]))
     case ["api", path]:
         query = parse_qs(urlparse(path).query)
         (commit,) = query["head_sha"]
@@ -108,6 +112,9 @@ match sys.argv[1:]:
     case ["issue", "create", *_]:
         issue = {"number": len(issues) + 1, "state": "open", "comments": []}
         issues.append(issue | {"title": option("--title"), "body": option("--body")})
+        print(f"https://example.invalid/issues/{issue['number']}")
+    case ["issue", "view", number, "--json", "body", "--jq", ".body"]:
+        print(issues[int(number) - 1]["body"])
     case ["issue", "comment", number, *_]:
         issues[int(number) - 1]["comments"].append(option("--body"))
     case ["issue", "edit", number, *_]:

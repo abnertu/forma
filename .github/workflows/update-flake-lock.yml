@@ -6,13 +6,17 @@ name: Update Flake Lock
 # branch, and pushes the commit to main when all of them pass. A failure opens
 # an issue and leaves main as it is.
 #
+# A new WinBoat never lands here. The last job tests it on a branch and comments
+# in its issue, and a person lands it.
+#
 # There is no pull request. A pull request that GITHUB_TOKEN opens creates runs
 # that wait for approval, and they fail on the landed commit when it closes. A
 # push with GITHUB_TOKEN starts no run on main, which has the tested commit.
 on:
   schedule:
-    # Monday: every update. The other days: only the patched packages, because
-    # Arch upgrades a host at any time, and its libraries must match the pins.
+    # Monday: every update. The other days: the patched packages, because Arch
+    # upgrades a host at any time, and its libraries must match the pins; and
+    # the WinBoat job, which opens an issue or repeats a test without a result.
     - cron: "41 2 * * 1"
     - cron: "41 2 * * 0,2-6"
   workflow_dispatch:
@@ -30,8 +34,9 @@ env:
   BRANCHES: automation
 
 jobs:
-  # The jobs with a write token download and evaluate upstream code. Only the
-  # started workflows build and run it.
+  # The jobs with a write token download and evaluate upstream code. The last one
+  # also patches a source in the Nix sandbox. Only the started workflows build
+  # and run the programs.
   update_patched_package:
     name: Update and Land ${{ matrix.report }}
     strategy:
@@ -164,34 +169,106 @@ jobs:
           reason=$(tail -n 20 "$RUNNER_TEMP/error") || reason=
           python3 scripts/land_update.py "flake inputs" report "${reason:-The update failed before its test.}"
 
-  report_winboat_release:
-    name: Report a New WinBoat Release
+  prepare_winboat_release:
+    name: Prepare a New WinBoat Release
     needs: update_flake_lock
-    if: ${{ !cancelled() && github.event.schedule != '41 2 * * 0,2-6' }}
+    # Every day, because a branch whose test gave no result gets another test.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 330
     permissions:
-      contents: read
+      actions: write
+      contents: write
       issues: write
+    env:
+      UPDATE: WinBoat
     steps:
       - name: Check Out the Updated Target
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.TARGET }}
-          persist-credentials: false
+          fetch-depth: 0
 
-      - name: Install Nix for the Versions
+      - name: Install Nix for the Release
         uses: ./.github/actions/install-nix
+        with:
+          # This job builds upstream text beside a write token. Without a
+          # sandbox, Nix must fail and not build in the open.
+          extra-config: sandbox-fallback = false
 
-      # One issue for each release: a closed one means that the operator knows.
-      - name: Open an Issue for a New Release
+      # Without a release to prepare, the issue is empty and the other steps skip.
+      - name: Find a New Release
+        id: release
         run: |
           pinned=$(nix eval --no-update-lock-file --raw .#checks.x86_64-linux.winboat-package.version)
           pinned=${pinned%%-nacre*}
           newest=$(nix eval --no-update-lock-file --raw --inputs-from . nixpkgs-unstable#winboat.version)
           [[ $newest != "$pinned" ]] || exit 0
-          title="WinBoat $newest is available"
-          titles=$(gh api --paginate --jq '.[].title' \
-            "repos/{owner}/{repo}/issues?creator=github-actions%5Bbot%5D&state=all&per_page=100")
-          grep --fixed-strings --line-regexp --quiet "$title" <<<"$titles" ||
-            gh issue create --title "$title" --body "Nacre pins WinBoat $pinned. The comment in modules/winboat/recipe/package.nix tells how to adopt the release."
+          issue=$(python3 scripts/land_update.py "$UPDATE" offer --pinned "$pinned" --release "$newest")
+          echo "newest=$newest" >> "$GITHUB_OUTPUT"
+          echo "issue=$issue" >> "$GITHUB_OUTPUT"
+
+      - name: Copy the Recipe of nixpkgs
+        id: copy
+        if: steps.release.outputs.issue != ''
+        # The rejection reports the failure.
+        continue-on-error: true
+        env:
+          NEWEST: ${{ steps.release.outputs.newest }}
+        run: |
+          exec 2> >(tee "$RUNNER_TEMP/error" >&2)
+          nixpkgs=$(nix eval --no-update-lock-file --raw --inputs-from . nixpkgs-unstable#path)
+          rm -r modules/winboat/recipe
+          cp -r --no-preserve=mode "$nixpkgs/pkgs/by-name/wi/winboat" modules/winboat/recipe
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all modules/winboat/recipe
+          git commit -m "build(winboat): copy the recipe of WinBoat $NEWEST"
+          # The overlay can stop at a changed recipe. As a part of the attribute
+          # path, drvPath hides that error behind a missing attribute.
+          nix eval --no-update-lock-file --raw .#checks.x86_64-linux.winboat-patched-source --apply "check: check.drvPath"
+
+      # Everything that the next step downloads. A lost connection fails here,
+      # so it is no verdict about the patches.
+      - name: Fetch the New Source
+        if: steps.copy.outcome == 'success'
+        run: |
+          source=.#checks.x86_64-linux.winboat-patched-source.entries
+          nix build --no-update-lock-file --no-link "$source.app.inputDerivation" "$source.server.inputDerivation"
+
+      - name: Apply the Patches of Nacre
+        id: patches
+        if: steps.copy.outcome == 'success'
+        continue-on-error: true
+        run: |
+          exec 2> >(tee "$RUNNER_TEMP/error" >&2)
+          nix build --no-update-lock-file --no-link --print-build-logs .#checks.x86_64-linux.winboat-patched-source
+
+      - name: Report a Release That Does Not Fit
+        id: reject
+        if: steps.copy.outcome == 'failure' || steps.patches.outcome == 'failure'
+        env:
+          ISSUE: ${{ steps.release.outputs.issue }}
+          NEWEST: ${{ steps.release.outputs.newest }}
+          COPY: ${{ steps.copy.outcome }}
+        run: |
+          reason="The source of WinBoat $NEWEST does not take the patches and edits of Nacre."
+          if [[ $COPY == failure ]]; then reason="The overlay of Nacre does not take the recipe of WinBoat $NEWEST."; fi
+          # Nix repeats the last lines after ">". A line of tildes ends the fence.
+          log=$(grep -E 'applying patch|FAILED|\*\*\*\*|substitute|WinBoat uses|error:|cannot stat' "$RUNNER_TEMP/error" |
+            grep -v -E '^ +>|^ *~~~' | tail -n 40)
+          python3 scripts/land_update.py "$UPDATE" reject --branch "$BRANCHES/update-winboat" --issue "$ISSUE" \
+            "$reason"$'\n\n~~~~text\n'"${log:-The run shows the error.}"$'\n~~~~'
+
+      - name: Test the Branch
+        id: test
+        if: steps.patches.outcome == 'success'
+        env:
+          ISSUE: ${{ steps.release.outputs.issue }}
+        run: python3 scripts/land_update.py "$UPDATE" test --branch "$BRANCHES/update-winboat" --issue "$ISSUE"
+
+      - name: Report a Missing Result
+        if: failure() && steps.release.outputs.issue != '' && steps.reject.outcome != 'failure' && steps.test.outcome != 'failure'
+        env:
+          ISSUE: ${{ steps.release.outputs.issue }}
+        run: gh issue comment "$ISSUE" --body "The preparation of the branch stopped before a result. Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID shows the error. The next daily run tries again."
