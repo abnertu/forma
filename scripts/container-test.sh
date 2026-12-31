@@ -561,8 +561,8 @@ deploy plan.log --plan || {
 }
 # Upstream may publish packages between update and plan: available upgrades
 # are information, not deployment drift.
-if ! grep -Fxq 'Core plan: 0 changes.' "$work/plan.log" ||
-  ! grep -Fxq 'System settings plan: 0 changes.' "$work/plan.log" ||
+if ! grep -Exq 'Core plan: 0 changes, [0-9]+ unchanged\.' "$work/plan.log" ||
+  ! grep -Exq 'System settings plan: 0 changes, [0-9]+ unchanged\.' "$work/plan.log" ||
   grep -E '^[~+!] ' "$work/plan.log" | grep -v 'repository package upgrades available'; then
   last_log=plan.log
   fail 'plan reported changes after a converged deployment'

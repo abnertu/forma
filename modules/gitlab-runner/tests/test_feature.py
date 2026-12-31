@@ -108,7 +108,7 @@ class FeatureTests(unittest.TestCase):
                     stdout.getvalue().count("synthetic configured controller"), 1
                 )
                 self.assertIn(
-                    f"= {instance}: synthetic configured controller", stdout.getvalue()
+                    f"- {instance}: synthetic configured controller", stdout.getvalue()
                 )
 
     def test_enabled_runner_is_independent_of_ai_and_purge_does_not_preflight(self):

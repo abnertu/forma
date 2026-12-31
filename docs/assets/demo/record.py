@@ -111,7 +111,8 @@ class Beat:
 
     command: str
     nonzero: bool = False
-    # Lines that the output holds, in this order.
+    # The starts of lines that the output holds, in this order. The number of unchanged
+    # items depends on the machine, so a summary ends at its number of changes.
     shows: tuple[str, ...] = ()
     # The exact change lines of a plan. None: the beat is no plan.
     changes: tuple[str, ...] | None = None
@@ -129,7 +130,7 @@ class Recording:
     story: tuple[Beat, ...]
 
 
-SETTLED = ("Core plan: 0 changes.", "System settings plan: 0 changes.")
+SETTLED = ("Core plan: 0 changes,", "System settings plan: 0 changes,")
 RECORDINGS = (
     Recording(
         "demo",
@@ -145,7 +146,7 @@ RECORDINGS = (
             Beat("forma build"),
             Beat(
                 "forma plan",
-                shows=("Core plan: 3 changes.", SETTLED[1]),
+                shows=("Core plan: 3 changes,", SETTLED[1]),
                 changes=(
                     "+ /etc/forma-demo",
                     "+ /etc/systemd/system/forma-demo.service",
@@ -167,7 +168,7 @@ RECORDINGS = (
             Beat("git revert --no-edit HEAD"),
             Beat(
                 "forma plan",
-                shows=("Core plan: 2 changes.", SETTLED[1]),
+                shows=("Core plan: 2 changes,", SETTLED[1]),
                 changes=(
                     "~ /etc/forma-demo (withdrawn, remove)",
                     "~ /etc/systemd/system/forma-demo.service"
@@ -507,7 +508,9 @@ def check_story(text: str) -> None:
 
     for (command, lines), beat in zip(outputs, beats, strict=True):
         rest = iter(lines)
-        if not all(shown.strip() in rest for shown in beat.shows):
+        if not all(
+            any(line.startswith(shown.strip()) for line in rest) for shown in beat.shows
+        ):
             raise Rejected(f"`{command}` did not show its expected output")
 
         changes = tuple(line for line in lines if re.match(r"[-+~] ", line))

@@ -31,7 +31,7 @@ let
         assert args.instance in [file.stem for file in args.config]
         if args.command == "plan":
             assert args.json
-            print(json.dumps([{"kind": "=", "text": "synthetic configured controller"}]))
+            print(json.dumps([{"kind": "-", "text": "synthetic configured controller"}]))
   '';
   files = [
     ../../../checks/fixtures/runner-deployment/frontend.toml
