@@ -36,6 +36,7 @@ if scenario.get("failure") in (phase, phase + ":" + instance):
     if scenario.get("timeout"):
         time.sleep(2)
     sys.exit(scenario.get("exit", 23))
+print(scenario.get("stderr", ""), end="", file=sys.stderr)
 if phase == "plan":
     assert rest == ["--json"]
     print(scenario.get("plan", '[{"kind": "+", "text": "prepare public policy"}, {"kind": "-", "text": "runtime deferred"}]'))
@@ -125,6 +126,20 @@ class AdapterTests(unittest.TestCase):
         self.scenario["plan"] = '[{"kind":"!","text":"synthetic ownership conflict"}]'
         stdout, _ = self.invoke("plan", code=1)
         self.assertIn("! dotnet: synthetic ownership conflict", stdout)
+
+    def test_success_passes_on_what_the_controller_reports_but_its_steps(self):
+        steps = "[start] Preparing image (0.0s)\n[done] Preparing image (1.2s)\n"
+        self.scenario["stderr"] = steps + "synthetic warning\n"
+        _, stderr = self.invoke("converge")
+        # The preflight and the reconcile of each instance report it.
+        self.assertEqual(
+            stderr.splitlines(),
+            ["dotnet: synthetic warning", "frontend: synthetic warning"] * 2,
+        )
+        # A verbose runner prints the whole stream itself.
+        _, stderr = self.invoke("converge", "--verbose")
+        self.assertEqual(stderr.count("synthetic warning"), 4)
+        self.assertEqual(stderr.count("[start]"), 4)
 
     def test_verbose_is_global_and_reaches_every_controller_operation(self):
         self.invoke("converge", "--verbose")

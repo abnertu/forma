@@ -98,7 +98,7 @@ sudo nix run .#runnerctl -- verify frontend
 ```
 
 Supply tokens only through the controller's runtime interface. Forma never registers instances during deployment.
-Use `forma --verbose switch` for public controller diagnostics. Keep pending markers when a command fails. Correct the reported cause and rerun deployment.
+A switch shows each warning of a successful controller, with the name of its instance. Use `forma --verbose switch` for public controller diagnostics. Keep pending markers when a command fails. Correct the reported cause and rerun deployment.
 
 ## Withdrawal
 

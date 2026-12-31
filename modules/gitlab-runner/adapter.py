@@ -23,6 +23,9 @@ from host_engine import (
 # One reconciliation can include several independently bounded native operations.
 COMMAND_TIMEOUT = 3600
 
+# The controller reports its steps on stderr. The deployment shows its own.
+STEP = re.compile(r"\[(start|done|skip|failed)\] ")
+
 
 class Manifest(TypedDict):
     """The feature's configured command and declared instance names."""
@@ -87,7 +90,15 @@ class Runner:
     def invoke(self, phase: str, instance: str, *args: str) -> str:
         # Native supplies the fixed host environment. The controller redacts
         # its public diagnostics and owns native locks and pending markers.
-        return self.native.run("env", *self.command, phase, instance, *args).stdout
+        result = self.native.run("env", *self.command, phase, instance, *args)
+        # Native keeps the stderr of a success to itself, unless it is verbose.
+        # The controller leaves only lines there that the operator must read.
+        if not self.native.verbose:
+            for line in result.stderr.splitlines():
+                if line and not STEP.match(line):
+                    print(self.native.redact(f"{instance}: {line}"), file=sys.stderr)
+
+        return result.stdout
 
     def preflight(self) -> None:
         for instance in self.instances:
