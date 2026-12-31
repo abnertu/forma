@@ -20,7 +20,7 @@ from .highlight import fail, not_applied
 from .machine import Machine
 from .mirrors import live_mirrors
 from .rules import NAME, newest_snapshot, valid_date
-from .upgrade import URL, refresh_input
+from .upgrade import INPUT, URL, refresh_input
 
 # The machine flake template: flake.nix and configuration.nix. Packaging
 # substitutes the store path.
@@ -188,6 +188,7 @@ class Installer:
 
             return self.apply(interactive)
 
+        self.check_input()
         if not self.yes and interactive:
             self.ask()
 
@@ -208,6 +209,19 @@ class Installer:
             self.lock_aur(interactive)
 
         return self.apply(interactive)
+
+    def check_input(self) -> None:
+        """Refuse --forma-input when an existing flake.nix names another input."""
+        flake = self.machine.flake / "flake.nix"
+        if (
+            self.input_ref
+            and flake.exists()
+            and INPUT.findall(flake.read_text()) != [self.input_ref]
+        ):
+            raise Refusal(
+                f"{flake} exists, and --forma-input sets only the input of a new "
+                "flake; change the forma input there, then run forma upgrade self"
+            )
 
     def lock_aur(self, interactive: bool) -> None:
         """Lock each AUR package without an entry at head, after a review or

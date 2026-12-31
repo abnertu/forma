@@ -1217,6 +1217,19 @@ class FormaTests(unittest.TestCase):
         self.assertEqual(sorted(tracked), ["configuration.nix", "flake.nix"])
         self.assertIn(f"{machine}#deployment", "\n".join(self.recorded()))
 
+    def test_install_refuses_another_input_for_an_existing_flake(self):
+        env = self.prepare_install()
+        flake = self.flake / "flake.nix"
+        flake.write_text('{ inputs.forma.url = "github:abnertu/forma/v0.9.0"; }\n')
+        for tag, status in (("v0.9.1", 2), ("v0.9.0", 0)):
+            with self.subTest(tag=tag):
+                url = f"github:abnertu/forma/{tag}"
+                result = self.run_forma(
+                    "install", "--yes", "--force", "--forma-input", url, **env
+                )
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertEqual(bool(self.recorded()), status == 0)
+
     def test_install_without_yes_only_plans_when_not_interactive(self):
         env = self.prepare_install()
         self.assertEqual(self.run_forma("install", **env).returncode, 0)
