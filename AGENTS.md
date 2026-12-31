@@ -67,7 +67,7 @@ Forma builds typed machine policy into a fixed Arch deployment with an embedded 
 - Give each download in scripts and CI a time limit and a retry. One lost connection otherwise fails the whole run.
 - Run the checks in a workflow on `pull_request` and on `push` to `main`.
 - In a workflow with a `paths` filter, include each local action and each reusable workflow that the workflow uses. A change to one of them then starts the workflow.
-- `Publish Release` starts on a `v*` tag and runs every gate again before it publishes. It stops when the tag does not match `VERSION`.
+- `Publish Release` starts by hand on a `v*` tag and runs every gate again before it publishes. It stops when the tag does not match `VERSION`.
 - A release builds each check fresh. A reused result is no second run.
 - A tag pipeline uses the CI config of the tagged commit. Merge a CI change to `main` before you tag.
 - Report each uncovered contract and each unavailable check.
@@ -202,8 +202,9 @@ One configuration gives the same effect on Arch and NixOS. These rules apply on 
 - From 1.0.0, each breaking change needs a migration guide in the docs.
 - Mark its commit as breaking (`type(scope)!:` or a `BREAKING CHANGE:` footer). Then git-cliff flags it in the changelog.
 - `just release X.Y.Z` writes `VERSION`, adds git-cliff notes to the top of `CHANGELOG.md`, commits and tags locally. Keep the format of the changelog.
-- A pushed tag publishes a GitHub release. Like each push, it needs the user's approval.
-- Push `main` and the tag together, with `git push --atomic origin main vX.Y.Z`. The tag workflow checks the commit itself, so it needs no earlier pipeline.
+- Raise the version when a plan is complete or when a change is breaking. The version, the changelog and the tag go on without a release.
+- For now, a pushed tag publishes nothing. The user asks for a release. Then start `Publish Release` on the tag: `gh workflow run publish-release.yml --ref vX.Y.Z`.
+- Push `main` and the tag together, with `git push --atomic origin main vX.Y.Z`. `Publish Release` runs the gates itself when it starts by hand on the tag, so the tag needs no earlier pipeline.
 
 ## Validation
 

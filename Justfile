@@ -109,3 +109,4 @@ release version:
     git commit -qm "chore(release): v$version"
     git tag -a "v$version" -m "Forma $version"
     printf 'Tagged v%s. Push with: git push --atomic origin main "v%s"\n' "$version" "$version"
+    printf 'The tag publishes nothing. For a release, run: gh workflow run publish-release.yml --ref v%s\n' "$version"

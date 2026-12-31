@@ -1,10 +1,12 @@
 name: Publish Release
 
-# A tag publishes only after every workflow passes on its commit. A manual
-# dispatch runs the same gates as a dry run and publishes nothing.
+# A tag publishes only after every workflow passes on its commit. A start on a
+# branch runs the same gates as a dry run and publishes nothing.
 on:
-  push:
-    tags: ["v*"]
+  # No releases for now: a tag publishes nothing. Restore these lines to publish on a tag.
+  # push:
+  #   tags: ["v*"]
+  # Start it on a version tag: gh workflow run publish-release.yml --ref vX.Y.Z
   workflow_dispatch:
 
 permissions:
@@ -37,7 +39,7 @@ jobs:
   publish_release:
     name: Verify Version and Publish GitHub Release
     needs: [validate, verify_lifecycle, verify_iso, verify_patched_packages]
-    if: github.event_name == 'push'
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
       contents: write

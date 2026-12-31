@@ -60,7 +60,7 @@ Each step prints its duration. The installation of a new machine prints three du
 | Test Deployment Lifecycle | deployment changes in pushes to `main` and pull requests, weekly, request | `just container-test` |
 | Test ISO Installation | installer changes in pushes to `main` and pull requests, request | fresh and restore ISO installations; with the `patched_noctalia` input, as in Publish Release, the fresh one builds the patched Noctalia |
 | Build Patched Packages | changes of the patched packages and the lock in pushes to `main` and pull requests, weekly, request | `just check-patched` for each package |
-| Publish Release | a `v*` tag; a request runs the gates only | all four workflows above, then the release |
+| Publish Release | request; on a branch it runs the gates only, and a pushed tag starts nothing for now | all four workflows above, then the release |
 | Update Flake Lock | daily for the patched packages and WinBoat, weekly for the rest, request | the Arch releases of Noctalia and gnome-keyring, the flake inputs and `checks/arch.json`; it lands each update that passes the first four workflows. It prepares a new WinBoat on a branch and never lands it |
 
 ## Automatic updates
