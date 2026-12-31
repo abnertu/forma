@@ -48,11 +48,18 @@ The feature also sets the kernel settings of UFW's `sysctl.conf` as defaults, su
 
 ## Units
 
-`nacre-firewall.service` loads the table before `network-pre.target`. A ruleset change reloads the table in one transaction. The table never goes away during a change. Stop or withdrawal removes the table.
+`nacre-firewall.service` loads the table before `network-pre.target`. A ruleset change reloads the table in one transaction. The table never goes away during a change. On Arch, a new or renamed unit that runs before `network-pre.target` starts before the withdrawals. Stop or withdrawal removes the table.
+
+When that new unit does not start, the deployment stops:
+
+- Beside a running filter that the deployment withdraws, the old filter stays. The new unit is disabled, and its fallback table goes away. The next deployment tries again.
+- Without such a filter, as on a first installation, the new unit stays enabled and its fallback table stays loaded.
 
 When the ruleset does not load, `nacre-firewall-fallback.service` loads a fallback table. It accepts loopback and established traffic and drops all other input and forwarding. The next successful start of `nacre-firewall.service` replaces it.
 
 On Arch, `nacre-ufw-disable.service` runs `ufw disable` at each boot after the table loads. Nacre never enables UFW again. The deployment stops while `nftables.service` is enabled or active, because `/etc/nftables.conf` flushes each table.
+
+After `nacre uninstall`, or a withdrawal of the firewall, the host has no packet filter. Run `sudo ufw enable` or load another filter at once.
 
 On NixOS, the platform sets `networking.firewall.enable = false`. Evaluation fails when `nixosModules` set `networking.nftables.enable`.
 

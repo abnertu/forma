@@ -18,7 +18,8 @@ let
   fallbackFile = "/etc/${fallback}.nft";
   stop = "${nft} destroy table ${table}";
   disableUfw = "if command -v ufw >/dev/null && ufw status | grep -qx \"Status: active\"; then ufw disable && echo \"disabled UFW: Nacre owns the host firewall\"; fi";
-  # Started early and stopped only by withdrawal; OnFailure fails closed.
+  # Started early and stopped only by withdrawal; OnFailure fails closed. The
+  # engine starts a renamed unit early with the files that reloadFiles names.
   oneshot = {
     Type = "oneshot";
     RemainAfterExit = true;
@@ -90,7 +91,10 @@ in
         unitConfig.DefaultDependencies = false;
         serviceConfig = oneshot // {
           ExecStart = "${nft} -f ${fallbackFile}";
+          ExecReload = "${nft} -f ${fallbackFile}";
         };
+        restartIfChanged = false;
+        reloadFiles = [ "${fallback}.nft" ];
       };
       # Nacre owns the firewall: each boot disables UFW again, after the table loaded.
       systemd.services.nacre-ufw-disable = lib.mkIf arch {

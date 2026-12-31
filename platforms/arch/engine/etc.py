@@ -49,6 +49,23 @@ def original_content(original: Original) -> Content:
     return ("file", original.get("text", "").encode())
 
 
+def named_units(text: str | None, key: str) -> set[str]:
+    """The units that the `key` lines of a unit file name, such as `OnFailure`."""
+    return {
+        name
+        for line in (text or "").splitlines()
+        if line.startswith(f"{key}=")
+        for name in line.removeprefix(f"{key}=").split()
+    }
+
+
+def content_text(content: Content) -> str:
+    """The text of a file, and nothing for a link."""
+    kind, value = content
+
+    return cast(bytes, value).decode(errors="replace") if kind == "file" else ""
+
+
 # environment.etc: the receipt is the only proof that Nacre owns a file.
 class Etc[R: Resources](Store[R]):
     # What an operator can do about an unmanaged file that stops the deployment.
@@ -152,10 +169,29 @@ class Etc[R: Resources](Store[R]):
         return {file_key(entry["name"]): entry for entry in self.desired["etc"]}
 
     def withdrawn(self, purge: bool = False) -> list[FileRecord]:
-        """The records that the manifest no longer declares; all of them on purge."""
-        desired = {} if purge else self.desired_entries()
+        """The records that the manifest no longer declares; all of them on purge.
 
-        return [record for key, record in self.records.items() if key not in desired]
+        A whole unit comes before the other files, and before the unit that its
+        OnFailure= names. If the run stops in between, no enabled unit lacks a
+        file or a fallback that it needs at the next boot.
+        """
+        desired = {} if purge else self.desired_entries()
+        records = [record for key, record in self.records.items() if key not in desired]
+
+        fallbacks: set[str] = set()
+        for record in records:
+            if record["unit"] is not None and not record["dropin"]:
+                current = self.state(record["path"])
+                if current is not None:
+                    fallbacks |= named_units(content_text(current[0]), "OnFailure")
+
+        return sorted(
+            records,
+            key=lambda record: (
+                record["unit"] is None or record["dropin"],
+                record["unit"] in fallbacks,
+            ),
+        )
 
     def package_owner(self, name: str) -> tuple[str, str] | None:
         """The pacman package that owns `name`, and its version."""

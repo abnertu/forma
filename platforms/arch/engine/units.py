@@ -8,7 +8,7 @@ from typing import Any, Literal, cast
 
 from nix_adapter import Change, Conflict
 
-from engine.etc import Etc
+from engine.etc import Etc, content_text, named_units
 from engine.receipts import STATE, load_receipt
 from engine.schema import EtcEntry, Resources, UnitEntry
 from engine.store import (
@@ -56,6 +56,96 @@ class Units[R: Resources](Etc[R]):
         # A socket restart that stopped after its stops still has units to start.
         if not running and self.saved_triggered(name) is None:
             self.settle(unit)
+
+    def unit_text(self, name: str) -> str:
+        """The declared text of the whole unit file of `name`."""
+        authored = self.unit_file(name)
+
+        return content_text(self.desired_content(authored)) if authored else ""
+
+    def before_network(self, name: str) -> bool:
+        """Whether an authored unit runs before the network, as a packet filter does.
+
+        systemd reserves network-pre.target for units that must act first.
+        """
+        return "network-pre.target" in named_units(self.unit_text(name), "Before")
+
+    def start_before_withdrawal(self) -> None:
+        """Start each new unit that runs before the network, with the files it needs.
+
+        A renamed packet filter is then active before its old unit stops. If it
+        does not start, the deployment stops here and the old filter stays. The
+        unit that its OnFailure= names comes too, with its files: the run can
+        stop after this point, and the next boot then needs the fallback.
+        """
+        old = self.withdrawn_filters()
+        for unit in self.desired["units"]:
+            name = unit["name"]
+            if (
+                not unit["start"]
+                or not self.before_network(name)
+                or self.systemctl_ok("is-active", "--quiet", name)
+            ):
+                continue
+
+            fallbacks = named_units(self.unit_text(name), "OnFailure")
+            needed = {name, *fallbacks}
+            reads = {
+                file
+                for other in self.desired["units"]
+                if other["name"] in needed
+                for file in (*other["restartFiles"], *other["reloadFiles"])
+            }
+            for entry in self.desired["etc"]:
+                if entry["name"] in reads or (
+                    entry["unit"] in needed and not entry["dropin"]
+                ):
+                    self.write_entry(entry)
+
+            self.reload_systemd()
+            try:
+                self.start_unit(unit)
+            except Conflict as error:
+                if not old:
+                    raise
+
+                self.stop_failed_filter(name, fallbacks)
+
+                raise Conflict(f"{error}; {', '.join(old)} stays") from error
+
+    def withdrawn_filters(self) -> list[str]:
+        """The running units that this deployment withdraws and that filter packets."""
+        filters: list[str] = []
+        for record in self.withdrawn():
+            unit, current = record["unit"], self.state(record["path"])
+            if (
+                unit is not None
+                and not record["dropin"]
+                and current is not None
+                and "network-pre.target"
+                in named_units(content_text(current[0]), "Before")
+                and self.systemctl_ok("is-active", "--quiet", unit)
+            ):
+                filters.append(unit)
+
+        return filters
+
+    def stop_failed_filter(self, name: str, fallbacks: set[str]) -> None:
+        """Take back a new packet filter that did not start beside a running old one.
+
+        Its fallback drops each new connection, also after each boot while the
+        unit is enabled. The stop of the fallback removes its table. The files
+        and their records stay, so the next deployment tries again.
+        """
+        self.systemd.disable(name, now=True)
+        for fallback in sorted(fallbacks):
+            self.systemd.stop(fallback)
+
+    def reload_systemd(self) -> None:
+        if self.pending("units"):
+            self.systemd.daemon_reload()
+            self.clear("units")
+            self.actions += 1
 
     def restart_units(self) -> None:
         """Restart or reload running units whose file, triggers or package changed.

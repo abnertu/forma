@@ -57,6 +57,7 @@ in
         python - <<'PY'
         import importlib.util
         import json
+        import re
         import sys
 
         def load(path, name):
@@ -138,6 +139,31 @@ in
             for block in blocks
         ):
             failed.append(f"core manifest settings block is not at {receipts.NIX_CONF}")
+        # The engine starts a packet filter before it withdraws the old one. It
+        # knows the unit by its text, and the files of the unit by reloadFiles.
+        from engine.etc import named_units
+
+        core = json.load(open("${arch-switch.manifests.core}"))
+        texts = {
+            entry["unit"]: entry["text"]
+            for entry in core["etc"] if entry["unit"] and not entry["dropin"]
+        }
+        units = {unit["name"]: unit for unit in core["units"]}
+        filters = [
+            name for name, unit in units.items()
+            if unit["start"]
+            and "network-pre.target" in named_units(texts.get(name), "Before")
+        ]
+        if not filters:
+            failed.append("no declared unit of the core manifest is a packet filter")
+        for name in filters:
+            fallbacks = named_units(texts[name], "OnFailure")
+            if not fallbacks:
+                failed.append(f"the packet filter {name} has no OnFailure unit")
+            for reader in (name, *sorted(fallbacks)):
+                loads = set(re.findall(r"/etc/(\S+)", texts[reader]))
+                if not loads or not loads <= set(units[reader]["reloadFiles"]):
+                    failed.append(f"{reader} loads files that reloadFiles does not name")
         if failed:
             sys.exit("\n".join(failed))
         PY

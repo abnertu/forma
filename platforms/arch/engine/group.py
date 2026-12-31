@@ -168,12 +168,6 @@ class GroupAdapter(Routes, AssetChecks[Group]):
                 self.files.write(f"{STATE}/{action(name)}.pending", text)
                 self.record_applied(withdrawn_entry(name))
 
-    def reload_systemd(self) -> None:
-        if self.pending("units"):
-            self.systemd.daemon_reload()
-            self.clear("units")
-            self.actions += 1
-
     def converge(self) -> None:
         if not self.preflight():
             raise NotReady("preparation never completed")

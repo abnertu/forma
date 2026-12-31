@@ -352,6 +352,15 @@ class Fake(FakeNative):
             f"InvocationID={self.starts[name]}\n"
         )
 
+    def start_on_failure(self, name):
+        """Start the units that the OnFailure= lines name, if `name` did not start."""
+        file = self.root / "etc/systemd/system" / name
+        if not self.unit(name)["active"] and file.is_file():
+            for line in file.read_text().splitlines():
+                if line.startswith("OnFailure="):
+                    for other in line.removeprefix("OnFailure=").split():
+                        self.systemctl(["start", other])
+
     def systemctl(self, rest):
         verb, *units = [value for value in rest if value not in ("--quiet", "--now")]
         unit = self.unit(units[0]) if units else {}
@@ -378,6 +387,7 @@ class Fake(FakeNative):
             )
             self.restarts[units[0]] += verb == "restart"
             self.starts[units[0]] += 1
+            self.start_on_failure(units[0])
         elif verb == "stop":
             unit["active"] = False
         elif verb not in ("daemon-reload", "reload"):
@@ -1679,6 +1689,163 @@ class EtcTests(EtcHarness):
             self.native.calls.index(("systemctl", "disable", "--now", "demo.service")),
             self.native.calls.index(("systemctl", "daemon-reload")),
         )
+
+    def packet_filter(self, name, source=None):
+        """Declare one unit that loads /etc/NAME.nft before the network.
+
+        On failure it starts a unit that loads /etc/NAME-fallback.nft. With
+        `source`, that file holds the text of the first unit.
+        """
+        service, fallback = f"{name}.service", f"{name}-fallback.service"
+        text = (
+            f"[Unit]\nBefore=network-pre.target\nOnFailure={fallback}\n"
+            f"[Service]\nExecStart=nft -f /etc/{name}.nft\n"
+        )
+        if source is not None:
+            source.write_text(text)
+
+        # The fallback first: withdrawal must not follow the order of the entries.
+        self.manifest["etc"] = [
+            entry(f"{name}-fallback.nft", "table\n"),
+            entry(f"{name}.nft", "table\n"),
+            entry(
+                f"systemd/system/{fallback}",
+                f"[Service]\nExecStart=nft -f /etc/{name}-fallback.nft\n",
+                unit=fallback,
+            ),
+            entry(
+                f"systemd/system/{service}",
+                text if source is None else None,
+                unit=service,
+                source=source and str(source),
+            ),
+        ]
+        self.manifest["units"] = [
+            {**unit(service, reloads="r-1"), "reloadFiles": [f"{name}.nft"]},
+            {
+                **unit(fallback, start=False, reloads="r-1"),
+                "reloadFiles": [f"{name}-fallback.nft"],
+            },
+        ]
+
+    def filter_files(self, name):
+        """The files of `packet_filter` that exist."""
+        return [
+            path
+            for path in (
+                f"{name}.nft",
+                f"{name}-fallback.nft",
+                f"systemd/system/{name}.service",
+                f"systemd/system/{name}-fallback.service",
+            )
+            if self.path(path).exists()
+        ]
+
+    def test_renamed_packet_filter_starts_before_the_old_one_stops(self):
+        for old, new, source in (
+            ("one", "two", None),
+            ("two", "three", self.root / "three.service"),
+        ):
+            with self.subTest(source=source is not None):
+                self.packet_filter(old)
+                self.deploy()
+                self.packet_filter(new, source)
+                every = [len(self.filter_files(old)), 4]
+                ordinary = f"after-{new}.service"
+                self.manifest["etc"].append(
+                    entry(f"systemd/system/{ordinary}", "[Service]\n", unit=ordinary)
+                )
+                self.manifest["units"].append(unit(ordinary))
+                # The files of both filters when the new one starts and when the
+                # old one stops, and which other units run then.
+                seen: dict[str, list[int]] = {}
+                running: list[bool] = []
+                native = self.native.systemctl
+
+                def systemctl(
+                    rest,
+                    old=old,
+                    new=new,
+                    ordinary=ordinary,
+                    native=native,
+                    seen=seen,
+                    running=running,
+                ):
+                    files = [len(self.filter_files(name)) for name in (old, new)]
+                    if rest == ["start", f"{new}.service"]:
+                        seen["start"] = files
+                    elif rest == ["disable", "--now", f"{old}.service"]:
+                        seen["stop"] = files
+                        running += [
+                            self.native.unit(name)["active"]
+                            for name in (f"{new}.service", ordinary)
+                        ]
+
+                    return native(rest)
+
+                self.native.calls.clear()
+                with patch.object(self.native, "systemctl", systemctl):
+                    self.deploy()
+
+                self.assertEqual(seen, {"start": every, "stop": every})
+                self.assertEqual(running, [True, False])
+                self.assertTrue(self.native.unit(ordinary)["active"])
+                self.assertLess(
+                    self.native.calls.index(("systemctl", "daemon-reload")),
+                    self.native.calls.index(("systemctl", "start", f"{new}.service")),
+                )
+                self.assertEqual(self.filter_files(old), [])
+                self.native.calls.clear()
+                self.deploy()
+                self.assertFalse(self.systemctl("daemon-reload"))
+
+    def test_packet_filter_that_does_not_start_leaves_the_old_one(self):
+        self.packet_filter("old")
+        self.deploy()
+        self.packet_filter("new")
+        self.native.stay_inactive.add("new.service")
+        with self.assertRaisesRegex(Conflict, "old.service stays"):
+            self.deploy()
+
+        self.assertEqual(
+            self.native.unit("old.service"), {"enabled": True, "active": True}
+        )
+        self.assertEqual(len(self.filter_files("old")), 4)
+        # The fallback would block each new connection beside the old filter,
+        # and an enabled unit would load it again at each boot.
+        stopped = {"enabled": False, "active": False}
+        self.assertEqual(self.native.unit("new.service"), stopped)
+        self.assertEqual(self.native.starts["new-fallback.service"], 1)
+        self.assertEqual(self.native.unit("new-fallback.service"), stopped)
+        self.native.stay_inactive.clear()
+        self.deploy()
+        self.assertEqual(
+            self.native.unit("new.service"), {"enabled": True, "active": True}
+        )
+        self.assertEqual(self.filter_files("old"), [])
+        core = self.deploy()
+        self.assertEqual((core.updates, core.actions), (0, 0))
+
+    def test_packet_filter_that_does_not_start_fails_closed_without_an_old_one(self):
+        ordinary = "ordinary.service"
+        self.manifest["etc"] = [
+            entry(f"systemd/system/{ordinary}", "[Service]\n", unit=ordinary)
+        ]
+        self.manifest["units"] = [unit(ordinary)]
+        self.deploy()
+        self.native.stay_inactive |= {"first.service", "second.service"}
+        # A withdrawn unit that is no filter, then a filter that does not run.
+        for name in ("first", "second"):
+            with self.subTest(name=name):
+                self.packet_filter(name)
+                with self.assertRaises(Conflict):
+                    self.deploy()
+
+                self.assertEqual(
+                    self.native.unit(f"{name}.service"),
+                    {"enabled": True, "active": False},
+                )
+                self.assertTrue(self.native.unit(f"{name}-fallback.service")["active"])
 
     def test_drop_in_only_writes_reloads_and_withdraws_its_file(self):
         name = "systemd/system/getty@tty1.service.d/overrides.conf"

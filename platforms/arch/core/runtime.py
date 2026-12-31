@@ -146,6 +146,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             self.save_receipt()
 
         self.protect_menu()
+        self.start_before_withdrawal()
         for record in self.withdrawn():
             self.withdraw(record)
 
@@ -162,11 +163,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         groups_changed = self.groups()
         self.withdraw_groups()
         self.record_extensions()
-        if self.pending("units"):
-            self.systemd.daemon_reload()
-            self.clear("units")
-            self.actions += 1
-
+        self.reload_systemd()
         self.converge_modules()
         self.withdraw_units()
         self.reload_withdrawn({unit["name"] for unit in d["units"]})
