@@ -194,13 +194,11 @@ in
         python ${./ai}/tests/test_dmem_guard.py ${./ai}/dmem_guard.py
         touch "$out"
       '';
-  ai-diagnostic-tools =
-    pkgs.runCommand "ai-diagnostic-tools"
+  ai-router-tests =
+    pkgs.runCommand "ai-router-tests"
       { nativeBuildInputs = [ (pkgs.python3.withPackages (python: [ python.jinja2 ])) ]; }
       ''
         python ${../../modules/ai}/tests/test_chat_template.py
-        python ${../../modules/ai}/tests/test_benchmark.py
-        python ${../../modules/ai}/tests/test_probe.py
         python ${../../modules/ai}/tests/test_router.py ${llamaSwap}/bin/llama-swap
         touch "$out"
       '';

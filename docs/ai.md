@@ -275,62 +275,7 @@ Specify stop tokens for the selected model. When the prefix is ambiguous, add a 
 
 ## Benchmarks
 
-Benchmark tools use the real GPU outside deployment and CI. Stage candidates in scratch space and verify SHA-256. For isolated measurements, stop the router if necessary. Restore it after the measurement. Keep the managed configuration, the receipts and the prepared selector.
-
-Find the sysfs path of the discrete GPU. Do not assume `card0`:
-
-```bash
-for device in /sys/class/drm/card[0-9]/device; do
-  test ! -f "$device/mem_info_vram_total" || {
-    printf '%s\n' "$device"
-    cat "$device/mem_info_vram_total" "$device/mem_info_vram_used"
-  }
-done
-python modules/ai/benchmark.py \
-  --model /path/to/verified-model.gguf \
-  --binary-prefix /opt/llama-cpp-opencode/current \
-  --device-path /sys/class/drm/card1/device \
-  --devices ROCm0,Vulkan0 --batches 2048 --ubatches 64,512 \
-  --caches q8_0,q4_0 --threads 8 --gpu-layers 99 \
-  --min-free-mib 4096 --output /var/tmp/ai-bench.json
-```
-
-The benchmark repeats PP512, PP4096 and TG128. It records runtime version, model checksum, parameters, diagnostics and sampled peak VRAM. `--depths 8192` adds generation after a longer prefix. `--cpu-moe-layers 24,28,32` compares CPU expert placement. An empty matrix fails.
-
-Use `--prompt-tokens 128,512 --generation-tokens 32 --repetitions 1` for a short placement screen.
-Confirm promising placements with longer prefixes and repetitions.
-
-The headroom monitor stops benchmark-owned process groups. Polling can miss brief allocations. Aggregate GPU counters include desktop use.
-
-For a kernel device-memory limit, supply an empty delegated cgroup:
-
-```bash
-python modules/ai/benchmark.py \
-  --model /path/to/verified-model.gguf \
-  --binary-prefix /opt/llama-cpp-opencode/current \
-  --device-path /sys/class/drm/card1/device --devices Vulkan0 \
-  --cpu-moe-layers 24,28 --ubatches 128 --caches q8_0 \
-  --cgroup /sys/fs/cgroup/path/to/experiment \
-  --dmem-region drm/0000:03:00.0/vram --max-vram-mib 10240 \
-  --min-free-mib 0 --min-host-available-mib 4096 --reject-vram-spill \
-  --output /var/tmp/ai-bench-limited.json
-```
-
-The command sets `dmem.max` before launching children and rejects populated groups. It disables group swap when that controller exists. It records available host memory and group memory counters. It records lifetime VRAM peaks when `dmem.peak` exists. Sampled group peaks are lower bounds. Counter failures stop the run. The command does not create or delegate cgroups.
-
-Verify driver accounting and enforcement with disposable allocations before loading weights. Keep the desktop outside the experiment group. `--min-free-mib` controls aggregate free space; it does not set the model allocation limit. Benchmark children inherit only PATH, locale, runtime-directory and device-selector variables. Their library path uses the selected prefix.
-
-The monitor deduplicates DRM clients across group processes and descriptors. It records requested VRAM, resident VRAM, and resident GTT separately. `--reject-vram-spill` stops a run when requested VRAM becomes nonresident. These sampled counters can miss short migrations.
-
-```bash
-python modules/ai/probe.py --base-url http://127.0.0.1:11434 \
-  --model MODEL_ID --thinking-model MODEL_ID:thinking-coding \
-  --output /var/tmp/ai-chat.json
-python modules/ai/probe.py --base-url http://127.0.0.1:11434 \
-  --model COMPLETION_ID --mode fim --output /var/tmp/ai-fim.json
-```
-
-The probe compares thinking modes and repeated synthetic prefixes. It records these items separately: first SSE event, reasoning, visible answer, failures and partial output. Empty-context TG128 does not predict long-context generation. See [measured results](ai-benchmarks.md) of the default model and of earlier experiments.
+[The benchmark record](ai-benchmarks.md) holds the measured results of the default model and of earlier experiments. Nacre ships no benchmark tool.
 
 ## Preparation
 
