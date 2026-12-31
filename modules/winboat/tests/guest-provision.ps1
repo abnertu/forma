@@ -572,11 +572,6 @@ function Assert-RegistryValue($Entry) {
     } finally { $key.Close() }
 }
 
-function Assert-KeyAbsent([string]$Key) {
-    $opened = Open-Key $Key
-    if ($opened) { $opened.Close(); Fail "registry key $Key exists" }
-}
-
 # Scenarios.
 
 $Tests = [ordered]@{}
