@@ -1,7 +1,6 @@
 # pyright: standard
 """Core adapter contracts on a temporary root with a stateful fake runner."""
 
-import collections
 import contextlib
 import copy
 import hashlib
@@ -19,7 +18,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from host_engine import Conflict, FakeNative, FakeProcess, Files
+from host_engine import Conflict, Files
+from host_engine.resources.testing import Host
 
 RUNTIME_PATH = Path(__file__).resolve().parents[1] / "runtime.py"
 sys.path[:0] = [str(RUNTIME_PATH.parent), str(RUNTIME_PATH.parents[1])]
@@ -191,81 +191,51 @@ MANIFEST = {
 }
 
 
-class Fake(FakeNative):
+class Fake(Host):
+    """The host of the engine, with the commands that only the core phases run."""
+
     def __init__(self, root: Path):
-        super().__init__()
-        self.root = root
+        super().__init__(root, {})
         self.fail: tuple[str, ...] | None = None
         self.grub_output: str | None = None
         # Generate the menu as the native scripts do, with users and submenu.
         self.grub_native = False
         self.groups = {"wheel"}
-        self.units: dict[str, dict[str, bool]] = {}
-        self.restarts: collections.Counter[str] = collections.Counter()
-        self.reloads: collections.Counter[str] = collections.Counter()
-        # systemd gives each start of a unit a new invocation.
-        self.starts: collections.Counter[str] = collections.Counter()
-        self.sysctl: dict[str, str] = {}
+        self.sysctls: dict[str, str] = {}
         self.sysctl_modules: dict[str, str] = {}
         # The capability that each binary carries.
         self.capabilities: dict[str, str] = {}
-        self.stay_inactive: set[str] = set()
-        self.unit_modules: dict[str, str] = {}
         # systemd-sysusers: the arguments of each run, and names it skips.
         self.sysusers: list[list[str]] = []
         self.sysusers_skip: set[str] = set()
         # A primary group that the fake gives every account it creates.
         self.sysusers_group: str | None = None
         self.unmanaged_repository = False
-        # Units that systemd does not know yet, such as one whose file is unwritten.
-        self.unknown: set[str] = set()
         self.fail_extension = False
-        # Package that owns each path, with its version: pacman -Qqo and -Q.
-        self.owners: dict[str, tuple[str, str]] = {}
-        # Installed packages and the packages that require each one.
+        # Installed packages and the packages that require each one. A package
+        # that owns a path is installed too.
         self.packages: set[str] = set()
         self.restored: list[str] = []
-        # The version that pacman -Q reports for each installed package.
-        self.versions: dict[str, str] = {}
         self.required_by: dict[str, list[str]] = {}
         self.dependencies: set[str] = set()
 
-    def unit(self, name):
-        return self.units.setdefault(name, {"enabled": False, "active": False})
-
     def run(self, *args, check=True, **kwargs):
-        self.calls.append(args)
         if self.fail and args[: len(self.fail)] == self.fail:
+            self.calls.append(args)
             raise Conflict("injected native failure")
 
-        cmd, *rest = args
-        handler = {
-            "id": lambda _: (0, " ".join(sorted(self.groups))),
-            "gpasswd": self.gpasswd,
-            "systemctl": self.systemctl,
-            "sysctl": self.sysctl_command,
-            "modprobe": self.modprobe,
-            "mkinitcpio": self.mkinitcpio,
-            "grub-mkconfig": self.grub_mkconfig,
-            "grub-script-check": lambda _: (0, ""),
-            "getcap": self.getcap,
-            "setcap": self.setcap,
-            "pacman-conf": self.pacman_conf,
-            "pacman": self.pacman,
-            "env": lambda _: (1 if self.fail_extension else 0, ""),
-            "systemd-sysusers": self.systemd_sysusers,
-            "usermod": self.usermod,
-        }.get(cmd)
-        if handler is None:
-            raise AssertionError(args)
+        return super().run(*args, check=check, **kwargs)
 
-        code, out = handler(rest)
-        if code and check:
-            raise Conflict(f"fake native failed: {args}")
+    def id(self, *_):
+        return 0, " ".join(sorted(self.groups))
 
-        return FakeProcess(stdout=out, returncode=code)
+    def env(self, *_):
+        return int(self.fail_extension), ""
 
-    def systemd_sysusers(self, rest):
+    def grub_script_check(self, *_):
+        return 0, ""
+
+    def systemd_sysusers(self, *rest):
         """Apply only the given files, allocating IDs down from 999."""
         self.sysusers.append(list(rest))
         passwd, group = self.root / "etc/passwd", self.root / "etc/group"
@@ -298,7 +268,7 @@ class Fake(FakeNative):
 
         return 0, ""
 
-    def usermod(self, rest):
+    def usermod(self, *rest):
         """Set the shadow expiry field of one account: usermod --expiredate DAY NAME."""
         assert rest[0] == "--expiredate", rest
         day, name = rest[1], rest[2]
@@ -317,7 +287,7 @@ class Fake(FakeNative):
 
         return 0, ""
 
-    def gpasswd(self, rest):
+    def gpasswd(self, *rest):
         if rest[0] == "--delete":
             self.groups.discard(rest[-1])
         else:
@@ -325,64 +295,20 @@ class Fake(FakeNative):
 
         return 0, ""
 
-    def show(self, name):
-        if name in self.unknown:
-            return "LoadState=not-found\nActiveState=inactive\nUnitFileState=\n"
-
-        unit = self.unit(name)
-        active = "active" if unit["active"] else "inactive"
-        enabled = "enabled" if unit["enabled"] else "disabled"
-
-        return (
-            f"LoadState=loaded\nActiveState={active}\nUnitFileState={enabled}\n"
-            f"InvocationID={self.starts[name]}\n"
-        )
-
-    def systemctl(self, rest):
-        verb, *units = [value for value in rest if value not in ("--quiet", "--now")]
-        unit = self.unit(units[0]) if units else {}
-        self.reloads[units[0] if units else ""] += verb == "reload"
-        if verb == "show":
-            return 0, self.show(units[0])
-
-        if verb == "is-enabled":
-            return (0 if unit["enabled"] else 1), ""
-
-        if verb == "is-active":
-            return (0 if unit["active"] else 3), ""
-
-        if verb == "enable":
-            unit["enabled"] = True
-        elif verb == "disable":
-            unit.update(enabled=False, active=False)
-        elif verb in ("start", "restart"):
-            module = self.unit_modules.get(units[0])
-            unit["active"] = units[0] not in self.stay_inactive and (
-                module is None or (self.root / "sys/module" / module).is_dir()
-            )
-            self.restarts[units[0]] += verb == "restart"
-            self.starts[units[0]] += 1
-        elif verb == "stop":
-            unit["active"] = False
-        elif verb not in ("daemon-reload", "reload"):
-            raise AssertionError(rest)
-
-        return 0, ""
-
-    def sysctl_command(self, rest):
+    def sysctl(self, *rest):
         if rest[0] == "-n":
             module = self.sysctl_modules.get(rest[1])
             if module and not (self.root / "sys/module" / module).is_dir():
                 return 1, ""
 
-            return 0, self.sysctl.get(rest[1], "0")
+            return 0, self.sysctls.get(rest[1], "0")
 
         key, value = rest[1].split("=", 1)
-        self.sysctl[key] = value
+        self.sysctls[key] = value
 
         return 0, ""
 
-    def modprobe(self, rest):
+    def modprobe(self, *rest):
         module = self.root / "sys/module" / rest[-1]
         if rest[0] == "-r":
             (module / "refcnt").unlink(missing_ok=True)
@@ -393,11 +319,11 @@ class Fake(FakeNative):
 
         return 0, ""
 
-    def mkinitcpio(self, _):
+    def mkinitcpio(self, *_):
         (self.root / "boot/initramfs-linux.img").write_text("image")
         return 0, ""
 
-    def grub_mkconfig(self, rest):
+    def grub_mkconfig(self, *rest):
         assert rest[0] == "-o"
         if self.grub_output is not None:
             Path(rest[1]).write_text(self.grub_output)
@@ -436,11 +362,11 @@ class Fake(FakeNative):
 
         return 0, ""
 
-    def getcap(self, rest):
+    def getcap(self, *rest):
         capability = self.capabilities.get(rest[0])
         return 0, f"{rest[0]} {capability}" if capability else ""
 
-    def setcap(self, rest):
+    def setcap(self, *rest):
         if rest[0] == "-r":
             self.capabilities.pop(rest[-1], None)
         else:
@@ -448,44 +374,23 @@ class Fake(FakeNative):
 
         return 0, ""
 
-    def pacman(self, rest):
-        if rest[:2] == ["-T", "--"]:
-            package = rest[2]
-            if package in self.packages or any(
-                name == package for name, _ in self.owners.values()
-            ):
-                return 0, ""
-
-            return 127, package
-
-        if rest[0] == "-Qqo":
-            owner = self.owners.get(rest[1])
-            return (0, owner[0]) if owner else (1, "")
-
-        if rest[:2] == ["-S", "--noconfirm"]:
-            self.restored += rest[2:]
-            for name in rest[2:]:
-                self.versions[name] = "repository"
+    def pacman(self, query, *args):
+        name = args[-1]
+        if query in ("-T", "-Q"):
+            if name not in self.packages | set(self.owners.values()):
+                return (127, name) if query == "-T" else (1, "")
+        elif query == "-S":
+            self.restored += args[1:]
+            self.versions |= dict.fromkeys(args[1:], "repository")
 
             return 0, ""
+        elif query != "-Qqo":
+            return self.package_command(query, *args)
 
-        if rest[0] in ("-Qi", "-Qqd", "-D", "-Rs") or (
-            rest[0] == "-Q" and rest[1] in self.packages
-        ):
-            return self.package_command(rest)
+        return super().pacman(query, *args)
 
-        if rest[0] == "-Q":
-            versions = {name: version for name, version in self.owners.values()}
-            return (
-                (0, f"{rest[1]} {versions[rest[1]]}")
-                if rest[1] in versions
-                else (1, "")
-            )
-
-        raise AssertionError(rest)
-
-    def package_command(self, rest):
-        """pacman -Q, -Qi, -D and -Rs over the installed packages."""
+    def package_command(self, *rest):
+        """pacman -Qi, -Qqd, -D and -Rs over the installed packages."""
         if rest[0] == "-Qqd":
             dependency = rest[1] in self.packages & self.dependencies
             return (0, rest[1]) if dependency else (1, "")
@@ -494,9 +399,9 @@ class Fake(FakeNative):
             required = " ".join(self.required_by.get(rest[1], [])) or "None"
             return 0, f"Name            : {rest[1]}\nRequired By     : {required}\n"
 
-        if rest[:2] == ["-D", "--asdeps"]:
+        if rest[:2] == ("-D", "--asdeps"):
             self.dependencies |= set(rest[2:])
-        elif rest[:2] == ["-D", "--asexplicit"]:
+        elif rest[:2] == ("-D", "--asexplicit"):
             self.dependencies -= set(rest[2:])
         elif rest[0] == "-Rs":
             # -Rs also removes the dependencies that only the targets require.
@@ -510,11 +415,11 @@ class Fake(FakeNative):
 
             self.packages -= removed
         else:
-            return 0, f"{rest[1]} {self.versions.get(rest[1], '1.0')}"
+            raise AssertionError(rest)
 
         return 0, ""
 
-    def pacman_conf(self, rest):
+    def pacman_conf(self, *rest):
         pacman = (self.root / "etc/pacman.conf").read_text()
         loaded = "--config" in rest or self.unmanaged_repository or INCLUDE in pacman
 
@@ -591,8 +496,8 @@ class CoreTests(Harness):
         self.assertIn(INCLUDE, (self.root / "etc/pacman.conf").read_text())
         self.assertTrue((self.root / "boot/initramfs-linux.img").is_file())
         self.assertIn("i2c", self.native.groups)
-        self.assertTrue(all(self.native.unit(u)["active"] for u in UNIT_NAMES))
-        self.assertEqual(self.native.sysctl["net.ipv4.ip_forward"], "1")
+        self.assertTrue(all(u in self.native.running for u in UNIT_NAMES))
+        self.assertEqual(self.native.sysctls["net.ipv4.ip_forward"], "1")
         self.assertTrue((self.root / "sys/module/br_netfilter").is_dir())
         self.assertIn("/usr/bin/sunshine", self.native.capabilities)
         self.assertIn(("systemctl", "restart", "nix-daemon.service"), self.native.calls)
@@ -647,9 +552,12 @@ class CoreTests(Harness):
         self.assertTrue(all(line.startswith("=") for line in lines), lines)
 
     def test_loads_declared_kernel_module_before_a_service_needs_it(self):
-        self.native.unit_modules["libvirtd.socket"] = "br_netfilter"
         self.deploy()
-        self.assertTrue(self.native.unit("libvirtd.socket")["active"])
+        calls = self.native.calls
+        self.assertLess(
+            calls.index(("modprobe", "br_netfilter")),
+            calls.index(("systemctl", "start", "libvirtd.socket")),
+        )
 
     def test_plan_reports_sysctl_after_its_declared_module_loads(self):
         key = "net.bridge.bridge-nf-call-iptables"
@@ -669,7 +577,7 @@ class CoreTests(Harness):
 
     def test_plan_reports_resources_after_their_missing_packages_are_installed(self):
         self.manifest["units"] = [unit("bluetooth.service", package="bluez")]
-        self.native.unknown.add("bluetooth.service")
+        self.native.absent.add("bluetooth.service")
         (self.root / "usr/bin/sunshine").unlink()
 
         before = self.snapshot()
@@ -683,12 +591,12 @@ class CoreTests(Harness):
         )
         self.assertEqual(self.snapshot(), before)
 
-        self.native.owners["/usr/bin/bluetoothctl"] = ("bluez", "1")
+        self.native.owners["/usr/bin/bluetoothctl"] = "bluez"
         with self.assertRaisesRegex(Conflict, "required unit bluetooth.service"):
             self.plan()
 
-        self.native.unknown.clear()
-        self.native.owners["/usr/share/sunshine"] = ("sunshine", "1")
+        self.native.absent.clear()
+        self.native.owners["/usr/share/sunshine"] = "sunshine"
         with self.assertRaisesRegex(
             Conflict, "executable is missing: /usr/bin/sunshine"
         ):
@@ -746,7 +654,7 @@ class CoreTests(Harness):
         self.upgradable()
         (self.root / second.lstrip("/")).touch()
         self.manifest["fileCapabilities"][0]["path"] = second
-        self.native.sysctl["net.ipv4.ip_forward"] = "0"
+        self.native.sysctls["net.ipv4.ip_forward"] = "0"
         self.upgrade("2.0")
         found = self.restarts()
         self.assertEqual(len(found), 1)
@@ -784,12 +692,12 @@ class CoreTests(Harness):
         self.deploy()
         main = self.root / "etc/NetworkManager/conf.d/main.conf"
         main.chmod(0o600)
-        self.native.sysctl["net.ipv4.ip_forward"] = "0"
-        self.native.unit("libvirtd.socket")["active"] = False
+        self.native.sysctls["net.ipv4.ip_forward"] = "0"
+        del self.native.running["libvirtd.socket"]
         self.deploy()
         self.assertEqual(main.stat().st_mode & 0o777, 0o644)
-        self.assertEqual(self.native.sysctl["net.ipv4.ip_forward"], "1")
-        self.assertTrue(self.native.unit("libvirtd.socket")["active"])
+        self.assertEqual(self.native.sysctls["net.ipv4.ip_forward"], "1")
+        self.assertIn("libvirtd.socket", self.native.running)
 
     def test_unterminated_block_fails_preflight_without_writes(self):
         path = self.root / "etc/mkinitcpio.conf"
@@ -811,7 +719,7 @@ class CoreTests(Harness):
         self.deploy()
         pacman = self.root / "etc/pacman.conf"
         pacman.write_text(pacman.read_text() + "[custom]\n")
-        self.native.unit("nix-daemon.service")["active"] = True
+        self.native.start("nix-daemon.service")
         self.native.calls.clear()
         self.core().purge()
         for item in MANIFEST["etc"]:
@@ -828,7 +736,7 @@ class CoreTests(Harness):
             (self.root / "etc/mkinitcpio.conf").read_text(), "MODULES=(existing)\n"
         )
         self.assertIn(("mkinitcpio", "-P"), self.native.calls)
-        self.assertFalse(any(self.native.unit(u)["enabled"] for u in UNIT_NAMES))
+        self.assertFalse(any(u in self.native.enabled for u in UNIT_NAMES))
         self.assertIn(("systemctl", "restart", "nix-daemon.service"), self.native.calls)
         self.assertFalse((self.root / "var/lib/nix-config/arch").exists())
 
@@ -850,7 +758,7 @@ class CoreTests(Harness):
         self.assertEqual(order, sorted(order))
         self.assertNotIn("i2c", self.native.groups)
         self.assertEqual(self.native.capabilities, {})
-        self.assertEqual(self.native.sysctl["net.ipv4.ip_forward"], "0")
+        self.assertEqual(self.native.sysctls["net.ipv4.ip_forward"], "0")
         self.assertFalse((self.root / "sys/module/br_netfilter").exists())
         self.assertFalse((self.root / STATE).exists())
 
@@ -867,7 +775,7 @@ class CoreTests(Harness):
 
     def test_purge_stops_on_runtime_drift_before_any_change(self):
         self.deploy()
-        self.native.sysctl["net.ipv4.ip_forward"] = "7"
+        self.native.sysctls["net.ipv4.ip_forward"] = "7"
         nix = (self.root / "etc/nix/nix.conf").read_text()
         self.native.calls.clear()
         with self.assertRaisesRegex(
@@ -1101,6 +1009,12 @@ class EtcTests(EtcHarness):
             if call[:1] == ("systemctl",) and call[1] in verbs
         ]
 
+    def run_before(self, *names):
+        """Enable and start units, as an operator does before Forma."""
+        for name in names:
+            self.native.enabled.add(name)
+            self.native.start(name)
+
     def test_new_packet_filter_starts_before_the_old_one_goes(self):
         def declare(name):
             text = "[Unit]\nBefore=network-pre.target\n"
@@ -1112,11 +1026,11 @@ class EtcTests(EtcHarness):
         declare("old")
         self.deploy()
         declare("new")
-        self.native.stay_inactive.add("new.service")
+        self.native.broken.add("new.service")
         with self.assertRaisesRegex(Conflict, "old.service stays"):
             self.deploy()
 
-        self.assertTrue(self.native.unit("old.service")["active"])
+        self.assertIn("old.service", self.native.running)
         self.assertTrue(self.path("systemd/system/old.service").exists())
 
     def test_withdrawn_running_packaged_unit_reloads_after_its_files_go(self):
@@ -1124,18 +1038,17 @@ class EtcTests(EtcHarness):
         seen: list[bool] = []
         systemctl = self.native.systemctl
 
-        def record(rest):
-            if rest[0] == "reload":
+        def record(*args):
+            if args[0] == "reload":
                 seen.append(self.path(name).exists())
 
-            return systemctl(rest)
+            return systemctl(*args)
 
         self.native.systemctl = record
         for withdrawal in ("deploy", "uninstall"):
             with self.subTest(withdrawal=withdrawal):
                 seen.clear()
-                self.native.unit("sshd.service").update(enabled=True, active=True)
-                self.native.unit("plain.service").update(enabled=True, active=True)
+                self.run_before("sshd.service", "plain.service")
                 self.manifest["etc"] = [entry(name, "Port 2222\n")]
                 self.manifest["units"] = [
                     unit("sshd.service", reloads="r-1"),
@@ -1153,12 +1066,17 @@ class EtcTests(EtcHarness):
 
                 # Reloaded once, after the drop-in went; never stopped.
                 self.assertEqual(seen, [False])
-                self.assertEqual(
-                    self.native.unit("sshd.service"), {"enabled": True, "active": True}
+                self.assertIn("sshd.service", self.native.enabled)
+                self.assertIn("sshd.service", self.native.running)
+                changed = {call[1:] for call in self.systemctl("reload", "restart")}
+                self.assertFalse(
+                    changed
+                    & {
+                        ("reload", "plain.service"),
+                        ("restart", "plain.service"),
+                        ("restart", "sshd.service"),
+                    }
                 )
-                self.assertEqual(self.native.reloads["plain.service"], 0)
-                self.assertEqual(self.native.restarts["plain.service"], 0)
-                self.assertEqual(self.native.restarts["sshd.service"], 0)
                 self.deploy()
                 self.assertEqual(seen, [False])
 
@@ -1170,7 +1088,7 @@ class EtcTests(EtcHarness):
             with self.subTest(name=name, withdrawal=withdrawal):
                 self.output.truncate(0)
                 self.output.seek(0)
-                self.native.unit(name).update(enabled=True, active=True)
+                self.run_before(name)
                 self.manifest["units"] = [unit(name, triggers="1")]
                 self.deploy()
                 self.native.calls.clear()
@@ -1215,11 +1133,9 @@ class EtcTests(EtcHarness):
             lines,
         )
         self.deploy()
-        self.assertEqual(self.native.reloads["demo.service"], 0)
-        self.assertEqual(self.native.reloads["started.service"], 0)
-        self.assertEqual(self.native.restarts["demo.service"], 0)
-        self.assertEqual(self.native.restarts["started.service"], 0)
-        self.assertFalse(self.native.unit("started.service")["active"])
+        changed = {call[-1] for call in self.systemctl("reload", "restart")}
+        self.assertFalse(changed & {"demo.service", "started.service"})
+        self.assertNotIn("started.service", self.native.running)
 
     def runtime_state(self):
         """The runtime records other than the packaged units of the base manifest."""
@@ -1269,7 +1185,7 @@ class EtcTests(EtcHarness):
         self.manifest["sysctl"] = {"net.ipv4.ip_forward": "1"}
         self.deploy()
         self.existing("sysctl.d/10-boot.conf", "net.ipv4.ip_forward = 2\n")
-        self.native.sysctl["net.ipv4.ip_forward"] = "2"  # A reboot applied the files.
+        self.native.sysctls["net.ipv4.ip_forward"] = "2"  # A reboot applied the files.
         self.bare()
         self.deploy()
         self.assertEqual(self.runtime_state(), {})
@@ -1319,20 +1235,20 @@ class EtcTests(EtcHarness):
     def test_withdrawn_sysctl_key_takes_the_remaining_files_or_its_old_value(self):
         self.bare()
         self.manifest["sysctl"] = {"net.ipv4.ip_forward": "1", "vm.swappiness": "10"}
-        self.native.sysctl.update({"net.ipv4.ip_forward": "0", "vm.swappiness": "60"})
+        self.native.sysctls.update({"net.ipv4.ip_forward": "0", "vm.swappiness": "60"})
         self.deploy()
         self.existing("sysctl.d/10-operator.conf", "vm.swappiness = 30\n")
         self.manifest["sysctl"] = {}
         self.deploy()
-        self.assertEqual(self.native.sysctl["net.ipv4.ip_forward"], "0")
-        self.assertEqual(self.native.sysctl["vm.swappiness"], "30")
+        self.assertEqual(self.native.sysctls["net.ipv4.ip_forward"], "0")
+        self.assertEqual(self.native.sysctls["vm.swappiness"], "30")
         self.assertEqual(self.runtime_state(), {})
 
     def test_changed_sysctl_value_stops_and_names_forget(self):
         self.bare()
         self.manifest["sysctl"] = {"net.ipv4.ip_forward": "1"}
         self.deploy()
-        self.native.sysctl["net.ipv4.ip_forward"] = "5"
+        self.native.sysctls["net.ipv4.ip_forward"] = "5"
         self.manifest["sysctl"] = {}
         with self.assertRaisesRegex(
             Conflict, "forma forget sysctl:net.ipv4.ip_forward"
@@ -1370,28 +1286,28 @@ class EtcTests(EtcHarness):
         ):
             self.assertIn(expected, lines)
 
-    def extension(self, manifest="/nix/store/b-arch-babu.json", purge=True):
+    def extension(self, manifest="/nix/store/b-arch-fixture.json", purge=True):
         return {
-            "name": "babu",
-            "adapter": "/nix/store/a-babu/adapter.py",
+            "name": "fixture",
+            "adapter": "/nix/store/a-fixture/adapter.py",
             "manifest": manifest,
             "python": "/nix/store/c-python/bin/python3",
             "purge": purge,
         }
 
     def root_link(self, kind):
-        link = self.root / f"nix/var/nix/gcroots/nix-config/babu-{kind}"
+        link = self.root / f"nix/var/nix/gcroots/nix-config/fixture-{kind}"
         return os.readlink(link) if link.is_symlink() else None
 
     def test_extension_is_recorded_with_roots_that_follow_the_generation(self):
         self.manifest["extensions"] = [self.extension()]
         self.deploy()
-        self.assertEqual(self.root_link("manifest"), "/nix/store/b-arch-babu.json")
-        self.assertEqual(self.root_link("adapter"), "/nix/store/a-babu/adapter.py")
+        self.assertEqual(self.root_link("manifest"), "/nix/store/b-arch-fixture.json")
+        self.assertEqual(self.root_link("adapter"), "/nix/store/a-fixture/adapter.py")
         self.assertEqual(self.root_link("python"), "/nix/store/c-python/bin/python3")
-        self.manifest["extensions"] = [self.extension("/nix/store/d-arch-babu.json")]
+        self.manifest["extensions"] = [self.extension("/nix/store/d-arch-fixture.json")]
         self.deploy()
-        self.assertEqual(self.root_link("manifest"), "/nix/store/d-arch-babu.json")
+        self.assertEqual(self.root_link("manifest"), "/nix/store/d-arch-fixture.json")
 
     def test_withdrawn_extension_runs_its_recorded_purge_then_goes(self):
         for purge in (True, False):
@@ -1404,30 +1320,30 @@ class EtcTests(EtcHarness):
                 hook = (
                     "env",
                     "/nix/store/c-python/bin/python3",
-                    "/nix/store/a-babu/adapter.py",
-                    "/nix/store/b-arch-babu.json",
+                    "/nix/store/a-fixture/adapter.py",
+                    "/nix/store/b-arch-fixture.json",
                     "purge",
                 )
                 self.assertEqual(hook in self.native.calls, purge)
                 self.assertIsNone(self.root_link("manifest"))
-                self.assertNotIn("extension:babu", self.runtime_state())
+                self.assertNotIn("extension:fixture", self.runtime_state())
 
     def test_failed_extension_purge_keeps_its_record_and_names_forget(self):
         self.manifest["extensions"] = [self.extension()]
         self.deploy()
         self.manifest["extensions"] = []
         self.native.fail_extension = True
-        with self.assertRaisesRegex(Conflict, "forma forget extension:babu"):
+        with self.assertRaisesRegex(Conflict, "forma forget extension:fixture"):
             self.deploy()
 
-        self.assertIn("extension:babu", self.runtime_state())
-        with self.assertRaisesRegex(Conflict, "forma forget extension:babu"):
+        self.assertIn("extension:fixture", self.runtime_state())
+        with self.assertRaisesRegex(Conflict, "forma forget extension:fixture"):
             self.deploy()
 
-        self.manifest["forget"] = "extension:babu"
+        self.manifest["forget"] = "extension:fixture"
         self.core().forget()
         self.assertIsNone(self.root_link("adapter"))
-        self.assertNotIn("extension:babu", self.runtime_state())
+        self.assertNotIn("extension:fixture", self.runtime_state())
 
     def test_purge_removes_extension_roots(self):
         self.manifest["extensions"] = [self.extension(purge=False)]
@@ -1450,7 +1366,7 @@ class EtcTests(EtcHarness):
         self.manifest["extensions"] = [self.extension()]
         self.deploy()
         self.manifest["extensions"] = []
-        self.assertIn("~ run the purge phase of removed extension babu", self.plan())
+        self.assertIn("~ run the purge phase of removed extension fixture", self.plan())
 
     def test_forget_drops_only_the_record_and_its_original(self):
         self.existing("hosts", "operator\n")
@@ -1847,7 +1763,7 @@ class PackageTests(EtcHarness):
         (self.root / "etc/passwd").write_text(
             "root:x:0:0::/root:/bin/bash\nalice:x:1000:1000::/home/alice:/usr/bin/zsh\n"
         )
-        self.native.owners["/usr/bin/zsh"] = ("zsh", "5.9")
+        self.native.owners["/usr/bin/zsh"] = "zsh"
         self.native.packages.add("existing")
         self.update("tree", "zsh", "existing")
         self.deploy()
@@ -2025,11 +1941,11 @@ class PackageTests(EtcHarness):
         seen: list[str] = []
         pacman = self.native.pacman
 
-        def record(rest):
-            if rest[:2] == ["-S", "--noconfirm"]:
+        def record(query, *args):
+            if query == "-S":
                 seen.append(self.path(name).read_text())
 
-            return pacman(rest)
+            return pacman(query, *args)
 
         self.native.pacman = record
         self.core().purge()
