@@ -128,44 +128,91 @@ let
     inherit pkgs;
     manifest = guestManifest;
   };
-in
-{
-  winboat = recipe.overrideAttrs (old: {
+  # The edits after the patches. The arguments are the store paths in the text.
+  sourceEdits =
+    {
+      freerdp,
+      podmanCompose,
+      dockurAnswer,
+      windowsTimeZones,
+    }:
+    ''
+      # Without fuzz, a changed install.bat fails the hook patch instead of moving it.
+      # The patch comes from stdin, so patch does not name it in the log.
+      echo "applying patch guest-provision.patch"
+      patch -p1 -F0 < ${./guest-provision.patch}
+      substituteInPlace package.json \
+        --replace-fail '"version": "${upstreamVersion}"' '"version": "${version}"'
+      substituteInPlace src/renderer/utils/getFreeRDP.ts \
+        --replace-fail 'new FreeRDPInstallation("xfreerdp3")' 'new FreeRDPInstallation("${freerdp}")'
+      substituteInPlace src/renderer/lib/winboat.ts \
+        --replace-fail '"/microphone:sys:pulse",' '"/microphone:sys:pulse", "/dvc:rdpecam",'
+      substituteInPlace src/renderer/lib/containers/podman.ts \
+        --replace-fail '"podman-compose"' '"${podmanCompose}"'
+      substituteInPlace src/renderer/data/podman.ts \
+        --replace-fail '@nacreDockurAnswer@' '${dockurAnswer}' \
+        --replace-fail '@nacreWindowsTimeZones@' '${windowsTimeZones}'
+    '';
+  editPaths = {
+    freerdp = "${freerdp}/bin/xfreerdp";
+    podmanCompose = lib.getExe podmanCompose;
+    dockurAnswer = "${dockurAnswer}";
+    windowsTimeZones = "${windowsTimeZones}";
+  };
+  # The recipe with the version of Nacre, before the patches.
+  versioned = recipe.overrideAttrs {
     # WinBoat pushes the guest server payload when its version differs from the
     # app's package.json version, so the suffix reaches the existing guest once.
     inherit version;
     # The recipe derives the source tag from `version`.
     inherit (recipe) src;
+  };
+  patchSource =
+    name: package: patches: edits:
+    pkgs.applyPatches {
+      inherit name;
+      inherit (package) src;
+      prePatch = package.prePatch or "";
+      patches = (package.patches or [ ]) ++ patches;
+      postPatch = (package.postPatch or "") + edits;
+    };
+  # `patches` of the app does not reach the separate Go build of the server.
+  serverPatches = [ ./guest-server-clock.patch ];
+  appPatches = [
+    ./guest-credentials.patch
+    ./enable-remoteapp-xim.patch
+    ./guest-start.patch
+    ./guest-time-zone.patch
+  ];
+  # The same text without a dependency on the programs that it names.
+  sourceEditsAlone =
+    let
+      edits = sourceEdits (lib.mapAttrs (_: builtins.unsafeDiscardStringContext) editPaths);
+    in
+    assert lib.assertMsg (
+      lib.attrNames (builtins.getContext edits) == [ "${./guest-provision.patch}" ]
+    ) "The patched source of WinBoat would build more than the source";
+    edits;
+  # The source with every patch and edit. Update Flake Lock tries a new release
+  # with it, in a job that must build no program.
+  patchedSources = pkgs.linkFarm "winboat-patched-sources" {
+    app = patchSource "winboat-app-source" versioned appPatches sourceEditsAlone;
+    server = patchSource "winboat-server-source" versioned.guest-server serverPatches "";
+  };
+in
+{
+  winboat = versioned.overrideAttrs (old: {
     passthru = old.passthru // {
+      inherit patchedSources;
       upstream = recipe;
     };
     meta = withoutMaintainers old.meta;
-    # `patches` does not reach this separate Go build.
     guest-server = old.guest-server.overrideAttrs (server: {
-      patches = (server.patches or [ ]) ++ [ ./guest-server-clock.patch ];
+      patches = (server.patches or [ ]) ++ serverPatches;
       meta = withoutMaintainers server.meta;
     });
-    patches = (old.patches or [ ]) ++ [
-      ./guest-credentials.patch
-      ./enable-remoteapp-xim.patch
-      ./guest-start.patch
-      ./guest-time-zone.patch
-    ];
-    postPatch = (old.postPatch or "") + ''
-      # Without fuzz, a changed install.bat fails the hook patch instead of moving it.
-      patch -p1 -F0 < ${./guest-provision.patch}
-      substituteInPlace package.json \
-        --replace-fail '"version": "${upstreamVersion}"' '"version": "${version}"'
-      substituteInPlace src/renderer/utils/getFreeRDP.ts \
-        --replace-fail 'new FreeRDPInstallation("xfreerdp3")' 'new FreeRDPInstallation("${freerdp}/bin/xfreerdp")'
-      substituteInPlace src/renderer/lib/winboat.ts \
-        --replace-fail '"/microphone:sys:pulse",' '"/microphone:sys:pulse", "/dvc:rdpecam",'
-      substituteInPlace src/renderer/lib/containers/podman.ts \
-        --replace-fail '"podman-compose"' '"${lib.getExe podmanCompose}"'
-      substituteInPlace src/renderer/data/podman.ts \
-        --replace-fail '@nacreDockurAnswer@' '${dockurAnswer}' \
-        --replace-fail '@nacreWindowsTimeZones@' '${windowsTimeZones}'
-    '';
+    patches = (old.patches or [ ]) ++ appPatches;
+    postPatch = (old.postPatch or "") + sourceEdits editPaths;
     # WinBoat copies guest_server to the guest's C:\OEM at each installation.
     # installPhase has made the update archive, so no existing guest gets
     # the payload.

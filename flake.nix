@@ -183,14 +183,20 @@
         nixos-session-recovery = sessionLock.recovery;
         nixos-session-idle = sessionLock.idle;
       };
+      inherit
+        (import ./modules/winboat/overlay.nix {
+          inherit inputs;
+          guestManifest = guestFixture.programs.winboat.guest.manifest;
+        } pkgs pkgs)
+        winboat
+        ;
       packageChecks = {
         # Its build runs the FreeRDP, answer-file and podman-compose tests, and
         # checks where the fixture's guest provisioning payload lands.
-        winboat-package =
-          (import ./modules/winboat/overlay.nix {
-            inherit inputs;
-            guestManifest = guestFixture.programs.winboat.guest.manifest;
-          } pkgs pkgs).winboat;
+        winboat-package = winboat;
+        # Update Flake Lock judges a new release by this derivation, so a change
+        # of the overlay that breaks only this one must fail here.
+        winboat-patched-source = winboat.patchedSources;
         # The patched source with the recipe of nixpkgs, which no NixOS check
         # builds. Build Patched Packages runs the tests of the source.
         noctalia-package = (import ./modules/noctalia/overlay.nix { inherit inputs; } pkgs pkgs).noctalia;
