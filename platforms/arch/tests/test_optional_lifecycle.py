@@ -1,7 +1,6 @@
 # pyright: standard
 """Focused orchestration tests for optional modules and verbose adapters."""
 
-import importlib.util
 import json
 import os
 import pty
@@ -13,15 +12,14 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from testing import load_module
+
 SOURCE = Path(sys.argv.pop()).resolve()
 PACKAGES = [Path(value) for value in sys.argv[1:]]
 del sys.argv[1:]
 BASE_TEST = Path(__file__).with_name("test_arch_switch.py")
 sys.argv.append(str(SOURCE))
-spec = importlib.util.spec_from_file_location("arch_switch_base", BASE_TEST)
-assert spec is not None and spec.loader is not None
-base = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(base)
+base = load_module("arch_switch_base", BASE_TEST)
 
 
 class OptionalLifecycleTests(unittest.TestCase):

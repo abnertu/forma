@@ -3,7 +3,6 @@
 
 import contextlib
 import functools
-import importlib.util
 import io
 import json
 import os
@@ -16,32 +15,22 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from host_engine import write_executable
+from testing import load_module, running
+
 PROCPS_BIN = Path(sys.argv.pop())
 EXTERNAL_SECOND = Path(sys.argv.pop())
 EXTERNAL_FIRST = Path(sys.argv.pop())
 sync_path = Path(sys.argv.pop())
 sys.path.insert(0, str(sync_path.parent))
-spec = importlib.util.spec_from_file_location("sync", sync_path)
-assert spec is not None and spec.loader is not None
-sync = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sync)
-
-
-def running(pid):
-    """Whether the process exists and has not ended."""
-    try:
-        return Path("/proc", pid, "stat").read_text().split()[2] != "Z"
-    except (FileNotFoundError, ProcessLookupError):
-        return False
+sync = load_module("sync", sync_path)
 
 
 class Fixture(unittest.TestCase):
     """Temporary homes and fake native and Nix commands."""
 
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        root = Path(self.temporary.name)
+        self.root = root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.repo, self.config, self.state = [
             root / n for n in ("repo", "config", "state")
         ]
@@ -830,13 +819,12 @@ class ArchTerminalTests(Fixture):
 
     def setUp(self):
         super().setUp()
-        self.fake = Path(self.temporary.name) / "fake"
+        self.fake = self.root / "fake"
         bin_dir = self.fake / "bin"
         bin_dir.mkdir(parents=True)
         bash = shutil.which("bash")
         assert bash is not None
-        (bin_dir / "nix").write_text(FAKE_ARCH_NIX.replace("BASH", bash, 1))
-        (bin_dir / "nix").chmod(0o755)
+        write_executable(bin_dir / "nix", FAKE_ARCH_NIX.replace("BASH", bash, 1))
         self.bash = bash
         self.activate("printf 'activate-out %s\\n' \"$*\"; echo activate-err >&2")
         self.instance.system_bin = bin_dir
@@ -848,9 +836,7 @@ class ArchTerminalTests(Fixture):
         self.addCleanup(environment.stop)
 
     def activate(self, body):
-        script = self.fake / "activate"
-        script.write_text(f"#!{self.bash}\n{body}\n")
-        script.chmod(0o755)
+        write_executable(self.fake / "activate", f"#!{self.bash}\n{body}\n")
 
     def terminal(self, call):
         """Run `call` with fds 1 and 2 on a file; return what reached them."""
@@ -895,22 +881,10 @@ class ArchTerminalTests(Fixture):
             self.terminal(lambda: self.instance.deploy(replace=True))
 
         child = int((self.fake / "child").read_text())
-        # The orphaned child stays a zombie until its new parent reaps it.
         deadline = time.monotonic() + 5
-        state = ""
-        while time.monotonic() < deadline:
-            try:
-                stat = Path(f"/proc/{child}/stat").read_text()
-            except FileNotFoundError:
-                break
-
-            state = stat.rsplit(")", 1)[1].split()[0]
-            if state in ("Z", "X"):
-                break
-
+        while running(child):
+            self.assertLess(time.monotonic(), deadline, f"child {child} survived")
             time.sleep(0.05)
-        else:
-            self.fail(f"timed-out child {child} survived in state {state}")
 
         self.assertTrue(self.instance.pending.exists())
         self.instance.deploy(recover=True)
@@ -963,13 +937,12 @@ class NixosDeployTests(Fixture):
 
     def setUp(self):
         super().setUp()
-        self.fake = Path(self.temporary.name) / "fake"
+        self.fake = self.root / "fake"
         bin_dir = self.fake / "bin"
         bin_dir.mkdir(parents=True)
         bash = shutil.which("bash")
         assert bash is not None
-        (bin_dir / "nix").write_text(FAKE_NIX.replace("BASH", bash, 1))
-        (bin_dir / "nix").chmod(0o755)
+        write_executable(bin_dir / "nix", FAKE_NIX.replace("BASH", bash, 1))
         self.instance = sync.Sync(
             self.repo,
             "test",
@@ -1055,7 +1028,7 @@ class NixosDeployTests(Fixture):
         self.assertEqual(switched[2], "--verbose")
 
     def test_switch_report_names_the_switched_deployment(self):
-        report = Path(self.temporary.name) / "report"
+        report = self.root / "report"
         self.instance.switch_report = report
         (self.fake / "wrong-effective").touch()
         # The report follows the switch, not the verification after it.
@@ -1069,7 +1042,7 @@ class NixosDeployTests(Fixture):
         )
 
     def test_switch_report_stays_empty_without_a_switch(self):
-        report = Path(self.temporary.name) / "report"
+        report = self.root / "report"
         self.instance.switch_report = report
         for case in ("dry-run", "fail-build", "fail-switch"):
             with self.subTest(case):

@@ -4,7 +4,6 @@
 import contextlib
 import copy
 import hashlib
-import importlib.util
 import io
 import itertools
 import json
@@ -20,30 +19,16 @@ from unittest.mock import patch
 
 from host_engine import Conflict, Files
 from host_engine.resources.testing import Host
+from testing import load_module, load_program
 
 RUNTIME_PATH = Path(__file__).resolve().parents[1] / "runtime.py"
 sys.path[:0] = [str(RUNTIME_PATH.parent), str(RUNTIME_PATH.parents[1])]
-spec = importlib.util.spec_from_file_location("core_runtime", RUNTIME_PATH)
-assert spec is not None and spec.loader is not None
-runtime = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(runtime)
+runtime = load_module("core_runtime", RUNTIME_PATH)
 import accounts  # noqa: E402
 import grubpassword  # noqa: E402
 
+SWITCH, COMMON = (Path(os.environ[name]) for name in ("SWITCH_SOURCE", "COMMON_SOURCE"))
 GRUB_POLICY = json.loads(Path(sys.argv.pop()).read_text())
-
-
-def load_program(variable: str, name: str, root: Path):
-    """Load the program file that the check passes in `variable`, on `root`."""
-    with patch.dict(os.environ, {"FORMA_ROOT": str(root)}):
-        spec = importlib.util.spec_from_file_location(name, os.environ[variable])
-        assert spec is not None and spec.loader is not None
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-
-    return module
-
-
 INCLUDE = "Include = /etc/pacman.d/nix-config-lizardbyte.conf"
 
 
@@ -430,9 +415,7 @@ class Harness(unittest.TestCase):
     """A temporary root, a fake native runner and the core adapter."""
 
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for name in ("etc/nix", "boot", "usr/bin", "sys/module"):
             (self.root / name).mkdir(parents=True)
 
@@ -1862,9 +1845,9 @@ class PackageTests(EtcHarness):
     def test_queued_aur_build_reaches_arch_switch_and_the_cli(self):
         self.lock_aur()
         self.core().queue_aur()
-        load_program("SWITCH_SOURCE", "arch_switch", self.root)
+        load_program("arch_switch", SWITCH, self.root)
         aur = sys.modules["orchestration.aur"]
-        common = load_program("COMMON_SOURCE", "forma_common", self.root)
+        common = load_program("forma_common", COMMON, self.root)
         self.assertTrue(aur.aur_marker(self.root, "foo").exists())
         self.assertIn("aurbuild-foo", common.pending_work())
 

@@ -50,9 +50,7 @@ match [sys.argv[1], *arguments]:
 
 class BuildChecksTest(unittest.TestCase):
     def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (self.root / "fake.py").write_text(FAKE)
         for name in ("nix", "nix-store"):
             tool = self.root / name

@@ -30,9 +30,7 @@ TOOLS = {
 
 class StartTests(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.home = Path(directory.name)
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.bin = self.home / "bin"
         self.bin.mkdir()
         for name, body in TOOLS.items():

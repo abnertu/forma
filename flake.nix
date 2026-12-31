@@ -168,6 +168,7 @@
         }).packages.${system}.arch-switch.manifests.ai;
       sessionLock = import ./platforms/nixos/tests/session-lock.nix { inherit inputs pkgs; };
       # The checks, by the job that runs them: CI reads these groups.
+      inherit (import ./checks/lib.nix { inherit inputs lib; }) testModules;
       vmChecks = {
         runner-native = import ./modules/gitlab-runner/tests/native-vm.nix { inherit inputs; };
         sunshine-profiles = import ./modules/sunshine/tests {
@@ -260,7 +261,7 @@
         );
         homeGeneration = home.activationPackage;
         machineLib = machine.lib;
-        inherit hostEngine;
+        inherit hostEngine testModules;
       })
       // (import ./platforms/arch/checks.nix {
         inherit pkgs adapterPython inputs;

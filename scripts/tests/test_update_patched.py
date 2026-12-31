@@ -92,9 +92,7 @@ class UpdatePatchedTest(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.archive("gnome-keyring-1:5.10.0-2")
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.module = self.root / "repo/modules/keyring"
         self.module.mkdir(parents=True)
         (self.root / "bin").mkdir()

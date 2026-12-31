@@ -3,7 +3,6 @@
 
 import contextlib
 import copy
-import importlib.util
 import io
 import json
 import os
@@ -24,26 +23,13 @@ from host_engine import (
     FakeProcess,
     Files,
 )
+from testing import load_module, load_program
 
+COMMON = Path(os.environ["COMMON_SOURCE"])
 RUNTIME_PATH = Path(__file__).resolve().parents[1] / "runtime.py"
 sys.path.insert(0, str(RUNTIME_PATH.parent))
-spec = importlib.util.spec_from_file_location("runtime", RUNTIME_PATH)
-assert spec is not None and spec.loader is not None
-runtime = importlib.util.module_from_spec(spec)
-sys.modules["runtime"] = runtime
-spec.loader.exec_module(runtime)
+runtime = load_module("runtime", RUNTIME_PATH)
 System = runtime.System
-
-
-def load_program(variable: str, name: str, root: Path):
-    """Load the program file that the check passes in `variable`, on `root`."""
-    with patch.dict(os.environ, {"FORMA_ROOT": str(root)}):
-        spec = importlib.util.spec_from_file_location(name, os.environ[variable])
-        assert spec is not None and spec.loader is not None
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-
-    return module
 
 
 class Fake(FakeNative):
@@ -206,9 +192,7 @@ class Fake(FakeNative):
 
 class SystemTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.files = Files(
             self.root,
             (os.getuid(), os.getgid()),
@@ -242,7 +226,7 @@ class SystemTests(unittest.TestCase):
             self.d, Files(self.root, (os.getuid(), os.getgid())), self.native
         )
         system.files.mark("probe")
-        common = load_program("COMMON_SOURCE", "forma_common", self.root)
+        common = load_program("forma_common", COMMON, self.root)
         self.assertIn("system-probe", common.pending_work())
 
     def write(self, path, text):
@@ -266,12 +250,7 @@ class SystemTests(unittest.TestCase):
             self.assertEqual(sorted(os.listdir(directory)), modules)
 
     def test_verbose_reaches_the_runner_through_the_entry_point(self):
-        adapter_spec = importlib.util.spec_from_file_location(
-            "system_adapter", RUNTIME_PATH.with_name("adapter.py")
-        )
-        assert adapter_spec is not None and adapter_spec.loader is not None
-        adapter = importlib.util.module_from_spec(adapter_spec)
-        adapter_spec.loader.exec_module(adapter)
+        adapter = load_module("system_adapter", RUNTIME_PATH.with_name("adapter.py"))
         manifest = self.root / "manifest.json"
         manifest.write_text(json.dumps(self.d))
         built: list[Any] = []

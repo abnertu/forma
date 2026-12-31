@@ -2,7 +2,6 @@
 """Exercise the adapter CLI against a real, isolated controller executable."""
 
 import contextlib
-import importlib.util
 import io
 import json
 import sys
@@ -11,12 +10,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from host_engine import write_executable
+from testing import load_module, read_calls
+
 SOURCE = Path(sys.argv.pop()).resolve()
 NATIVE_BIN = sys.argv.pop() + "/"
-spec = importlib.util.spec_from_file_location("runner_adapter", SOURCE)
-assert spec is not None and spec.loader is not None
-adapter = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(adapter)
+adapter = load_module("runner_adapter", SOURCE)
 
 CONTROLLER = """
 import json
@@ -47,12 +46,9 @@ else:
 
 class AdapterTests(unittest.TestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.controller = self.root / "synthetic controller"
-        self.controller.write_text(f"#!{sys.executable}\n" + CONTROLLER)
-        self.controller.chmod(0o755)
+        write_executable(self.controller, f"#!{sys.executable}\n" + CONTROLLER)
         self.manifest = {
             "executable": str(self.controller),
             "instances": ["frontend", "dotnet"],
@@ -79,12 +75,7 @@ class AdapterTests(unittest.TestCase):
         return stdout.getvalue(), stderr.getvalue()
 
     def calls(self):
-        path = self.root / "calls.jsonl"
-        return (
-            [json.loads(line) for line in path.read_text().splitlines()]
-            if path.exists()
-            else []
-        )
+        return read_calls(self.root / "calls.jsonl")
 
     def reset(self):
         (self.root / "calls.jsonl").unlink(missing_ok=True)

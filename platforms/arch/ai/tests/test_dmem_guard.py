@@ -14,9 +14,7 @@ REGION = "drm/0000:03:00.0/vram"
 
 class GuardTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.hierarchy = self.root / "sys/fs/cgroup"
         self.slice = self.hierarchy / "system.slice"
         self.group = self.slice / "llama-swap.service"

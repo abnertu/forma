@@ -16,6 +16,8 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
+from testing import read_calls
+
 ENTRY = Path(sys.argv.pop()).resolve()
 # The CLI modules that the ISO bundle carries beside the scripts.
 MODULES = Path(sys.argv.pop()).resolve()
@@ -39,9 +41,7 @@ def device(name, number, kind="disk", **values):
 
 class IsoGuardTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (self.root / "etc").mkdir()
         (self.root / "etc/os-release").write_text("ID=arch\n")
         (self.root / "etc/passwd").write_text(
@@ -360,9 +360,7 @@ class NewMachineTests(unittest.TestCase):
         sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(MODULES)]
         from iso_bootstrap import Request, new_machine
 
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        root = Path(directory.name)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         fake = root / "bin"
         fake.mkdir()
         log = root / "calls"
@@ -458,10 +456,7 @@ class RestoreTests(unittest.TestCase):
     """forma-continue restores a machine repository to its first deployment."""
 
     def root(self) -> Path:
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-
-        return Path(directory.name)
+        return Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def restore(self, root: Path, environment: dict[str, str]) -> dict[str, Path]:
         """Run forma-continue for a synthetic machine revision under `root`.
@@ -600,9 +595,7 @@ class ProvisionTests(unittest.TestCase):
         sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(MODULES)]
         import iso_bootstrap
 
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        work = Path(directory.name)
+        work = Path(self.enterContext(tempfile.TemporaryDirectory()))
         root = work / "root"
         root.mkdir()
         config = work / "pacman.conf"
@@ -687,7 +680,7 @@ class ProvisionTests(unittest.TestCase):
             else:
                 self.installed = True
 
-        return [json.loads(line) for line in log.read_text().splitlines()]
+        return read_calls(log)
 
     def test_a_failed_archive_download_repeats_from_the_files_of_the_last_run(self):
         runs = self.provision(failures=2)

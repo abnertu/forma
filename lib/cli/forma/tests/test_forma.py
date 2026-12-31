@@ -23,6 +23,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from host_engine import write_executable
+from testing import running
+
 PACKAGE_SOURCE = Path(sys.argv.pop())
 FORMA = sys.argv.pop()
 NIX = shutil.which("nix") or ""
@@ -116,9 +119,7 @@ class FormaTests(unittest.TestCase):
         cls.archive = f"http://127.0.0.1:{server.server_port}"
 
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.home = self.root / "home"
         self.flake = self.home / ".config/forma"
         self.flake.mkdir(parents=True)
@@ -191,8 +192,7 @@ class FormaTests(unittest.TestCase):
         }
 
     def script(self, path, body):
-        path.write_text(f"#!{shutil.which('bash')}\n" + body + "\n")
-        path.chmod(0o755)
+        write_executable(path, f"#!{shutil.which('bash')}\n{body}\n")
 
     def run_forma(self, *args, timeout=None, **env):
         return subprocess.run(
@@ -1794,9 +1794,7 @@ class FormaTests(unittest.TestCase):
         self.assertEqual(len(pids.read_text().splitlines()), 1)
         self.assertEqual(self.aur_lock(), lock)
         for pid in pids.read_text().split():
-            stat = Path(f"/proc/{pid}/stat")
-            # A zombie waits only for its new parent.
-            self.assertTrue(not stat.exists() or ") Z " in stat.read_text(), pid)
+            self.assertFalse(running(pid), pid)
 
     def test_upgrade_aur_refuses_a_vcs_source(self):
         self.aur_setup({"foo": False, "vcs": False})

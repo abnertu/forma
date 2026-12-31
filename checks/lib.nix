@@ -1,6 +1,12 @@
 # Build fixtures through the same entry points as the real deployment.
 { inputs, lib }:
 rec {
+  # The module path of a Python test. Only this file is on it, so a change of
+  # another file here builds no Python test again.
+  testModules = lib.fileset.toSource {
+    root = ./.;
+    fileset = ./testing.py;
+  };
   modules = extra: [ ./fixtures/configuration.nix ] ++ extra;
   evaluate =
     extra:

@@ -235,9 +235,11 @@ def post(url, payload, timeout=10):
 
 class RouterIntegrationTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="llama-swap-router-test-")
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = Path(
+            self.enterContext(
+                tempfile.TemporaryDirectory(prefix="llama-swap-router-test-")
+            )
+        )
         self.model_port = unused_port_range(2)
         self.router_port = unused_port()
         while self.model_port <= self.router_port < self.model_port + 2:

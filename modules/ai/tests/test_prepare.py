@@ -12,21 +12,21 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from host_engine import write_executable
+
 SOURCE = Path(sys.argv.pop()).resolve()
 
 
 class PrepareTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.payload = b"pinned model\n"
         self.model = self.root / "models/model.gguf"
         self.second_model = self.root / "models/second-model.gguf"
         fake_bin = self.root / "bin"
         fake_bin.mkdir()
-        hf = fake_bin / "hf"
-        hf.write_text(
+        write_executable(
+            fake_bin / "hf",
             f"#!{shutil.which('sh')}\n"
             'local_dir=0; cache_dir=0; for arg in "$@"; do\n'
             '  case "$arg" in --local-dir) local_dir=1 ;; --cache-dir) cache_dir=1 ;; esac\n'
@@ -36,9 +36,8 @@ class PrepareTests(unittest.TestCase):
             "fi\n"
             'file=$3; while [ "$1" != --local-dir ]; do shift; done\n'
             'shift; mkdir -p "$(dirname "$1/$file")"\n'
-            "printf 'pinned model\\n' >\"$1/$file\"\n"
+            "printf 'pinned model\\n' >\"$1/$file\"\n",
         )
-        hf.chmod(0o755)
         digest = hashlib.sha256(self.payload).hexdigest()
         self.config = {
             "source": {
@@ -185,9 +184,7 @@ class PrepareTests(unittest.TestCase):
     def test_existing_owned_revision_selects_current_and_repeats(self):
         revision = self.root / "opt/revisions" / ("0" * 40 + "-20000")
         (revision / "bin").mkdir(parents=True)
-        server = revision / "bin/llama-server"
-        server.write_text("binary")
-        server.chmod(0o755)
+        write_executable(revision / "bin/llama-server", "binary")
         (revision / "nix-config-build").write_text(f"{'0' * 40} 20000\n")
         result = self.invoke("--build-only")
         self.assertEqual(result.returncode, 0, result.stderr)

@@ -13,6 +13,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from testing import read_calls
+
 SOURCE = Path(sys.argv.pop()).resolve()
 FAKE = r"""
 import json
@@ -38,9 +40,9 @@ raise SystemExit(int(os.environ.get("CLI_TEST_EXIT", "0")))
 
 class RecipeTests(unittest.TestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory(prefix="cli fixtures ")
-        self.addCleanup(self.directory.cleanup)
-        self.root = Path(self.directory.name)
+        self.root = Path(
+            self.enterContext(tempfile.TemporaryDirectory(prefix="cli fixtures "))
+        )
         self.project = self.root / "project with spaces"
         (self.project / "lib/cli").mkdir(parents=True)
         # The Nix sandbox has no /usr/bin/env; keep each recipe intact while
@@ -103,11 +105,7 @@ class RecipeTests(unittest.TestCase):
                 os.close(slave)
 
     def calls(self, name="nix"):
-        return [
-            call
-            for line in self.log.read_text().splitlines()
-            if (call := json.loads(line))["command"] == name
-        ]
+        return [call for call in read_calls(self.log) if call["command"] == name]
 
     def test_terminal_log_format_and_plain_modes(self):
         for environment, expected in (

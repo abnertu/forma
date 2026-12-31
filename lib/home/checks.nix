@@ -71,6 +71,7 @@ in
   herdr-focus = import ../../modules/herdr/checks.nix { inherit pkgs; };
   noctalia-config = import ../../modules/noctalia/preferences/checks.nix {
     inherit pkgs adapterPython;
+    inherit (fixtures) testModules;
   };
   noctalia-preferences = import ../../modules/noctalia/preferences/projection-check.nix {
     inherit pkgs fixtures adapterPython;

@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 import gi
+from testing import read_calls
 
 gi.require_version("GLib", "2.0")
 # gi.repository modules exist only at run time, after require_version.
@@ -84,9 +85,7 @@ sys.exit(0 if state["networkManager"] else 3)
 
 class PrepareHotspotTests(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.base = Path(temp.name)
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.root = self.base / "root"
         (self.root / "etc/NetworkManager/system-connections").mkdir(parents=True)
         (self.root / "etc/NetworkManager/system-connections").chmod(0o700)
@@ -179,11 +178,7 @@ class PrepareHotspotTests(unittest.TestCase):
         return process.returncode, stdout + stderr
 
     def calls(self):
-        path = self.bin / "calls.jsonl"
-        if not path.exists():
-            return []
-
-        return [json.loads(line) for line in path.read_text().splitlines()]
+        return read_calls(self.bin / "calls.jsonl")
 
     def entries(self):
         return sorted(

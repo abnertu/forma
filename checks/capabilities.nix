@@ -470,25 +470,30 @@ assert !(builtins.elem "llama-cpp" baseline.pacman) && !(builtins.elem "caddy" b
 assert
   lib.filterAttrs (name: _: lib.hasPrefix ".agents/skills/" name) homeDisabled.config.home.file
   == { };
-pkgs.runCommand "capabilities-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-  python ${../platforms/arch/ai/tests/test_generated.py} \
-    ${selectedModelsArch.manifest} ${llamaSwap}/bin/llama-swap \
-    ${../modules/ai/tests/test_router.py} \
-    ${pkgs.writeText "routing-expectations.json" (
-      builtins.toJSON {
-        baselineId = selectedModels.artifacts.models."qwen4-35b-a3b-ud-iq2-s".id;
-        batch = selectedModelsRaw.llama.models."qwen4-35b-a3b-ud-iq2-s".batchSize;
-        microBatch = selectedModelsRaw.llama.models."qwen4-35b-a3b-ud-iq2-s".microBatchSize;
-        concurrent = selectedModelsRaw.llama.concurrentModels;
-        exclusiveManifest = exclusiveModelsArch.manifest;
-        declaredManifest = declaredArch.manifest;
-        declaredPrepare = "${declaredPrepare}/share/llama-prepare/config.json";
-        exclusiveDefaultId = exclusiveModels.artifacts.models."qwen4-35b-a3b-ud-iq2-s".id;
-        exclusiveTargetId = exclusiveModels.artifacts.models."qwen2.5-coder-1.5b-q8-0".id;
-      }
-    )}
-  ${codexProbe "codex-default" codexProfile}
-  ${codexProbe "codex-selected" selectedCodexProfile}
-  ${codexProbe "codex-declared" declared}
-  touch $out
-''
+pkgs.runCommand "capabilities-check"
+  {
+    nativeBuildInputs = [ pkgs.python3 ];
+    PYTHONPATH = fixtures.testModules;
+  }
+  ''
+    python ${../platforms/arch/ai/tests/test_generated.py} \
+      ${selectedModelsArch.manifest} ${llamaSwap}/bin/llama-swap \
+      ${../modules/ai/tests/test_router.py} \
+      ${pkgs.writeText "routing-expectations.json" (
+        builtins.toJSON {
+          baselineId = selectedModels.artifacts.models."qwen4-35b-a3b-ud-iq2-s".id;
+          batch = selectedModelsRaw.llama.models."qwen4-35b-a3b-ud-iq2-s".batchSize;
+          microBatch = selectedModelsRaw.llama.models."qwen4-35b-a3b-ud-iq2-s".microBatchSize;
+          concurrent = selectedModelsRaw.llama.concurrentModels;
+          exclusiveManifest = exclusiveModelsArch.manifest;
+          declaredManifest = declaredArch.manifest;
+          declaredPrepare = "${declaredPrepare}/share/llama-prepare/config.json";
+          exclusiveDefaultId = exclusiveModels.artifacts.models."qwen4-35b-a3b-ud-iq2-s".id;
+          exclusiveTargetId = exclusiveModels.artifacts.models."qwen2.5-coder-1.5b-q8-0".id;
+        }
+      )}
+    ${codexProbe "codex-default" codexProfile}
+    ${codexProbe "codex-selected" selectedCodexProfile}
+    ${codexProbe "codex-declared" declared}
+    touch $out
+  ''

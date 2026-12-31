@@ -4,7 +4,6 @@
 import fcntl
 import hashlib
 import http.server
-import importlib.util
 import json
 import os
 import shutil
@@ -18,6 +17,9 @@ import unittest
 from pathlib import Path
 from typing import Any
 from unittest import mock
+
+from host_engine import write_executable
+from testing import load_module, read_calls, running
 
 SOURCE = Path(sys.argv.pop()).resolve()
 # The download program, which renders the makepkg agent lines.
@@ -90,12 +92,8 @@ AI = ["python", "/fixture/ai-adapter", "/fixture/ai-manifest"]
 def core_kinds() -> tuple[str, ...]:
     """The record kinds of the core adapter in CORE_SOURCE."""
     path = Path(os.environ["CORE_SOURCE"]) / "receipts.py"
-    spec = importlib.util.spec_from_file_location("core_receipts", path)
-    assert spec is not None and spec.loader is not None
-    receipts = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(receipts)
 
-    return receipts.KINDS
+    return load_module("core_receipts", path).KINDS
 
 
 def lock_entry(base, commit, version="1.0-1", hold=False):
@@ -142,22 +140,9 @@ def render_agents(root, program):
     return lines
 
 
-def running(pid):
-    """Whether process `pid` runs. A zombie waits only for its new parent."""
-    try:
-        status = Path(f"/proc/{pid}/stat").read_text()
-    except (FileNotFoundError, ProcessLookupError):
-        return False
-
-    return status.rpartition(")")[2].split()[0] != "Z"
-
-
 def load_sudo():
     """The sudo module of SOURCE, for the parts that no fake command reaches."""
-    spec = importlib.util.spec_from_file_location("arch_switch", SOURCE)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    load_module("arch_switch", SOURCE)
 
     return sys.modules["orchestration.sudo"]
 
@@ -165,9 +150,7 @@ def load_sudo():
 class SudoRefreshTests(unittest.TestCase):
     def setUp(self):
         self.sudo = load_sudo()
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def hold(self):
         """A process that outlives the test unless the cleanup kills it."""
@@ -193,8 +176,9 @@ class SudoRefreshTests(unittest.TestCase):
         renewals = self.root / "renewals"
         sudo = self.root / "sudo"
         # Each renewal is recorded first and refused only after a while.
-        sudo.write_text(f"#!/bin/sh\necho renewal >> {renewals}\nsleep 0.3\nexit 1\n")
-        sudo.chmod(0o755)
+        write_executable(
+            sudo, f"#!/bin/sh\necho renewal >> {renewals}\nsleep 0.3\nexit 1\n"
+        )
 
         def recorded(count):
             end = time.monotonic() + 5
@@ -217,8 +201,7 @@ class SudoRefreshTests(unittest.TestCase):
         renewals = self.root / "renewals"
         sudo = self.root / "sudo"
         # Each renewal is recorded and refused, so each start renews once.
-        sudo.write_text(f"#!/bin/sh\necho renewal >> {renewals}\nexit 1\n")
-        sudo.chmod(0o755)
+        write_executable(sudo, f"#!/bin/sh\necho renewal >> {renewals}\nexit 1\n")
         errors = []
         hook = mock.patch.object(threading, "excepthook", errors.append)
         with hook:
@@ -246,9 +229,7 @@ class ArchSwitchTests(unittest.TestCase):
     state: dict[str, Any]
 
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory()
-        self.addCleanup(self.directory.cleanup)
-        self.root = Path(self.directory.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for name in ("usr/lib/modules/" + os.uname().release, "run/user/1000", "bin"):
             (self.root / name).mkdir(parents=True)
 
@@ -268,11 +249,10 @@ class ArchSwitchTests(unittest.TestCase):
             "makepkg",
             "noctalia-shell",
         ]:
-            executable = self.root / "bin" / command
-            executable.write_text(
-                f"#!{sys.executable}\n" + FAKE.read_text().split("\n", 1)[1]
+            write_executable(
+                self.root / "bin" / command,
+                f"#!{sys.executable}\n" + FAKE.read_text().split("\n", 1)[1],
             )
-            executable.chmod(0o755)
 
         self.config = {
             "fsRoot": str(self.root),
@@ -371,12 +351,7 @@ class ArchSwitchTests(unittest.TestCase):
         return result
 
     def commands(self):
-        path = self.root / "commands.jsonl"
-        return (
-            [json.loads(line) for line in path.read_text().splitlines()]
-            if path.exists()
-            else []
-        )
+        return read_calls(self.root / "commands.jsonl")
 
     def index(self, predicate):
         return next(i for i, call in enumerate(self.commands()) if predicate(call))
@@ -905,8 +880,7 @@ class ArchSwitchTests(unittest.TestCase):
         for name in ("curl", "wget"):
             program = self.root / "usr/bin" / name
             program.parent.mkdir(parents=True, exist_ok=True)
-            program.write_text(f"#!{sys.executable}\n{FAKE_HOST}")
-            program.chmod(0o755)
+            write_executable(program, f"#!{sys.executable}\n{FAKE_HOST}")
 
         (self.root / "etc/makepkg.conf").write_text(
             "DLAGENTS=("
@@ -952,11 +926,7 @@ class ArchSwitchTests(unittest.TestCase):
         return result, partial
 
     def requests(self):
-        path = self.root / "requests.jsonl"
-        if not path.exists():
-            return []
-
-        return [json.loads(line) for line in path.read_text().splitlines()]
+        return read_calls(self.root / "requests.jsonl")
 
     def test_slow_source_download_resumes_on_a_new_connection(self):
         # The entry also runs from a path with characters that bash expands.

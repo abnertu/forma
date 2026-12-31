@@ -10,6 +10,7 @@
   # The `lib` outputs of the fixture machine.
   machineLib,
   hostEngine,
+  testModules,
 }:
 {
   forma-cli =
@@ -26,6 +27,7 @@
           pkgs.zsh
           pkgs.nix
         ];
+        PYTHONPATH = testModules;
       }
       ''
         FORMA_FIXTURE_MANIFEST=${packageManifest} FORMA_FIXTURE_GENERATION=${homeGeneration} \
@@ -62,6 +64,7 @@
           pkgs.git
           pkgs.python3
         ];
+        PYTHONPATH = testModules;
       }
       ''
         python ${../scripts}/tests/test_install_iso.py ${../lib/cli/forma/forma} ${../scripts}/install.sh
@@ -122,6 +125,7 @@
           pkgs.just
           pkgs.python3
         ];
+        PYTHONPATH = testModules;
       }
       ''
         python ${source}/checks/tests/test_cli.py ${source}

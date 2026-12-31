@@ -2,7 +2,6 @@
 """Run generated Runner wiring through the Arch CLI with fake native commands."""
 
 import contextlib
-import importlib.util
 import io
 import json
 import subprocess
@@ -12,16 +11,15 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+from testing import load_module
+
 SOURCE = Path(sys.argv.pop()).resolve()
 BASE_TEST = Path(sys.argv.pop()) / "test_arch_switch.py"
 NATIVE_BIN = sys.argv.pop() + "/"
 ENABLED, DISABLED, ENABLED_CLI, DISABLED_CLI = map(Path, sys.argv[1:])
 del sys.argv[1:]
 sys.argv.append(str(SOURCE))
-spec = importlib.util.spec_from_file_location("runner_arch_base", BASE_TEST)
-assert spec is not None and spec.loader is not None
-base = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(base)
+base = load_module("runner_arch_base", BASE_TEST)
 
 
 class FeatureTests(unittest.TestCase):
@@ -87,12 +85,7 @@ class FeatureTests(unittest.TestCase):
         config = json.loads((ENABLED / "share/arch-switch/config.json").read_text())
         for instance in ("dotnet", "frontend"):
             entry = config["adapters"][f"gitlab-runner-{instance}"]
-            spec = importlib.util.spec_from_file_location(
-                "packaged_runner", entry["adapter"]
-            )
-            assert spec is not None and spec.loader is not None
-            packaged = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(packaged)
+            packaged = load_module("packaged_runner", Path(entry["adapter"]))
             stdout = io.StringIO()
             with (
                 self.subTest(instance),

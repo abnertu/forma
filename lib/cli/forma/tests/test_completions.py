@@ -19,9 +19,7 @@ ZSH_COMPLETE = Path(__file__).with_name("zsh-complete.zsh")
 
 class CompletionTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.home = Path(temporary.name)
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.env = {
             "HOME": str(self.home),
             "FORMA_ROOT": str(self.home / "root"),

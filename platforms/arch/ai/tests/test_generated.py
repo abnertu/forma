@@ -3,7 +3,6 @@
 
 import concurrent.futures
 import configparser
-import importlib.util
 import json
 import re
 import shlex
@@ -14,29 +13,18 @@ import time
 import unittest
 from pathlib import Path
 
+from testing import load_module, running
+
 MANIFEST = Path(sys.argv.pop(1))
 BINARY = Path(sys.argv.pop(1))
 FIXTURE = Path(sys.argv.pop(1))
 EXPECTED = json.loads(Path(sys.argv.pop(1)).read_text())
-SPEC = importlib.util.spec_from_file_location("router_fixture", FIXTURE)
-assert SPEC is not None and SPEC.loader is not None
-fixture = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(fixture)
+fixture = load_module("router_fixture", FIXTURE)
 
 
 def text_of(manifest, path):
     """The content of the file `path` in a generated group."""
     return next(entry["text"] for entry in manifest["etc"] if entry["path"] == path)
-
-
-def running(pid):
-    try:
-        state = Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1]
-    except (FileNotFoundError, ProcessLookupError):
-        # A process that ends between the open and the read gives the second.
-        return False
-
-    return state.split()[0] != "Z"
 
 
 class GeneratedRoutingTests(unittest.TestCase):

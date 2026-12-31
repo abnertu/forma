@@ -15,9 +15,7 @@ FAKE_GH = Path(__file__).with_name("fake_gh.py")
 
 class LandUpdateTest(unittest.TestCase):
     def setUp(self) -> None:
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (self.root / "bin").mkdir()
         gh = self.root / "bin/gh"
         gh.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_GH}" "$@"\n')

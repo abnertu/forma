@@ -30,9 +30,7 @@ sync = importlib.import_module("sync")
 
 class CheckoutTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        root = Path(temporary.name).resolve()
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.repo = root / "repo"
         self.repo.mkdir()
         shutil.copyfile(VALUES, self.repo / "lib.json")

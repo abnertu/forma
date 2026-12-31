@@ -19,6 +19,7 @@
 }:
 let
   inherit (pkgs) lib;
+  inherit (import ../../checks/lib.nix { inherit inputs lib; }) testModules;
   # The CLI's pending-work reader, for the marker contract of the adapters.
   commonSource = ../../lib/cli/forma/forma/common.py;
   llamaSwap = import ../../modules/ai/llama-swap.nix { inherit inputs pkgs; };
@@ -178,13 +179,23 @@ in
   # The tests of the engine, on the Python and the nixpkgs that Forma deploys.
   # The CI of host-engine runs them on its own nixpkgs only.
   inherit (inputs.host-engine.checks.${pkgs.stdenv.hostPlatform.system}) resources-tests;
-  core-tests = pkgs.runCommand "core-tests" { nativeBuildInputs = [ adapterPython ]; } ''
-    SWITCH_SOURCE=${arch-switch.program} COMMON_SOURCE=${commonSource} \
-      python ${./.}/core/tests/test_core.py ${grubPolicy}
-    touch "$out"
-  '';
+  core-tests =
+    pkgs.runCommand "core-tests"
+      {
+        nativeBuildInputs = [ adapterPython ];
+        PYTHONPATH = testModules;
+      }
+      ''
+        SWITCH_SOURCE=${arch-switch.program} COMMON_SOURCE=${commonSource} \
+          python ${./.}/core/tests/test_core.py ${grubPolicy}
+        touch "$out"
+      '';
   system-settings-tests =
-    pkgs.runCommand "system-settings-tests" { nativeBuildInputs = [ adapterPython ]; }
+    pkgs.runCommand "system-settings-tests"
+      {
+        nativeBuildInputs = [ adapterPython ];
+        PYTHONPATH = testModules;
+      }
       ''
         COMMON_SOURCE=${commonSource} python ${./system}/tests/test_system.py
         touch "$out"
@@ -200,6 +211,7 @@ in
     pkgs.runCommand "hotspot-prepare-tests"
       {
         nativeBuildInputs = [ (pkgs.python3.withPackages (python: [ python.pygobject3 ])) ];
+        PYTHONPATH = testModules;
         GI_TYPELIB_PATH = "${pkgs.glib.out}/lib/girepository-1.0";
       }
       ''
@@ -237,6 +249,7 @@ in
           adapterPython
           pkgs.curl
         ];
+        PYTHONPATH = testModules;
       }
       ''
         # The fake deployments call fsync for each file, so they run in memory.
