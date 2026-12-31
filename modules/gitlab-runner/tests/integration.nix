@@ -3,16 +3,10 @@
   inputs,
   pkgs,
   adapterPython,
+  pythonTest,
 }:
 let
   inherit (pkgs.stdenv.hostPlatform) system;
-  inherit
-    (import ../../../checks/lib.nix {
-      inherit inputs;
-      inherit (pkgs) lib;
-    })
-    testModules
-    ;
   controller = pkgs.writeScriptBin "runnerctl" ''
     #!${pkgs.python3}/bin/python3
     import argparse
@@ -141,27 +135,37 @@ assert
   };
 {
   inherit enabled disabled runner;
-  check =
-    pkgs.runCommand "runner-integration"
-      {
-        nativeBuildInputs = [ adapterPython ];
-        PYTHONPATH = testModules;
-      }
-      ''
-        python ${./test_adapter.py} ${pkgs.coreutils}/bin ${../adapter.py}
-        # test_feature.py loads the set-up of the arch-switch tests.
-        MAKEPKG_DOWNLOAD=${../../../platforms/arch/makepkg_download.py} python ${./test_feature.py} \
-          ${enabled.packages.${system}.arch-switch} \
-          ${disabled.packages.${system}.arch-switch} \
-          ${enabled.apps.${system}.runnerctl.program} \
-          ${disabled.apps.${system}.runnerctl.program} \
-          ${pkgs.coreutils}/bin \
-          ${../../../platforms/arch/tests} ${enabled.packages.${system}.arch-switch.program}
-        mkdir -p "$out"
-        ln -s ${lazy.packages.${system}.deployment} "$out/lazy-disabled-deployment"
-        ln -s ${enabled.checks.${system}.gitlab-runner-config} "$out/enabled-config"
-        ln -s ${disabled.checks.${system}.gitlab-runner-config} "$out/disabled-config"
-        ln -s ${runner.packages.${system}.deployment} "$out/runner-role-deployment"
-        ln -s ${runner.checks.${system}.gitlab-runner-config} "$out/runner-role-config"
-      '';
+  checks = {
+    runner-adapter = pythonTest "runner-adapter" {
+      file = ./test_adapter.py;
+      python = adapterPython;
+      inputs = {
+        nativeBin = "${pkgs.coreutils}/bin";
+        adapter = ../adapter.py;
+      };
+    };
+    runner-feature = pythonTest "runner-feature" {
+      file = ./test_feature.py;
+      python = adapterPython;
+      inputs = {
+        enabled = enabled.packages.${system}.arch-switch;
+        disabled = disabled.packages.${system}.arch-switch;
+        enabledCli = enabled.apps.${system}.runnerctl.program;
+        disabledCli = disabled.apps.${system}.runnerctl.program;
+        nativeBin = "${pkgs.coreutils}/bin";
+        # The test loads the set-up of test_arch_switch.py, and with it these inputs.
+        switchTests = ../../../platforms/arch/tests;
+        switch = enabled.packages.${system}.arch-switch.program;
+        core = ../../../platforms/arch/core;
+        download = ../../../platforms/arch/makepkg_download.py;
+      };
+    };
+    runner-integration = pkgs.linkFarm "runner-integration" {
+      lazy-disabled-deployment = lazy.packages.${system}.deployment;
+      enabled-config = enabled.checks.${system}.gitlab-runner-config;
+      disabled-config = disabled.checks.${system}.gitlab-runner-config;
+      runner-role-deployment = runner.packages.${system}.deployment;
+      runner-role-config = runner.checks.${system}.gitlab-runner-config;
+    };
+  };
 }

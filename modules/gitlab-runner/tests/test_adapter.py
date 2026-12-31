@@ -4,6 +4,7 @@
 import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -13,8 +14,9 @@ from unittest.mock import patch
 from host_engine import write_executable
 from testing import load_module, read_calls
 
-SOURCE = Path(sys.argv.pop()).resolve()
-NATIVE_BIN = sys.argv.pop() + "/"
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+SOURCE = Path(INPUTS["adapter"])
+NATIVE_BIN = INPUTS["nativeBin"] + "/"
 adapter = load_module("runner_adapter", SOURCE)
 
 CONTROLLER = """

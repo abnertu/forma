@@ -1,5 +1,9 @@
 # Exercise the selective source entry point with public synthetic documents.
-{ lib, pkgs }:
+{
+  lib,
+  pkgs,
+  pythonTest,
+}:
 let
   root = ../../../checks/fixtures/runner-public;
   capture = configFiles: import ../public-files.nix { inherit lib root configFiles; };
@@ -86,11 +90,18 @@ assert lib.all rejects [
   [ "invalid/wrong-ca.toml" ]
   [ "invalid/wrong-table.toml" ]
 ];
-pkgs.runCommand "runner-public-files" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-  python ${./test_public_files.py} ${packaged.source} ${lib.escapeShellArgs packaged.configFiles}
-  python ${./test_configured_controller.py} ${configured}/bin/runnerctl ${lib.escapeShellArgs packaged.configFiles}
-  mkdir -p "$out"
-  # Expose only the selective source to callers of this check. The original
-  # fixture root must not become a derivation input.
-  ln -s ${packaged.source} "$out/source"
-''
+{
+  # The capture is the only input: the original fixture root must not become a
+  # derivation input.
+  runner-public-files = pythonTest "runner-public-files" {
+    file = ./test_public_files.py;
+    inputs = { inherit (packaged) source configFiles; };
+  };
+  runner-configured-controller = pythonTest "runner-configured-controller" {
+    file = ./test_configured_controller.py;
+    inputs = {
+      controller = "${configured}/bin/runnerctl";
+      inherit (packaged) configFiles;
+    };
+  };
+}

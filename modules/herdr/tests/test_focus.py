@@ -5,12 +5,11 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = sys.argv.pop()
+SCRIPT = json.loads(os.environ["TEST_INPUTS"])["script"]
 
 SEND = "pane send-keys w1:p1 ctrl+h"
 FOCUS = "pane focus --direction left --pane w1:p1"

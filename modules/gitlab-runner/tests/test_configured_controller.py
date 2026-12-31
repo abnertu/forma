@@ -4,14 +4,12 @@
 import json
 import os
 import subprocess
-import sys
 import tempfile
-from pathlib import Path
 
 
 def main() -> None:
-    wrapper = Path(sys.argv[1])
-    selected = sys.argv[2:]
+    inputs = json.loads(os.environ["TEST_INPUTS"])
+    wrapper, selected = inputs["controller"], inputs["configFiles"]
     with tempfile.TemporaryDirectory(prefix="configured-controller-") as directory:
         environment = {
             **os.environ,
@@ -29,7 +27,7 @@ def main() -> None:
             ["status", "synthetic argument; $(false) ' \"", ""],
         ):
             result = subprocess.run(
-                [str(wrapper), *arguments],
+                [wrapper, *arguments],
                 cwd=directory,
                 env=environment,
                 text=True,
@@ -48,7 +46,7 @@ def main() -> None:
 
         environment["FORMA_RUNNER_TEST_EXIT"] = "23"
         failed = subprocess.run(
-            [str(wrapper), "--verbose", "plan", "frontend", "--json"],
+            [wrapper, "--verbose", "plan", "frontend", "--json"],
             cwd=directory,
             env=environment,
             text=True,

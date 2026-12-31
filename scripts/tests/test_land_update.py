@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(sys.argv.pop(1))
+SCRIPT = json.loads(os.environ["TEST_INPUTS"])["script"]
 FAKE_GH = Path(__file__).with_name("fake_gh.py")
 
 

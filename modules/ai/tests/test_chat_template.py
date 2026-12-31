@@ -2,10 +2,13 @@
 """Preserve Codex instruction messages and Qwen tool/thinking semantics."""
 
 import json
+import os
 import unittest
 from pathlib import Path
 
 from jinja2 import Environment, StrictUndefined
+
+TEMPLATE = Path(json.loads(os.environ["TEST_INPUTS"])["template"])
 
 
 class ChatTemplateTests(unittest.TestCase):
@@ -15,9 +18,7 @@ class ChatTemplateTests(unittest.TestCase):
 
         environment = Environment(undefined=StrictUndefined)
         environment.filters["tojson"] = json.dumps
-        template = environment.from_string(
-            (Path(__file__).parents[1] / "templates/qwen3.5.jinja").read_text()
-        )
+        template = environment.from_string(TEMPLATE.read_text())
 
         return template.render(
             messages=messages,

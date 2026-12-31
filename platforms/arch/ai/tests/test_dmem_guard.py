@@ -2,13 +2,14 @@
 """Run the service startup guard against isolated cgroup fixtures."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-GUARD = Path(sys.argv.pop()).resolve()
+GUARD = json.loads(os.environ["TEST_INPUTS"])["guard"]
 REGION = "drm/0000:03:00.0/vram"
 
 
@@ -34,7 +35,7 @@ class GuardTests(unittest.TestCase):
 
     def invoke(self):
         return subprocess.run(
-            [sys.executable, str(GUARD), str(self.policy), "--root", str(self.root)],
+            [sys.executable, GUARD, str(self.policy), "--root", str(self.root)],
             capture_output=True,
             text=True,
         )

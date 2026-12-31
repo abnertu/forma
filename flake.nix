@@ -71,8 +71,15 @@
       machinePackages = machine.packages.${system};
       home = machine.homeConfigurations."fixture@fixture";
       forma = import ./lib/cli/forma { inherit lib pkgs hostEngine; };
+      # `name: { file, inputs, ... }:` the check of one Python test file.
+      pythonTest = (import ./checks/lib.nix { inherit inputs lib; }).pythonTest pkgs;
       runnerFixture = import ./modules/gitlab-runner/tests/integration.nix {
-        inherit inputs pkgs adapterPython;
+        inherit
+          inputs
+          pkgs
+          adapterPython
+          pythonTest
+          ;
       };
       # Synthetic guest apps and registry values for the provisioner test.
       guestFixture =
@@ -168,7 +175,6 @@
         }).packages.${system}.arch-switch.manifests.ai;
       sessionLock = import ./platforms/nixos/tests/session-lock.nix { inherit inputs pkgs; };
       # The checks, by the job that runs them: CI reads these groups.
-      inherit (import ./checks/lib.nix { inherit inputs lib; }) testModules;
       vmChecks = {
         runner-native = import ./modules/gitlab-runner/tests/native-vm.nix { inherit inputs; };
         sunshine-profiles = import ./modules/sunshine/tests {
@@ -202,24 +208,25 @@
       };
       otherChecks = {
         # The session bus is private, and nothing leaves the sandbox.
-        gnome-keyring-clients =
-          pkgs.runCommand "gnome-keyring-clients"
-            {
-              nativeBuildInputs = [
-                pkgs.dbus
-                pkgs.python3
-                pkgs.systemd
-              ];
-            }
-            ''
-              python ${./modules/keyring/tests/test_clients.py} \
-                ${(import ./modules/keyring/source.nix { inherit pkgs; }).package}/bin/gnome-keyring-daemon
-              touch "$out"
-            '';
+        gnome-keyring-clients = pythonTest "gnome-keyring-clients" {
+          file = ./modules/keyring/tests/test_clients.py;
+          packages = [
+            pkgs.dbus
+            pkgs.systemd
+          ];
+          inputs.daemon = "${
+            (import ./modules/keyring/source.nix { inherit pkgs; }).package
+          }/bin/gnome-keyring-daemon";
+        };
         configuration = import ./checks/configuration.nix { inherit lib pkgs inputs; };
-        runner-public-files = import ./modules/gitlab-runner/tests/public-files.nix { inherit lib pkgs; };
-        runner-integration = runnerFixture.check;
-        capabilities = import ./checks/capabilities.nix { inherit lib pkgs inputs; };
+        capabilities = import ./checks/capabilities.nix {
+          inherit
+            lib
+            pkgs
+            inputs
+            pythonTest
+            ;
+        };
         firewall-ruleset = import ./checks/firewall.nix { inherit lib pkgs inputs; };
         gvfs-module-parts = import ./checks/gvfs-module-parts.nix { inherit lib pkgs inputs; };
         inherit (import ./checks/source.nix { inherit lib pkgs; })
@@ -252,6 +259,8 @@
         nixos-system = nixosMachine.nixosConfigurations.nixfixture.config.system.build.toplevel;
         nixos-deployment = nixosMachine.packages.${system}.deployment;
       }
+      // runnerFixture.checks
+      // (import ./modules/gitlab-runner/tests/public-files.nix { inherit lib pkgs pythonTest; })
       // (import ./checks {
         inherit lib pkgs;
         inherit (machine.lib) deploymentName;
@@ -261,10 +270,15 @@
         );
         homeGeneration = home.activationPackage;
         machineLib = machine.lib;
-        inherit hostEngine testModules;
+        inherit hostEngine pythonTest;
       })
       // (import ./platforms/arch/checks.nix {
-        inherit pkgs adapterPython inputs;
+        inherit
+          pkgs
+          adapterPython
+          inputs
+          pythonTest
+          ;
         inherit (machinePackages)
           arch-switch
           llama-prepare
@@ -291,6 +305,7 @@
           inputs
           adapterPython
           home
+          pythonTest
           ;
       });
       checks = vmChecks // packageChecks // otherChecks;

@@ -21,9 +21,10 @@ from unittest import mock
 from host_engine import write_executable
 from testing import load_module, read_calls, running
 
-SOURCE = Path(sys.argv.pop()).resolve()
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+SOURCE = Path(INPUTS["switch"]).resolve()
 # The download program, which renders the makepkg agent lines.
-DOWNLOAD = Path(os.environ["MAKEPKG_DOWNLOAD"]).resolve()
+DOWNLOAD = Path(INPUTS["download"])
 FAKE = Path(__file__).with_name("native.py")
 # The source that the fake download host serves, and the bytes that one
 # slow connection delivers before its speed limit aborts it.
@@ -90,8 +91,8 @@ AI = ["python", "/fixture/ai-adapter", "/fixture/ai-manifest"]
 
 
 def core_kinds() -> tuple[str, ...]:
-    """The record kinds of the core adapter in CORE_SOURCE."""
-    path = Path(os.environ["CORE_SOURCE"]) / "receipts.py"
+    """The record kinds of the core adapter."""
+    path = Path(INPUTS["core"]) / "receipts.py"
 
     return load_module("core_receipts", path).KINDS
 

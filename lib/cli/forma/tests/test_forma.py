@@ -26,8 +26,9 @@ from unittest import mock
 from host_engine import write_executable
 from testing import running
 
-PACKAGE_SOURCE = Path(sys.argv.pop())
-FORMA = sys.argv.pop()
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+PACKAGE_SOURCE = Path(INPUTS["package"])
+FORMA = INPUTS["forma"]
 NIX = shutil.which("nix") or ""
 # The question of the AUR review.
 QUESTION = "[a]ccept"
@@ -916,8 +917,8 @@ class FormaTests(unittest.TestCase):
 
     def test_packages_reads_the_fixture_manifest_and_home_generation(self):
         # The fixture machine's real manifest and home generation.
-        manifest = os.environ["FORMA_FIXTURE_MANIFEST"]
-        generation = os.environ["FORMA_FIXTURE_GENERATION"]
+        manifest = INPUTS["manifest"]
+        generation = INPUTS["generation"]
         profiles = self.home / ".local/state/nix/profiles"
         profiles.mkdir(parents=True)
         (profiles / "home-manager-1-link").symlink_to(generation)
@@ -3171,7 +3172,7 @@ class FormaTests(unittest.TestCase):
         with the same file."""
         key = "HKCU\\Software\\FormaFixture\\Share"
         self.declare_guest(["broken"], [(key, "Value")])
-        line = self.guest_report(Path(os.environ["FORMA_FIXTURE_GUEST"]).read_text())
+        line = self.guest_report(Path(INPUTS["guest"]).read_text())
         self.assertRegex(
             line, "^warn +guest +app broken failed; the guest did not set its clock; "
         )

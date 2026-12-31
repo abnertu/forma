@@ -4,6 +4,7 @@
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -13,13 +14,12 @@ from unittest.mock import patch
 
 from testing import load_module
 
-SOURCE = Path(sys.argv.pop()).resolve()
-BASE_TEST = Path(sys.argv.pop()) / "test_arch_switch.py"
-NATIVE_BIN = sys.argv.pop() + "/"
-ENABLED, DISABLED, ENABLED_CLI, DISABLED_CLI = map(Path, sys.argv[1:])
-del sys.argv[1:]
-sys.argv.append(str(SOURCE))
-base = load_module("runner_arch_base", BASE_TEST)
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+NATIVE_BIN = INPUTS["nativeBin"] + "/"
+ENABLED, DISABLED = Path(INPUTS["enabled"]), Path(INPUTS["disabled"])
+base = load_module(
+    "runner_arch_base", Path(INPUTS["switchTests"]) / "test_arch_switch.py"
+)
 
 
 class FeatureTests(unittest.TestCase):
@@ -75,9 +75,9 @@ class FeatureTests(unittest.TestCase):
     def test_operator_outputs_validate_the_full_set_with_deployment_enabled_or_disabled(
         self,
     ):
-        for command in (ENABLED_CLI, DISABLED_CLI):
+        for command in (INPUTS["enabledCli"], INPUTS["disabledCli"]):
             result = subprocess.run(
-                [str(command), "validate"], text=True, capture_output=True, check=True
+                [command, "validate"], text=True, capture_output=True, check=True
             )
             self.assertEqual(json.loads(result.stdout), ["dotnet", "frontend"])
 

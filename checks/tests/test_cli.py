@@ -15,7 +15,7 @@ from pathlib import Path
 
 from testing import read_calls
 
-SOURCE = Path(sys.argv.pop()).resolve()
+SOURCE = Path(json.loads(os.environ["TEST_INPUTS"])["source"])
 FAKE = r"""
 import json
 import os

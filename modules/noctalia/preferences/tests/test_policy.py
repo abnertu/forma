@@ -1,6 +1,8 @@
 # pyright: standard
 """Exercise the static preferences builder with synthetic TOML inputs."""
 
+import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -8,7 +10,7 @@ import tomllib
 import unittest
 from pathlib import Path
 
-BUILDER = sys.argv.pop()
+BUILDER = json.loads(os.environ["TEST_INPUTS"])["policy"]
 
 
 class PolicyTests(unittest.TestCase):

@@ -2,6 +2,7 @@
 """Exercise home-source projection and UWSM login gates with temporary paths."""
 
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -10,8 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(sys.argv.pop(1)).read_text()
-LOGIN_PROFILE = Path(sys.argv.pop(1)).read_text()
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+SCRIPT = Path(INPUTS["script"]).read_text()
+LOGIN_PROFILE = Path(INPUTS["loginProfile"]).read_text()
 
 
 def check(directory: str) -> subprocess.CompletedProcess[str]:

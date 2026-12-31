@@ -5,20 +5,19 @@ The daemon can handle the first call of a client before it registers it. The
 unpatched daemon then aborts, about one time in some hundred calls. One core
 hides the fault, so the test needs two.
 
-The test starts a bus of its own, so no call reaches the keyring of a user:
-test_clients.py DAEMON
+The test starts a bus of its own, so no call reaches the keyring of a user.
 """
 
+import json
 import os
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-DAEMON = sys.argv.pop(1)
+DAEMON = json.loads(os.environ["TEST_INPUTS"])["daemon"]
 SECONDS = 15
 SERVICE = "org.freedesktop.secrets"
 ROOT = "/org/freedesktop/secrets"

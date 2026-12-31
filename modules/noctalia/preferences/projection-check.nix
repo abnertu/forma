@@ -16,7 +16,6 @@ let
   };
 in
 pkgs.runCommand "noctalia-preferences-check" { } ''
-  ${adapterPython}/bin/python ${./tests/test_policy.py} ${./policy.py}
   ${adapterPython}/bin/python - <<'PY'
   from pathlib import Path
   import tomllib

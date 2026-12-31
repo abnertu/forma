@@ -2,14 +2,15 @@
 """Assert systemd relationships on generated units, including repeated keys."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-EXPECTED = json.loads(Path(sys.argv.pop()).read_text())
-UNITS = Path(sys.argv.pop())
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+UNITS = Path(INPUTS["units"])
 
 
 def unit(name):
@@ -57,7 +58,7 @@ class SessionTests(unittest.TestCase):
 
     def test_noctalia_storage_keeps_its_key_out_of_the_home(self):
         storage = UNITS / "../../noctalia/storage.toml"
-        self.assertEqual(storage.exists(), EXPECTED["storage"])
+        self.assertEqual(storage.exists(), INPUTS["storage"])
         self.assertFalse(
             (
                 UNITS / "../../.." / ".local/share/noctalia/file-key-v1/master-key"
@@ -71,7 +72,7 @@ class SessionTests(unittest.TestCase):
 
     def test_tray_consumers_and_degraded_launcher(self):
         names = ["tailscale-systray", "vesktop", "vicinae"]
-        if EXPECTED["openrazer"]:
+        if INPUTS["openrazer"]:
             names.append("polychromatic-tray")
 
         for name in names:

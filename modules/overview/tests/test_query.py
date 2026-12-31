@@ -1,15 +1,15 @@
 # pyright: standard
 """Exercise real Query QML against fake Quickshell signals, never native IPC."""
 
+import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
-source = Path(sys.argv[1])
-runner = sys.argv[2]
+inputs = json.loads(os.environ["TEST_INPUTS"])
+services, runner = Path(inputs["services"]), inputs["runner"]
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     fixtures = Path(__file__).parent / "qml"
@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as directory:
     subject = root / "test/subject"
     subject.mkdir()
     for name in ("HyprlandQuery.qml", "Refresh.js"):
-        shutil.copyfile(source / name, subject / name)
+        shutil.copyfile(services / name, subject / name)
 
     (subject / "qmldir").write_text("HyprlandQuery 1.0 HyprlandQuery.qml\n")
     runtime = root / "runtime"

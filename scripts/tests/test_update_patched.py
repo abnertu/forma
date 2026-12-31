@@ -18,7 +18,7 @@ import threading
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(sys.argv.pop(1))
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
 
 PKGBUILD = """\
 # Packaged as {version}
@@ -175,7 +175,7 @@ class UpdatePatchedTest(unittest.TestCase):
         return subprocess.run(
             [
                 sys.executable,
-                SCRIPT,
+                INPUTS["script"],
                 package,
                 f"--repo={self.root}/repo",
                 f"--arch-url=file://{self.root}/arch.json",
@@ -184,6 +184,7 @@ class UpdatePatchedTest(unittest.TestCase):
             ],
             env={
                 **os.environ,
+                "PYTHONPATH": INPUTS["modules"],
                 "PATH": f"{self.root}/bin:{os.environ['PATH']}",
                 "FAKE_SOURCE": f"{self.root}/source",
                 "FORMA_TEST_ARCHIVE": f"http://127.0.0.1:{self.server.server_port}",

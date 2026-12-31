@@ -1,21 +1,22 @@
 # pyright: standard
 """Execute deployment entry points with isolated fake stages only."""
 
+import json
 import os
 import pty
 import re
 import shlex
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
 # As in the packages, each program starts with the shared output functions.
-OUTPUT = Path(sys.argv.pop()).read_text()
-HOME = OUTPUT + Path(sys.argv.pop()).read_text()
-DEPLOY = OUTPUT + Path(sys.argv.pop()).read_text()
+OUTPUT = Path(INPUTS["output"]).read_text()
+HOME = OUTPUT + Path(INPUTS["home"]).read_text()
+DEPLOY = OUTPUT + Path(INPUTS["deploy"]).read_text()
 
 
 def registration(root):

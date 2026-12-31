@@ -442,5 +442,6 @@ if __name__ == "__main__":
     if "--child" in sys.argv:
         run_child(sys.argv)
     else:
-        LLAMA_SWAP = Path(sys.argv.pop()).resolve(strict=True)
+        inputs = json.loads(os.environ["TEST_INPUTS"])
+        LLAMA_SWAP = Path(inputs["llamaSwap"]).resolve(strict=True)
         unittest.main()

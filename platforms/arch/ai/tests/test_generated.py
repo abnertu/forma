@@ -4,6 +4,7 @@
 import concurrent.futures
 import configparser
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -15,10 +16,10 @@ from pathlib import Path
 
 from testing import load_module, running
 
-MANIFEST = Path(sys.argv.pop(1))
-BINARY = Path(sys.argv.pop(1))
-FIXTURE = Path(sys.argv.pop(1))
-EXPECTED = json.loads(Path(sys.argv.pop(1)).read_text())
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+MANIFEST = Path(INPUTS["manifest"])
+BINARY = Path(INPUTS["llamaSwap"])
+FIXTURE = Path(INPUTS["routerTest"])
 fixture = load_module("router_fixture", FIXTURE)
 
 
@@ -133,16 +134,16 @@ class GeneratedRoutingTests(unittest.TestCase):
                 for parameter, value in expected.items():
                     self.assertEqual(response["request"][parameter], value)
 
-                if model_id == EXPECTED["baselineId"]:
+                if model_id == INPUTS["baselineId"]:
                     arguments = response["native_arguments"]
                     self.assertEqual(arguments[arguments.index("--cache-ram") + 1], "0")
                     self.assertEqual(
                         int(arguments[arguments.index("--batch-size") + 1]),
-                        EXPECTED["batch"],
+                        INPUTS["batch"],
                     )
                     self.assertEqual(
                         int(arguments[arguments.index("--ubatch-size") + 1]),
-                        EXPECTED["microBatch"],
+                        INPUTS["microBatch"],
                     )
                     self.assertEqual(
                         int(arguments[arguments.index("--threads") + 1]), 3
@@ -154,7 +155,7 @@ class GeneratedRoutingTests(unittest.TestCase):
         preserved = fixture.post(
             f"http://127.0.0.1:{harness.router_port}/v1/chat/completions",
             {
-                "model": EXPECTED["baselineId"] + ":preserved-thinking",
+                "model": INPUTS["baselineId"] + ":preserved-thinking",
                 "messages": [{"role": "user", "content": "fixture"}],
             },
         )
@@ -165,7 +166,7 @@ class GeneratedRoutingTests(unittest.TestCase):
         instruct = fixture.post(
             f"http://127.0.0.1:{harness.router_port}/v1/chat/completions",
             {
-                "model": EXPECTED["baselineId"] + ":instruct",
+                "model": INPUTS["baselineId"] + ":instruct",
                 "messages": [{"role": "user", "content": "fixture"}],
                 "temperature": 1.111,
                 "chat_template_kwargs": {"enable_thinking": True},
@@ -173,7 +174,7 @@ class GeneratedRoutingTests(unittest.TestCase):
         )
         self.assertEqual(instruct["request"]["temperature"], 0.42)
         self.assertFalse(instruct["request"]["chat_template_kwargs"]["enable_thinking"])
-        if EXPECTED["concurrent"]:
+        if INPUTS["concurrent"]:
             models = list(config["models"])[:2]
 
             def delayed(model):
@@ -193,7 +194,7 @@ class GeneratedRoutingTests(unittest.TestCase):
             )
 
     def test_declared_split_model_reaches_the_router_and_the_preparation(self):
-        harness, _ = self.start_generated_router(EXPECTED["declaredManifest"])
+        harness, _ = self.start_generated_router(INPUTS["declaredManifest"])
         response = fixture.post(
             f"http://127.0.0.1:{harness.router_port}/v1/chat/completions",
             {
@@ -208,7 +209,7 @@ class GeneratedRoutingTests(unittest.TestCase):
             arguments[arguments.index("--model") + 1],
             f"{directory}/synthetic-00001-of-00002.gguf",
         )
-        prepared = json.loads(Path(EXPECTED["declaredPrepare"]).read_text())
+        prepared = json.loads(Path(INPUTS["declaredPrepare"]).read_text())
         self.assertEqual(
             {file["path"]: file["sha256"] for file in prepared["models"]},
             {
@@ -218,7 +219,7 @@ class GeneratedRoutingTests(unittest.TestCase):
         )
 
     def test_idle_backend_stops_and_the_next_request_starts_it(self):
-        harness, _ = self.start_generated_router(EXPECTED["declaredManifest"])
+        harness, _ = self.start_generated_router(INPUTS["declaredManifest"])
 
         def request():
             response = fixture.post(
@@ -245,7 +246,7 @@ class GeneratedRoutingTests(unittest.TestCase):
         self.assertNotEqual(request()["pid"], first["pid"])
 
     def test_exclusive_routes_release_backends_and_use_target_presets(self):
-        harness, _ = self.start_generated_router(EXPECTED["exclusiveManifest"])
+        harness, _ = self.start_generated_router(INPUTS["exclusiveManifest"])
 
         def request(model):
             response = fixture.post(
@@ -256,16 +257,16 @@ class GeneratedRoutingTests(unittest.TestCase):
 
             return response
 
-        first = request(EXPECTED["exclusiveDefaultId"])
-        second = request(EXPECTED["exclusiveTargetId"] + ":thinking-general")
+        first = request(INPUTS["exclusiveDefaultId"])
+        second = request(INPUTS["exclusiveTargetId"] + ":thinking-general")
         self.assertFalse(running(first["pid"]))
-        self.assertEqual(second["fixture_model"], EXPECTED["exclusiveTargetId"])
+        self.assertEqual(second["fixture_model"], INPUTS["exclusiveTargetId"])
         # The target has no prediction layers, so its command must not draft.
         self.assertNotIn("--spec-type", second["native_arguments"])
         # The selected older model has no thinking template. The default
         # model's preset must not inject an unsupported mode into its request.
         self.assertNotIn("chat_template_kwargs", second["request"])
-        restarted = request(EXPECTED["exclusiveDefaultId"])
+        restarted = request(INPUTS["exclusiveDefaultId"])
         self.assertFalse(running(second["pid"]))
         self.assertNotEqual(first["pid"], restarted["pid"])
 

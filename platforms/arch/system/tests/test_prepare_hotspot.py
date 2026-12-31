@@ -7,7 +7,6 @@ import os
 import select
 import signal
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,8 +18,8 @@ gi.require_version("GLib", "2.0")
 # gi.repository modules exist only at run time, after require_version.
 GLib = importlib.import_module("gi.repository.GLib")
 
-SOURCE = Path(sys.argv.pop()).resolve()
-PYTHON = sys.argv.pop()
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+SOURCE, PYTHON = INPUTS["prepare"], INPUTS["python"]
 
 HOTSPOT = {
     "connection": "Demo AP",
@@ -124,7 +123,7 @@ class PrepareHotspotTests(unittest.TestCase):
         config_path.write_text(json.dumps(config))
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}")
         result = subprocess.run(
-            [PYTHON, "-E", "-s", str(SOURCE), "--config", str(config_path)],
+            [PYTHON, "-E", "-s", SOURCE, "--config", str(config_path)],
             capture_output=True,
             text=True,
             env=env,
@@ -152,7 +151,7 @@ class PrepareHotspotTests(unittest.TestCase):
         config_path = self.base / "config.json"
         config_path.write_text(json.dumps(config))
         process = subprocess.Popen(
-            [PYTHON, "-E", "-s", str(SOURCE), "--config", str(config_path)],
+            [PYTHON, "-E", "-s", SOURCE, "--config", str(config_path)],
             env=dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}"),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,

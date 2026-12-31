@@ -14,7 +14,7 @@ from pathlib import Path
 
 from host_engine import write_executable
 
-SOURCE = Path(sys.argv.pop()).resolve()
+SOURCE = Path(json.loads(os.environ["TEST_INPUTS"])["prepare"]).resolve()
 
 
 class PrepareTests(unittest.TestCase):

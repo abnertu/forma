@@ -5,6 +5,7 @@
   home,
   inputs,
   adapterPython,
+  pythonTest,
 }:
 let
   inherit (pkgs) lib;
@@ -35,19 +36,19 @@ let
         };
       }
     ] username;
-  sessionFixture =
-    full:
-    let
-      generated = fixture full;
-    in
-    {
-      units = "${generated.activationPackage}/home-files/.config/systemd/user";
-      expected = pkgs.writeText "session-expectations.json" (
-        builtins.toJSON {
-          storage = full;
-          openrazer = full;
-        }
-      );
+  sessionTest =
+    name: full:
+    pythonTest name {
+      file = ./tests/test_session.py;
+      packages = [
+        pkgs.bash
+        pkgs.coreutils
+      ];
+      inputs = {
+        units = "${(fixture full).activationPackage}/home-files/.config/systemd/user";
+        storage = full;
+        openrazer = full;
+      };
     };
   loginHome = fixtures.home [
     {
@@ -66,55 +67,34 @@ let
   ] "fixture";
 in
 {
-  overview-refresh = import ../../modules/overview/checks.nix { inherit pkgs; };
-  inherit (import ../../modules/session-lock/checks.nix { inherit pkgs; }) session-start;
-  herdr-focus = import ../../modules/herdr/checks.nix { inherit pkgs; };
+  overview-refresh = import ../../modules/overview/checks.nix { inherit pkgs pythonTest; };
+  inherit (import ../../modules/session-lock/checks.nix { inherit pkgs pythonTest; }) session-start;
+  herdr-focus = import ../../modules/herdr/checks.nix { inherit pkgs pythonTest; };
   noctalia-config = import ../../modules/noctalia/preferences/checks.nix {
-    inherit pkgs adapterPython;
-    inherit (fixtures) testModules;
+    inherit pkgs adapterPython pythonTest;
+  };
+  noctalia-policy = pythonTest "noctalia-policy-tests" {
+    file = ../../modules/noctalia/preferences/tests/test_policy.py;
+    python = adapterPython;
+    inputs.policy = ../../modules/noctalia/preferences/policy.py;
   };
   noctalia-preferences = import ../../modules/noctalia/preferences/projection-check.nix {
     inherit pkgs fixtures adapterPython;
   };
-  graphical-session-ordering =
-    pkgs.runCommand "graphical-session-ordering"
-      {
-        nativeBuildInputs = [
-          pkgs.python3
-          pkgs.bash
-          pkgs.coreutils
-        ];
-      }
-      ''
-        ${lib.concatMapStringsSep "\n"
-          (
-            full:
-            let
-              f = sessionFixture full;
-            in
-            "python ${./tests/test_session.py} ${f.units} ${f.expected}"
-          )
-          [
-            true
-            false
-          ]
-        }
-        touch "$out"
-      '';
-  home-projection =
-    pkgs.runCommand "home-projection-check"
-      {
-        nativeBuildInputs = [
-          pkgs.python3
-          pkgs.bash
-          pkgs.coreutils
-          pkgs.zsh
-        ];
-      }
-      ''
-        python ${./tests/test_projection.py} ${./check-projection.sh} ${loginProfile}
-        touch "$out"
-      '';
+  graphical-session-ordering = sessionTest "graphical-session-ordering" true;
+  minimal-session-ordering = sessionTest "minimal-session-ordering" false;
+  home-projection = pythonTest "home-projection-check" {
+    file = ./tests/test_projection.py;
+    packages = [
+      pkgs.bash
+      pkgs.coreutils
+      pkgs.zsh
+    ];
+    inputs = {
+      script = ./check-projection.sh;
+      inherit loginProfile;
+    };
+  };
   home-development-mode =
     let
       devHome = fixtures.home [

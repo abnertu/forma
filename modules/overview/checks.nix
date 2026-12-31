@@ -1,14 +1,11 @@
 # Tests of the Quickshell overview's refresh and query logic.
-{ pkgs }:
-pkgs.runCommand "overview-refresh-tests"
-  {
-    nativeBuildInputs = [
-      pkgs.nodejs
-      pkgs.python3
-    ];
-  }
-  ''
-    node ${./tests/test_refresh.js} ${./config/services/Refresh.js}
-    python ${./tests}/test_query.py ${./config/services} ${pkgs.qt6.qtdeclarative}/bin/qmltestrunner
-    touch "$out"
-  ''
+{ pkgs, pythonTest }:
+pythonTest "overview-refresh-tests" {
+  file = "${./tests}/test_query.py";
+  packages = [ pkgs.nodejs ];
+  setup = "node ${./tests/test_refresh.js} ${./config/services/Refresh.js}";
+  inputs = {
+    services = ./config/services;
+    runner = "${pkgs.qt6.qtdeclarative}/bin/qmltestrunner";
+  };
+}

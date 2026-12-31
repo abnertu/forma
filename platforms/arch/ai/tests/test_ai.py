@@ -2,28 +2,29 @@
 """Run the engine on the AI group that Nix generates.
 
 The rules of a group have their own tests in host-engine. These cases
-check what the AI group declares: `test_ai.py ADAPTER GROUP CHANGED
-WITHOUT_PROXY UNDECLARED PACKAGE_CADDYFILE`.
+check what the AI group declares.
 """
 
 import contextlib
 import io
 import json
+import os
 import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ADAPTER, PROXY, CHANGED, ROUTER, UNDECLARED, PACKAGE = map(Path, sys.argv[1:7])
-del sys.argv[1:]
-sys.path[:0] = [str(ADAPTER.parent)]
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+PACKAGE = Path(INPUTS["packageCaddyfile"])
+sys.path[:0] = [str(Path(INPUTS["adapter"]).parent)]
 
 from group import Group  # noqa: E402
 from host_engine.resources.testing import Machine  # noqa: E402
 
 GROUP, OTHER, ROUTER_ONLY, EMPTY = (
-    json.loads(path.read_text()) for path in (PROXY, CHANGED, ROUTER, UNDECLARED)
+    json.loads(Path(INPUTS[name]).read_text())
+    for name in ("group", "changed", "withoutProxy", "undeclared")
 )
 SITE = "caddy/conf.d/nix-config-llama.caddy"
 ROUTE = {443: "http://127.0.0.1:11435"}

@@ -18,10 +18,11 @@ from unittest import mock
 from host_engine import write_executable
 from testing import load_module, running
 
-PROCPS_BIN = Path(sys.argv.pop())
-EXTERNAL_SECOND = Path(sys.argv.pop())
-EXTERNAL_FIRST = Path(sys.argv.pop())
-sync_path = Path(sys.argv.pop())
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+PROCPS_BIN = Path(INPUTS["procps"])
+EXTERNAL_FIRST = Path(INPUTS["externalFirst"])
+EXTERNAL_SECOND = Path(INPUTS["externalSecond"])
+sync_path = Path(INPUTS["sync"])
 sys.path.insert(0, str(sync_path.parent))
 sync = load_module("sync", sync_path)
 

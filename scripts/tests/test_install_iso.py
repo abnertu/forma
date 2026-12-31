@@ -18,9 +18,10 @@ from unittest import mock
 
 from testing import read_calls
 
-ENTRY = Path(sys.argv.pop()).resolve()
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+ENTRY = Path(INPUTS["entry"])
 # The CLI modules that the ISO bundle carries beside the scripts.
-MODULES = Path(sys.argv.pop()).resolve()
+MODULES = Path(INPUTS["modules"])
 
 
 def device(name, number, kind="disk", **values):

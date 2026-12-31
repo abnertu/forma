@@ -1,9 +1,9 @@
 # pyright: standard
 """The readers of the machine's values against the fixture, with the real Nix.
 
-The first argument is the directory that holds the package forma, the second the directory
-of noctalia-config, and the third a JSON file with the `lib` values of the
-fixture that both read.
+Inputs: the directory that holds the package forma, the directory of
+noctalia-config, and a JSON file with the `lib` values of the fixture that both
+read.
 """
 
 import importlib
@@ -18,9 +18,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-PACKAGE, PREFERENCES, VALUES = map(Path, sys.argv[1:4])
-del sys.argv[1:4]
-sys.path[:0] = [str(PACKAGE), str(PREFERENCES)]
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+CLI, PREFERENCES, VALUES = (
+    Path(INPUTS[name]) for name in ("cli", "preferences", "values")
+)
+sys.path[:0] = [str(CLI), str(PREFERENCES)]
 
 from forma import checkhealth  # noqa: E402
 from forma.machine import Machine  # noqa: E402

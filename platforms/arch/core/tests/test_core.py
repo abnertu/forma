@@ -27,8 +27,9 @@ runtime = load_module("core_runtime", RUNTIME_PATH)
 import accounts  # noqa: E402
 import grubpassword  # noqa: E402
 
-SWITCH, COMMON = (Path(os.environ[name]) for name in ("SWITCH_SOURCE", "COMMON_SOURCE"))
-GRUB_POLICY = json.loads(Path(sys.argv.pop()).read_text())
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+SWITCH, COMMON = Path(INPUTS["switch"]), Path(INPUTS["common"])
+GRUB_POLICY = INPUTS["grub"]
 INCLUDE = "Include = /etc/pacman.d/nix-config-lizardbyte.conf"
 
 

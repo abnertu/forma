@@ -1,19 +1,19 @@
 # pyright: standard
 """Complete forma in real bash and zsh sessions against `forma --help`."""
 
+import json
 import os
 import pty
 import re
 import select
 import shlex
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
-PACKAGE = Path(sys.argv.pop())
+PACKAGE = Path(json.loads(os.environ["TEST_INPUTS"])["forma"])
 ZSH_COMPLETE = Path(__file__).with_name("zsh-complete.zsh")
 
 

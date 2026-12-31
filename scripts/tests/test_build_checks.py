@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(sys.argv.pop(1))
+SCRIPT = json.loads(os.environ["TEST_INPUTS"])["script"]
 
 FAKE = """\
 import json, os, re, sys

@@ -2,7 +2,7 @@
 {
   pkgs,
   adapterPython,
-  testModules,
+  pythonTest,
 }:
 let
   externalSnapshot =
@@ -12,14 +12,14 @@ let
       mode = "dark"
     '';
 in
-pkgs.runCommand "noctalia-config-tests"
-  {
-    nativeBuildInputs = [ pkgs.bash ];
-    PYTHONPATH = testModules;
-  }
-  ''
-    ${adapterPython}/bin/python ${./tests/test_sync.py} ${./.}/sync.py \
-      ${externalSnapshot "external-first.toml"} ${externalSnapshot "external-second.toml"} \
-      ${pkgs.procps}/bin
-    touch "$out"
-  ''
+pythonTest "noctalia-config-tests" {
+  file = ./tests/test_sync.py;
+  python = adapterPython;
+  packages = [ pkgs.bash ];
+  inputs = {
+    sync = "${./.}/sync.py";
+    externalFirst = externalSnapshot "external-first.toml";
+    externalSecond = externalSnapshot "external-second.toml";
+    procps = "${pkgs.procps}/bin";
+  };
+}

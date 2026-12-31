@@ -1,17 +1,17 @@
 # pyright: standard
 """Run the start entry of tty1 on a pty, with stand-ins for the system tools."""
 
+import json
 import os
 import pty
 import signal
-import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
-ENTRY = sys.argv.pop(1)
-BASH = sys.argv.pop(1)
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+ENTRY, BASH = INPUTS["entry"], INPUTS["bash"]
 
 # Each stand-in logs its call. `uwsm` runs the scenario of the test.
 TOOL = """#!{bash}

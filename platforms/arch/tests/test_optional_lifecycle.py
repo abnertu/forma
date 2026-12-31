@@ -7,19 +7,14 @@ import pty
 import re
 import select
 import subprocess
-import sys
 import unittest
 from pathlib import Path
 from typing import Any
 
 from testing import load_module
 
-SOURCE = Path(sys.argv.pop()).resolve()
-PACKAGES = [Path(value) for value in sys.argv[1:]]
-del sys.argv[1:]
-BASE_TEST = Path(__file__).with_name("test_arch_switch.py")
-sys.argv.append(str(SOURCE))
-base = load_module("arch_switch_base", BASE_TEST)
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+base = load_module("arch_switch_base", Path(__file__).with_name("test_arch_switch.py"))
 
 
 class OptionalLifecycleTests(unittest.TestCase):
@@ -310,14 +305,11 @@ class OptionalLifecycleTests(unittest.TestCase):
                 )
 
     def test_packaged_extension_purge_policy(self):
-        self.assertEqual(
-            len(PACKAGES), 2, "pass default and opted-in arch-switch packages"
-        )
         synthetic = self.config
-        for package, opted_in in zip(PACKAGES, (False, True), strict=True):
+        for name, opted_in in (("withoutPurge", False), ("withPurge", True)):
             with self.subTest(opted_in=opted_in):
                 (self.root / "commands.jsonl").unlink(missing_ok=True)
-                packaged_config = package / "share/arch-switch/config.json"
+                packaged_config = Path(INPUTS[name], "share/arch-switch/config.json")
                 self.config = json.loads(packaged_config.read_text())
                 # Keep generated extensions and their purge policy. Replace only
                 # host and command boundaries before executing the real CLI.

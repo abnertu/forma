@@ -1,17 +1,15 @@
 # The start entry of the session lock on a pty.
-{ pkgs }:
+{ pkgs, pythonTest }:
 {
-  session-start =
-    pkgs.runCommand "session-start"
-      {
-        nativeBuildInputs = [
-          pkgs.python3
-          pkgs.bash
-          pkgs.coreutils
-        ];
-      }
-      ''
-        python ${./tests/test_session_start.py} ${./session-start.sh} ${pkgs.bash}/bin/bash
-        touch "$out"
-      '';
+  session-start = pythonTest "session-start" {
+    file = ./tests/test_session_start.py;
+    packages = [
+      pkgs.bash
+      pkgs.coreutils
+    ];
+    inputs = {
+      entry = ./session-start.sh;
+      bash = "${pkgs.bash}/bin/bash";
+    };
+  };
 }

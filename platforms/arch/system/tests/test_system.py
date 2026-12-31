@@ -25,7 +25,7 @@ from host_engine import (
 )
 from testing import load_module, load_program
 
-COMMON = Path(os.environ["COMMON_SOURCE"])
+COMMON = Path(json.loads(os.environ["TEST_INPUTS"])["common"])
 RUNTIME_PATH = Path(__file__).resolve().parents[1] / "runtime.py"
 sys.path.insert(0, str(RUNTIME_PATH.parent))
 runtime = load_module("runtime", RUNTIME_PATH)

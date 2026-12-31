@@ -1,12 +1,34 @@
 # Build fixtures through the same entry points as the real deployment.
 { inputs, lib }:
 rec {
-  # The module path of a Python test. Only this file is on it, so a change of
+  # The module path of the Python tests. Only this file is on it, so a change of
   # another file here builds no Python test again.
   testModules = lib.fileset.toSource {
     root = ./.;
     fileset = ./testing.py;
   };
+  # The check of one Python test file. The test reads its inputs by their names
+  # from the JSON in TEST_INPUTS, so a wrong name stops it. `setup` runs before.
+  pythonTest =
+    pkgs: name:
+    {
+      file,
+      inputs ? { },
+      python ? pkgs.python3,
+      packages ? [ ],
+      setup ? "",
+    }:
+    pkgs.runCommand name
+      {
+        nativeBuildInputs = [ python ] ++ packages;
+        PYTHONPATH = testModules;
+        TEST_INPUTS = builtins.toJSON inputs;
+      }
+      ''
+        ${setup}
+        python ${file}
+        touch "$out"
+      '';
   modules = extra: [ ./fixtures/configuration.nix ] ++ extra;
   evaluate =
     extra:

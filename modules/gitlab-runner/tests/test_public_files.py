@@ -1,7 +1,8 @@
 # pyright: standard
 """Open captured dependencies with native path semantics; reject unrelated files."""
 
-import sys
+import json
+import os
 import tomllib
 from pathlib import Path
 
@@ -22,9 +23,10 @@ def certificate(document: dict, path: Path) -> bytes | None:
 
 
 def main() -> None:
-    source = Path(sys.argv[1])
+    inputs = json.loads(os.environ["TEST_INPUTS"])
+    source = Path(inputs["source"])
     inherited = overridden = False
-    for selected in map(Path, sys.argv[2:]):
+    for selected in map(Path, inputs["configFiles"]):
         assert selected.is_relative_to(source), "selected path escaped the capture"
         instance = read(selected)
         base = selected.parent / instance["extends"]

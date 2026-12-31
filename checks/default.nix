@@ -10,94 +10,97 @@
   # The `lib` outputs of the fixture machine.
   machineLib,
   hostEngine,
-  testModules,
+  pythonTest,
 }:
+let
+  forma = import ../lib/cli/forma { inherit lib pkgs hostEngine; };
+in
 {
-  forma-cli =
-    let
-      forma = import ../lib/cli/forma { inherit lib pkgs hostEngine; };
-    in
-    pkgs.runCommand "forma-cli"
-      {
-        nativeBuildInputs = [
-          # One test runs the modules of forma with this interpreter.
-          (pkgs.python3.withPackages (_: [ hostEngine ]))
-          pkgs.bash
-          pkgs.git
-          pkgs.zsh
-          pkgs.nix
-        ];
-        PYTHONPATH = testModules;
-      }
-      ''
-        FORMA_FIXTURE_MANIFEST=${packageManifest} FORMA_FIXTURE_GENERATION=${homeGeneration} \
-          FORMA_FIXTURE_GUEST=${../modules/winboat/tests/guest-result.json} \
-          python ${../lib/cli/forma/tests/test_forma.py} ${forma}/bin/forma ${../lib/cli/forma/forma}
-        python ${../lib/cli/forma/tests}/test_completions.py ${forma}
-        touch "$out"
-      '';
+  forma-cli = pythonTest "forma-cli" {
+    file = ../lib/cli/forma/tests/test_forma.py;
+    # One test runs the modules of forma with this interpreter.
+    python = pkgs.python3.withPackages (_: [ hostEngine ]);
+    packages = [
+      pkgs.bash
+      pkgs.git
+      pkgs.zsh
+      pkgs.nix
+    ];
+    inputs = {
+      forma = "${forma}/bin/forma";
+      package = ../lib/cli/forma/forma;
+      manifest = packageManifest;
+      generation = homeGeneration;
+      guest = ../modules/winboat/tests/guest-result.json;
+    };
+  };
+  forma-completions = pythonTest "forma-completions" {
+    file = "${../lib/cli/forma/tests}/test_completions.py";
+    packages = [
+      pkgs.bash
+      pkgs.zsh
+    ];
+    inputs = { inherit forma; };
+  };
   # The CLI reads these outputs by name, so the real Nix evaluates its expressions.
-  checkout-values =
-    pkgs.runCommand "checkout-values"
-      {
-        nativeBuildInputs = [
-          (pkgs.python3.withPackages (packages: [
-            hostEngine
-            packages.tomli-w
-          ]))
-          pkgs.git
-          pkgs.nix
-        ];
-        values = builtins.toJSON { inherit (machineLib) checkhealth noctalia; };
-        passAsFile = [ "values" ];
-      }
-      ''
-        python ${../lib/cli/forma/tests/test_checkout.py} ${../lib/cli/forma} \
-          ${../modules/noctalia/preferences} "$valuesPath"
-        touch "$out"
-      '';
-  install-iso-guard =
-    pkgs.runCommand "install-iso-guard"
-      {
-        nativeBuildInputs = [
-          pkgs.bash
-          pkgs.git
-          pkgs.python3
-        ];
-        PYTHONPATH = testModules;
-      }
-      ''
-        python ${../scripts}/tests/test_install_iso.py ${../lib/cli/forma/forma} ${../scripts}/install.sh
-        touch "$out"
-      '';
-  update-scripts =
-    pkgs.runCommand "update-scripts"
-      {
-        nativeBuildInputs = [
-          pkgs.git
-          pkgs.python3
-        ];
-      }
-      ''
-        PYTHONPATH=${../lib/cli/forma/forma} \
-          python ${../scripts}/tests/test_update_patched.py ${../scripts}/update_patched.py
-        python ${../scripts}/tests/test_land_update.py ${../scripts}/land_update.py
-        python ${../scripts}/tests/test_build_checks.py ${../scripts}/build_checks.py
-        touch "$out"
-      '';
-  deployment-ordering =
-    pkgs.runCommand "deployment-ordering"
-      {
-        nativeBuildInputs = [
-          pkgs.python3
-          pkgs.bash
-          pkgs.coreutils
-        ];
-      }
-      ''
-        python ${../platforms/arch/deployment/tests/test_deployment.py} ${../platforms/arch/deployment/deploy.sh} ${../platforms/arch/deployment/home/switch.sh} ${../lib/cli/output.sh}
-        touch "$out"
-      '';
+  checkout-values = pythonTest "checkout-values" {
+    file = ../lib/cli/forma/tests/test_checkout.py;
+    python = pkgs.python3.withPackages (packages: [
+      hostEngine
+      packages.tomli-w
+    ]);
+    packages = [
+      pkgs.git
+      pkgs.nix
+    ];
+    inputs = {
+      cli = ../lib/cli/forma;
+      preferences = ../modules/noctalia/preferences;
+      values = pkgs.writeText "checkout-values.json" (
+        builtins.toJSON { inherit (machineLib) checkhealth noctalia; }
+      );
+    };
+  };
+  install-iso-guard = pythonTest "install-iso-guard" {
+    file = "${../scripts}/tests/test_install_iso.py";
+    packages = [
+      pkgs.bash
+      pkgs.git
+    ];
+    inputs = {
+      modules = ../lib/cli/forma/forma;
+      entry = "${../scripts}/install.sh";
+    };
+  };
+  update-patched = pythonTest "update-patched" {
+    file = "${../scripts}/tests/test_update_patched.py";
+    packages = [ pkgs.git ];
+    inputs = {
+      script = "${../scripts}/update_patched.py";
+      modules = ../lib/cli/forma/forma;
+    };
+  };
+  land-update = pythonTest "land-update" {
+    file = "${../scripts}/tests/test_land_update.py";
+    packages = [ pkgs.git ];
+    inputs.script = "${../scripts}/land_update.py";
+  };
+  build-checks = pythonTest "build-checks" {
+    file = ../scripts/tests/test_build_checks.py;
+    inputs.script = ../scripts/build_checks.py;
+  };
+  deployment-ordering = pythonTest "deployment-ordering" {
+    file = ../platforms/arch/deployment/tests/test_deployment.py;
+    packages = [
+      pkgs.bash
+      pkgs.coreutils
+    ];
+    inputs = {
+      deploy = ../platforms/arch/deployment/deploy.sh;
+      home = ../platforms/arch/deployment/home/switch.sh;
+      output = ../lib/cli/output.sh;
+    };
+  };
   arch-switch-interface = pkgs.runCommand "arch-switch-interface-check" { } ''
     # The packaged deployment wrapper rejects modes before touching live state.
     status=0
@@ -117,18 +120,13 @@
         ];
       };
     in
-    pkgs.runCommand "justfile-check"
-      {
-        nativeBuildInputs = [
-          pkgs.bash
-          pkgs.coreutils
-          pkgs.just
-          pkgs.python3
-        ];
-        PYTHONPATH = testModules;
-      }
-      ''
-        python ${source}/checks/tests/test_cli.py ${source}
-        touch "$out"
-      '';
+    pythonTest "justfile-check" {
+      file = "${source}/checks/tests/test_cli.py";
+      packages = [
+        pkgs.bash
+        pkgs.coreutils
+        pkgs.just
+      ];
+      inputs = { inherit source; };
+    };
 }
