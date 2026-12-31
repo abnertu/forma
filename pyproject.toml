@@ -18,6 +18,7 @@ executionEnvironments = [
   { root = "platforms/arch/system", extraPaths = ["platforms/arch/system"] },
   { root = "platforms/arch/ai", extraPaths = ["platforms/arch"] },
   { root = "platforms/arch", extraPaths = ["platforms/arch", "lib/cli/forma/forma"] },
+  { root = "modules/ai", extraPaths = ["modules/ai", "lib/cli/forma/forma"] },
 ]
 # Production code is strict. Tests drive it through fakes and opt down with a
 # "# pyright: standard" first line.

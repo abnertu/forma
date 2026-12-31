@@ -23,6 +23,11 @@ from typing import TypedDict
 
 from host_engine import Progress
 
+# forma owns the module; the package keeps the layout of the repository.
+sys.path.append(str(Path(__file__).resolve().parents[2] / "lib/cli/forma/forma"))
+
+from look import LOOK
+
 USAGE = "usage: llama-prepare [--build-only | --model-only]"
 ROOT_HINT = (
     "run llama-prepare as root "
@@ -374,7 +379,7 @@ def main(argv: list[str]) -> int:
         return 2
 
     mode = modes[option]
-    with Progress(f"AI preparation ({mode})") as progress:
+    with Progress(f"AI preparation ({mode})", look=LOOK) as progress:
         try:
             if config["requireRoot"] and os.geteuid() != 0:
                 raise Failure(ROOT_HINT)

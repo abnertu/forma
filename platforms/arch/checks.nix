@@ -227,7 +227,7 @@ in
       ''
         if ${llama-prepare}/bin/llama-prepare --model-only >out 2>err; then exit 1; fi
         grep -Fq 'run llama-prepare as root' err
-        python ${../../modules/ai/tests/test_prepare.py} ${../../modules/ai/prepare.py}
+        python ${../../modules/ai/tests/test_prepare.py} ${llama-prepare.program}
         touch "$out"
       '';
   arch-switch-tests =

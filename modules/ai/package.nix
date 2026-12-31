@@ -5,7 +5,20 @@
   artifacts,
   adapterPython ? pkgs.python3,
 }:
-pkgs.runCommand "llama-prepare"
+let
+  # The program with the forma module that it imports, in the layout of the
+  # repository.
+  program = "${
+    lib.fileset.toSource {
+      root = ../..;
+      fileset = lib.fileset.unions [
+        ./prepare.py
+        ../../lib/cli/forma/forma/look.py
+      ];
+    }
+  }/modules/ai/prepare.py";
+in
+(pkgs.runCommand "llama-prepare"
   {
     nativeBuildInputs = [ pkgs.makeWrapper ];
     meta.mainProgram = "llama-prepare";
@@ -30,7 +43,7 @@ pkgs.runCommand "llama-prepare"
     mkdir -p "$out/bin" "$out/share/llama-prepare"
     cp "$configPath" "$out/share/llama-prepare/config.json"
     makeWrapper ${adapterPython}/bin/python3 "$out/bin/llama-prepare" \
-      --add-flags "-I ${./prepare.py} --config $out/share/llama-prepare/config.json" \
+      --add-flags "-I ${program} --config $out/share/llama-prepare/config.json" \
       --prefix PATH : ${
         lib.makeBinPath (
           with pkgs;
@@ -43,3 +56,7 @@ pkgs.runCommand "llama-prepare"
         )
       }
   ''
+)
+// {
+  inherit program;
+}

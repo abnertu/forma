@@ -189,9 +189,11 @@ On a terminal, the style of a word or a line shows what needs attention:
 | Cyan | A command to run | `forma upgrade aur` |
 | Dim | Nothing to do, or an old version | `=` in a plan, a result line that counts no change |
 | Bold | A count above 0, or the active generation | `2 files updated` |
+| Amber | Forma works. On a terminal with 16 colors, it is cyan | The turning block beside a running task |
 
 A diff in the AUR review shows added lines in green and removed lines in red.
-A style never replaces a word, so plain output holds the same text.
+The turning block is a sign without a word, and it stands beside the name of the task. No other style replaces a word, so plain output holds the same text.
+The font of the Linux console has no such block, so that console shows ASCII signs.
 `NO_COLOR`, `TERM=dumb` and a non-empty `CI` disable the styles.
 Redirected output is plain. The `forma` command decides for stdout and stderr separately.
 A deployment prints its result lines plain if stdout or stderr is redirected, or in verbose mode.

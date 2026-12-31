@@ -261,7 +261,10 @@ def ai_command(machine: Machine, args: list[str]) -> int:
         raise Usage
 
     machine.nix_root(
-        "NO_COLOR", "run", machine.target("llama-prepare"), *PREPARE_MODES[mode]
+        "NO_COLOR,COLORTERM",
+        "run",
+        machine.target("llama-prepare"),
+        *PREPARE_MODES[mode],
     )
 
 
@@ -270,7 +273,7 @@ def hotspot_command(machine: Machine, args: list[str]) -> int:
     if args != ["prepare"]:
         raise Usage
 
-    machine.nix_root("NO_COLOR", "run", machine.target("hotspot-prepare"))
+    machine.nix_root("NO_COLOR,COLORTERM", "run", machine.target("hotspot-prepare"))
 
 
 def noctalia_command(machine: Machine, args: list[str]) -> int:

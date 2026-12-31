@@ -21,10 +21,11 @@ from typing import NoReturn, cast
 from host_engine import OPTIONAL_NOT_READY, Progress
 from host_engine.output import converged_line
 
-# forma owns the module; the package keeps the layout of the repository.
+# forma owns the modules; the package keeps the layout of the repository.
 sys.path.append(str(Path(__file__).resolve().parents[2] / "lib/cli/forma/forma"))
 sys.path.append(str(Path(__file__).resolve().parent))
 
+from look import LOOK
 from orchestration.config import Config, Group
 from orchestration.patched import PatchedBuilds
 from orchestration.terminal import Failure
@@ -162,7 +163,7 @@ class Switch(PatchedBuilds):
 
     def plan(self) -> None:
         """Print what a deployment would change; change nothing."""
-        with self.progress.task("Plan Arch changes", total=1) as task:
+        with self.progress.task("Plan Arch changes"):
             self.plan_packages()
             if (self.bin / "checkupdates").exists():
                 result = self.native("checkupdates", capture=True, check=False)
@@ -194,11 +195,9 @@ class Switch(PatchedBuilds):
                 if not self.user_service_enabled(service):
                     self.plan_line("~", f"enable user service {service}")
 
-            task.update(1)
-
     def uninstall(self) -> None:
         """Withdraw the managed Arch state: optional services, drop-ins, then core."""
-        with self.progress.task("Uninstall managed Arch state", total=1) as task:
+        with self.progress.task("Uninstall managed Arch state"):
             self.native("sudo", "-v")
             # Every record is checked before any change, so drift stops uninstall first.
             self.require("core", "purgecheck")
@@ -219,7 +218,6 @@ class Switch(PatchedBuilds):
 
             self.require("system", "purge")
             self.require("core", "purge")
-            task.update(1)
 
     def deploy(self, update: bool) -> None:
         """Converge the host in steps; with --update, upgrade packages too.
@@ -431,7 +429,7 @@ def main(argv: list[str]) -> int:
         print(str(failure), file=sys.stderr)
         return failure.code
 
-    with Progress("arch", verbose=verbose) as progress:
+    with Progress("arch", verbose=verbose, look=LOOK) as progress:
         switch = Switch(config, verbose, progress)
         try:
             switch.validate_host()

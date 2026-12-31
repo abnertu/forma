@@ -36,7 +36,7 @@ let
           ]
         );
   };
-  # The switch program with the forma module that it imports, in the layout of
+  # The switch program with the forma modules that it imports, in the layout of
   # the repository.
   program = "${
     lib.fileset.toSource {
@@ -46,6 +46,7 @@ let
         ./orchestration
         ../../lib/cli/forma/forma/downloads.py
         ../../lib/cli/forma/forma/limited.py
+        ../../lib/cli/forma/forma/look.py
       ];
     }
   }/platforms/arch/switch.py";

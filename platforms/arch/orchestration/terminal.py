@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -60,16 +61,18 @@ class Runner:
         # Its own lines and each adapter have colors on an interactive terminal.
         self.color = decorated(sys.stdout, verbose=verbose) and decorated(sys.stderr)
 
-    # Native commands own the terminal while they run.
     def native(
         self, command: str, *args: str, capture: bool = False, check: bool = True
     ) -> subprocess.CompletedProcess[str]:
-        """Run `/usr/bin/<command>` with the terminal released to it.
+        """Run `/usr/bin/<command>`, which owns the terminal while it runs.
 
+        The row of the task stays for a command that only returns its output.
+        sudo is no such command, because it can ask for a password.
         Raise `Failure` with the command's exit status when it fails and
         `check` is set; the command has already printed its own diagnostics.
         """
-        with self.progress.external_output():
+        quiet = capture and command != "sudo"
+        with contextlib.nullcontext() if quiet else self.progress.external_output():
             result = subprocess.run(
                 [str(self.bin / command), *args],
                 text=True,
