@@ -416,7 +416,7 @@ def check_patched(machine: Machine) -> Finding:
     for package in patched:
         name, version = package["name"], package["version"]
         installed = query("pacman", "-Q", name)
-        marker = ROOT / "usr/share" / name / "nacre-source"
+        marker = ROOT / "usr/share" / name / "nix-config-source"
         source = marker.read_text().strip() if marker.is_file() else None
         if installed != f"{name} {version}" or source != package["marker"]:
             problems.append(

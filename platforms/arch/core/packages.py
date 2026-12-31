@@ -256,16 +256,6 @@ class Packages(CoreStore):
                     key, {"kind": "patchedpackage", "name": name, "before": before}
                 )
 
-    def drop_unpatched(self) -> None:
-        """Drop the record of each patched package whose build went back to the repository."""
-        for key, record in list(self.state_records.items()):
-            if record["kind"] != "patchedpackage":
-                continue
-
-            marker = self.root / "usr/share" / record["name"] / "nacre-source"
-            if not marker.exists():
-                self.drop_state(key)
-
     def patched_restores(self, purge: bool) -> tuple[list[str], list[str]]:
         """The withdrawn patched records, and the packages that go back to the repository.
 

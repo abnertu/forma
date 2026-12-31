@@ -39,7 +39,6 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             "withdrawpackages": self.withdraw_packages,
             "patchedrecord": self.record_patched,
             "patchedwithdraw": self.withdraw_patched,
-            "patcheddrop": self.drop_unpatched,
             "aurqueue": self.queue_aur,
             "aurrecord": self.record_aur,
         }

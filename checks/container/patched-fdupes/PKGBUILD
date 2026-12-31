@@ -17,6 +17,6 @@ package() {
   install -d "$pkgdir/usr/bin"
   printf '#!/bin/sh\necho "fdupes v%s (Nacre fixture)"\n' "$pkgver" >"$pkgdir/usr/bin/nacre-fdupes"
   chmod 755 "$pkgdir/usr/bin/nacre-fdupes"
-  printf '%s\n' nacre-fixture-1 >nacre-source
-  install -Dm 644 nacre-source "$pkgdir/usr/share/fdupes/nacre-source"
+  printf '%s\n' nacre-fixture-1 >nix-config-source
+  install -Dm 644 nix-config-source "$pkgdir/usr/share/fdupes/nix-config-source"
 }

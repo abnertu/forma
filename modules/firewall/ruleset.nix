@@ -1,10 +1,10 @@
-# The nftables rulesets of the firewall. Each replaces `table inet nacre` in
+# The nftables rulesets of the firewall. Each replaces `table inet nix-config` in
 # one transaction and touches no other table. The default accepts follow UFW's
 # before.rules and before6.rules.
 {
   lib,
   cfg,
-  # The table, such as `inet nacre`.
+  # The table, such as `inet nix-config`.
   table,
 }:
 let
@@ -59,7 +59,7 @@ let
       line "iifname ${quote rule.interface} ${address "saddr" rule.from}${address "daddr" rule.to}${portMatch rule} accept"
     ) cfg.interfaceRules)
     (line "meta pkttype { broadcast, multicast } drop")
-    (logged "[nacre in] ")
+    (logged "[nix-config in] ")
   ];
   forward = concatStringsSep "" [
     (line "ct state invalid drop")
@@ -80,7 +80,7 @@ let
         + "accept"
       )
     ) cfg.forwardRules)
-    (logged "[nacre fwd] ")
+    (logged "[nix-config fwd] ")
   ];
 in
 {

@@ -1,6 +1,6 @@
 # Firewall
 
-Nacre generates one nftables table, `inet nacre`, and loads it with one unit. Arch and NixOS load the same ruleset. Other tables stay, such as those of Tailscale, Podman, libvirt and NetworkManager.
+Nacre generates one nftables table, `inet nix-config`, and loads it with one unit. Arch and NixOS load the same ruleset. Other tables stay, such as those of Tailscale, Podman, libvirt and NetworkManager.
 
 The table denies incoming and forwarded traffic and allows outgoing traffic, except where the options below allow it.
 
@@ -38,7 +38,7 @@ On Arch, Nacre writes the port and firewall mode to `/etc/default/tailscaled`. A
 
 ## Ruleset
 
-`/etc/nacre-firewall.nft` holds the ruleset. It replaces the table in one transaction. A second load changes nothing.
+`/etc/nix-config-firewall.nft` holds the ruleset. It replaces the table in one transaction. A second load changes nothing.
 
 - `input`: drop invalid packets. Accept established traffic, loopback and the UFW default ICMP, ICMPv6, DHCP client, mDNS and UPnP packets. Then accept trusted interfaces and declared rules. Drop broadcast and multicast without a log line. Log and drop the rest.
 - `forward`: drop invalid packets. Accept established traffic, published container ports (`ct status dnat`) and the UFW default ICMP and ICMPv6 types. Then accept trusted interfaces and declared forward rules. Log and drop the rest.
@@ -48,16 +48,16 @@ The feature also sets the kernel settings of UFW's `sysctl.conf` as defaults, su
 
 ## Units
 
-`nacre-firewall.service` loads the table before `network-pre.target`. A ruleset change reloads the table in one transaction. The table never goes away during a change. On Arch, a new or renamed unit that runs before `network-pre.target` starts before the withdrawals. Stop or withdrawal removes the table.
+`nix-config-firewall.service` loads the table before `network-pre.target`. A ruleset change reloads the table in one transaction. The table never goes away during a change. On Arch, a new or renamed unit that runs before `network-pre.target` starts before the withdrawals. Stop or withdrawal removes the table.
 
 When that new unit does not start, the deployment stops:
 
 - Beside a running filter that the deployment withdraws, the old filter stays. The new unit is disabled, and its fallback table goes away. The next deployment tries again.
 - Without such a filter, as on a first installation, the new unit stays enabled and its fallback table stays loaded.
 
-When the ruleset does not load, `nacre-firewall-fallback.service` loads a fallback table. It accepts loopback and established traffic and drops all other input and forwarding. The next successful start of `nacre-firewall.service` replaces it.
+When the ruleset does not load, `nix-config-firewall-fallback.service` loads a fallback table. It accepts loopback and established traffic and drops all other input and forwarding. The next successful start of `nix-config-firewall.service` replaces it.
 
-On Arch, `nacre-ufw-disable.service` runs `ufw disable` at each boot after the table loads. Nacre never enables UFW again. The deployment stops while `nftables.service` is enabled or active, because `/etc/nftables.conf` flushes each table.
+On Arch, `nix-config-ufw-disable.service` runs `ufw disable` at each boot after the table loads. Nacre never enables UFW again. The deployment stops while `nftables.service` is enabled or active, because `/etc/nftables.conf` flushes each table.
 
 After `nacre uninstall`, or a withdrawal of the firewall, the host has no packet filter. Run `sudo ufw enable` or load another filter at once.
 
@@ -65,10 +65,10 @@ On NixOS, the platform sets `networking.firewall.enable = false`. Evaluation fai
 
 ## Logging
 
-Refused new connections go to the kernel log, at most 5 each minute with a burst of 10. The prefixes are `[nacre in] ` and `[nacre fwd] `.
+Refused new connections go to the kernel log, at most 5 each minute with a burst of 10. The prefixes are `[nix-config in] ` and `[nix-config fwd] `.
 
 ```bash
-journalctl -k --grep 'nacre (in|fwd)'
+journalctl -k --grep 'nix-config (in|fwd)'
 ```
 
 ## Troubleshooting
@@ -76,7 +76,7 @@ journalctl -k --grep 'nacre (in|fwd)'
 Show the loaded table:
 
 ```bash
-sudo nft list table inet nacre
+sudo nft list table inet nix-config
 ```
 
 Trace one packet through each table. Add a trace rule in a separate table, then remove the table:
@@ -89,4 +89,4 @@ sudo nft monitor trace
 sudo nft delete table inet trace
 ```
 
-A failed unit shows in `nacre checkhealth`. Read its log with `journalctl -u nacre-firewall.service`.
+A failed unit shows in `nacre checkhealth`. Read its log with `journalctl -u nix-config-firewall.service`.

@@ -124,7 +124,7 @@ def rollback(requested: str | None) -> int:
             "--pipe",
             "--quiet",
             "--service-type=exec",
-            "--unit=nacre-switch-to-configuration",
+            "--unit=nix-config-switch-to-configuration",
             "--wait",
             str(path / "bin/switch-to-configuration"),
             "switch",

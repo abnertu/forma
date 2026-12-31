@@ -349,7 +349,7 @@ svc=$(podman exec "$name" getent passwd nacre-svc) || fail 'systemd-sysusers did
 # The update builds the declared patched fdupes in place of the repository one.
 [[ $(podman exec "$name" pacman -Q fdupes) == 'fdupes 1:0.0.1-1' ]] ||
   fail 'the update did not install the patched fdupes build'
-[[ $(podman exec "$name" cat /usr/share/fdupes/nacre-source) == nacre-fixture-1 ]] ||
+[[ $(podman exec "$name" cat /usr/share/fdupes/nix-config-source) == nacre-fixture-1 ]] ||
   fail 'the patched fdupes build has no declared source marker'
 podman exec "$name" nacre-fdupes --version >/dev/null || fail 'the patched fdupes build does not run'
 # A debug package is no declaration: the update must not install one.
@@ -386,7 +386,7 @@ podman exec "$name" chmod 600 /tmp/id_ecdsa
   fail 'the declared SSH key does not log in'
 
 # Nacre's table loads before UFW goes away, and UFW stays disabled.
-nacre_table() { probe '0 1' podman exec "$name" nft list table inet nacre; }
+nacre_table() { probe '0 1' podman exec "$name" nft list table inet nix-config; }
 ufw_active() {
   local status
   status=$(podman exec "$name" ufw status) || fail 'query failed: ufw status'
@@ -394,8 +394,8 @@ ufw_active() {
 }
 nacre_table || fail 'the Nacre firewall table is not loaded'
 ! ufw_active || fail 'UFW is still active after the first deployment'
-loaded=$(podman exec "$name" systemctl show -P ExecMainExitTimestampMonotonic nacre-firewall.service)
-disabled=$(podman exec "$name" systemctl show -P ExecMainStartTimestampMonotonic nacre-ufw-disable.service)
+loaded=$(podman exec "$name" systemctl show -P ExecMainExitTimestampMonotonic nix-config-firewall.service)
+disabled=$(podman exec "$name" systemctl show -P ExecMainStartTimestampMonotonic nix-config-ufw-disable.service)
 ((loaded > 0 && loaded <= disabled)) || fail 'UFW was disabled before the Nacre table loaded'
 
 step 'Other makepkg runs wrap the http and https agents'
@@ -556,7 +556,7 @@ deploy_from "$withdrawn" withdrawn-plan.log --plan || {
   show withdrawn-plan.log
   fail 'withdrawal plan failed'
 }
-grep -Fq '/etc/systemd/system/nacre-firewall.service' "$work/withdrawn-plan.log" || {
+grep -Fq '/etc/systemd/system/nix-config-firewall.service' "$work/withdrawn-plan.log" || {
   show withdrawn-plan.log
   fail 'the withdrawal plan does not list the firewall unit'
 }
@@ -606,7 +606,7 @@ stock_sshd() {
   fi
 }
 stock_sshd withdrawal
-if nacre_table || probe '0 3 4' podman exec "$name" systemctl is-active --quiet nacre-firewall.service; then
+if nacre_table || probe '0 3 4' podman exec "$name" systemctl is-active --quiet nix-config-firewall.service; then
   fail 'the withdrawn firewall still runs'
 fi
 ! ufw_active || fail 'UFW came back after the firewall withdrawal'
@@ -646,7 +646,7 @@ deploy uninstall.log --uninstall || {
   show uninstall.log
   fail 'uninstall failed'
 }
-if nacre_table || probe '0 1' podman exec "$name" test -e /etc/systemd/system/nacre-firewall.service; then
+if nacre_table || probe '0 1' podman exec "$name" test -e /etc/systemd/system/nix-config-firewall.service; then
   fail 'uninstall kept the Nacre firewall'
 fi
 ! ufw_active || fail 'UFW came back after uninstall'

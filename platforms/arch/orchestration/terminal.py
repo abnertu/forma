@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -13,6 +14,25 @@ from nix_adapter.plan import STYLES, styled
 
 from .config import Config
 from .sudo import SudoRefresh
+
+# Record kinds of the core adapter (core/receipts.py); the others are system's.
+CORE_KINDS = (
+    "file",
+    "repository",
+    "group",
+    "capability",
+    "sysctl",
+    "module",
+    "extension",
+    "account",
+    "system-group",
+    "package",
+    "dependency",
+    "patchedpackage",
+    "aurbuild",
+    "unit",
+    "grub-password",
+)
 
 
 class Failure(Exception):
@@ -128,5 +148,24 @@ class Runner:
     def require(self, name: str, phase: str) -> None:
         """Run an adapter phase; raise `Failure` with its status when it fails."""
         status = self.adapter(name, phase)
+        if status != 0:
+            raise Failure("", status)
+
+    def forget(self, record: str) -> None:
+        """Drop one receipt record; the native state stays.
+
+        Core owns its CORE_KINDS records, a group the records with its name in
+        front, and the system adapter the others.
+        """
+        kind = record.partition(":")[0]
+        groups = {group["name"] for group in self.config["groups"]}
+        name = "core" if kind in CORE_KINDS else kind if kind in groups else "system"
+        packaged = Path(self.config["adapters"][name]["manifest"])
+        manifest = json.loads(packaged.read_text())
+        manifest["forget"] = record
+        request = self.work / f"{name}-forget.json"
+        request.write_text(json.dumps(manifest))
+        self.native("sudo", "-v")
+        status = self.adapter(name, "forget", str(request))
         if status != 0:
             raise Failure("", status)

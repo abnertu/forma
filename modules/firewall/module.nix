@@ -10,14 +10,14 @@ let
   arch = config.deployment.platform == "arch";
   nft = if arch then "/usr/bin/nft" else "/run/current-system/sw/bin/nft";
   # The unit and file names, and the nftables table that both rulesets replace.
-  unit = "nacre-firewall";
+  unit = "nix-config-firewall";
   fallback = "${unit}-fallback";
-  table = "inet nacre";
+  table = "inet nix-config";
   rulesets = import ./ruleset.nix { inherit lib cfg table; };
   file = "/etc/${unit}.nft";
   fallbackFile = "/etc/${fallback}.nft";
   stop = "${nft} destroy table ${table}";
-  disableUfw = "if command -v ufw >/dev/null && ufw status | grep -qx \"Status: active\"; then ufw disable && echo \"disabled UFW: Nacre owns the host firewall\"; fi";
+  disableUfw = "if command -v ufw >/dev/null && ufw status | grep -qx \"Status: active\"; then ufw disable && echo \"disabled UFW: nix-config owns the host firewall\"; fi";
   # Started early and stopped only by withdrawal; OnFailure fails closed. The
   # engine starts a renamed unit early with the files that reloadFiles names.
   oneshot = {
@@ -26,7 +26,7 @@ let
     ExecStop = stop;
   };
   service = {
-    description = "Nacre nftables firewall";
+    description = "nix-config nftables firewall";
     wants = [ "network-pre.target" ];
     before = [ "network-pre.target" ];
     after = [ "${fallback}.service" ];
@@ -87,7 +87,7 @@ in
         reloadTriggers = [ service ];
       };
       systemd.services.${fallback} = {
-        description = "Nacre nftables firewall fallback that drops input and forwarding";
+        description = "nix-config nftables firewall fallback that drops input and forwarding";
         unitConfig.DefaultDependencies = false;
         serviceConfig = oneshot // {
           ExecStart = "${nft} -f ${fallbackFile}";
@@ -97,8 +97,8 @@ in
         reloadFiles = [ "${fallback}.nft" ];
       };
       # Nacre owns the firewall: each boot disables UFW again, after the table loaded.
-      systemd.services.nacre-ufw-disable = lib.mkIf arch {
-        description = "Disable UFW in favor of the Nacre nftables firewall";
+      systemd.services.nix-config-ufw-disable = lib.mkIf arch {
+        description = "Disable UFW in favor of the nix-config nftables firewall";
         after = [ "${unit}.service" ];
         serviceConfig = {
           Type = "oneshot";

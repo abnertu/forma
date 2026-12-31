@@ -209,7 +209,7 @@ class Prepare:
     def write(self, text: str) -> None:
         """Link a complete 0600 file into place; fail if the path exists."""
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        temporary = self.directory / f".nacre-hotspot-{secrets.token_hex(8)}"
+        temporary = self.directory / f".nix-config-hotspot-{secrets.token_hex(8)}"
         descriptor = os.open(
             temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600
         )

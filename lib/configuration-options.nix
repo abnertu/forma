@@ -154,7 +154,7 @@ in
       hashFile = mkOption {
         type = types.nullOr hashFile;
         default = null;
-        example = "/etc/nacre/grub-password";
+        example = "/etc/nix-config-secrets/grub-password";
         description = ''
           Root-only file with the hash that `grub-mkpasswd-pbkdf2` prints. GRUB then asks for the
           password before it edits an entry, opens its command line or starts a recovery entry.

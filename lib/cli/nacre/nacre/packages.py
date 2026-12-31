@@ -116,9 +116,9 @@ def lines(*argv: str) -> set[str] | None:
     return None if output is None else set(output.split())
 
 
-def home_names(file: str = "nacre-packages.json") -> set[str] | None:
+def home_names(file: str = "nix-config-packages.json") -> set[str] | None:
     """The names that a file of the active home generation lists, or None
-    without one: Nacre's Nix packages, or with nacre-home-packages.json the
+    without one: Nacre's Nix packages, or with nix-config-home-packages.json the
     packages that the home installs outside Nacre's entries."""
     try:
         text = (profile().resolve() / file).read_text()
@@ -133,7 +133,7 @@ def home_names(file: str = "nacre-packages.json") -> set[str] | None:
 def system_names() -> set[str]:
     """The logical names of the current NixOS system's packages."""
     try:
-        text = (ROOT / "run/current-system/nacre-packages.json").read_text()
+        text = (ROOT / "run/current-system/nix-config-packages.json").read_text()
     except OSError:
         return set()
 
@@ -162,7 +162,7 @@ class State:
             explicit=set() if nixos else lines("pacman", "-Qqe") or set(),
             foreign=set() if nixos else lines("pacman", "-Qqm") or set(),
             home=home_names(),
-            home_extra=home_names("nacre-home-packages.json"),
+            home_extra=home_names("nix-config-home-packages.json"),
             user=pwd.getpwuid(os.getuid()).pw_name,
             system=system_names() if nixos else set(),
         )

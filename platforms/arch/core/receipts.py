@@ -28,7 +28,7 @@ KINDS = (
     "unit",
     "grub-password",
 )
-GCROOTS = "/nix/var/nix/gcroots/nacre"
+GCROOTS = "/nix/var/nix/gcroots/nix-config"
 SYSCTL_DIRS = (
     "/etc/sysctl.d",
     "/run/sysctl.d",

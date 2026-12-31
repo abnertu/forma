@@ -65,7 +65,7 @@ class Packages(Runner):
         for patched in self.config["patched"]:
             name = patched["name"]
             query = self.native("pacman", "--query", name, capture=True, check=False)
-            marker = self.root / "usr/share" / name / "nacre-source"
+            marker = self.root / "usr/share" / name / "nix-config-source"
             current = (
                 query.stdout.strip() == f"{name} {patched['version']}"
                 and marker.is_file()

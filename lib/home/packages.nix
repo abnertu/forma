@@ -1,8 +1,8 @@
 # The logical names of the packages that Nacre installs into this home, with
 # their owners (the operator command and the catalog's Home Manager packages),
 # and the names of the packages that the home installs outside them. The
-# generation carries both lists as nacre-packages.json and
-# nacre-home-packages.json, so `nacre packages` compares names with the active
+# generation carries both lists as nix-config-packages.json and
+# nix-config-home-packages.json, so `nacre packages` compares names with the active
 # generation, never store paths.
 { config, lib, ... }:
 let
@@ -32,8 +32,8 @@ in
   config = {
     nacre.homePackages = lib.subtractLists listed (lib.unique (map lib.getName config.home.packages));
     home.extraBuilderCommands = ''
-      cp ${builtins.toFile "nacre-packages.json" (builtins.toJSON (builtins.attrNames config.nacre.packages))} "$out/nacre-packages.json"
-      cp ${builtins.toFile "nacre-home-packages.json" (builtins.toJSON config.nacre.homePackages)} "$out/nacre-home-packages.json"
+      cp ${builtins.toFile "nix-config-packages.json" (builtins.toJSON (builtins.attrNames config.nacre.packages))} "$out/nix-config-packages.json"
+      cp ${builtins.toFile "nix-config-home-packages.json" (builtins.toJSON config.nacre.homePackages)} "$out/nix-config-home-packages.json"
     '';
   };
 }

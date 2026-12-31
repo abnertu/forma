@@ -103,7 +103,7 @@ class Accounts(CoreStore):
             return ""
 
         return (
-            "# Managed by Nacre: system accounts and groups.\n"
+            "# Managed by nix-config: system accounts and groups.\n"
             + "\n".join(lines)
             + "\n"
         )

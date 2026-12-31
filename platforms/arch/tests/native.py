@@ -153,7 +153,8 @@ if command == "python":
         save()
         sys.exit(1 if state.get("forget_unknown") else 0)
 
-    assert ADAPTERS[adapter][0] == manifest, args
+    # A test that forgets a record needs a core manifest that exists.
+    assert manifest in (ADAPTERS[adapter][0], state.get("core_manifest")), args
     assert rest in ([], ["--verbose"], ["--color"], ["--verbose", "--color"]), args
     if adapter == "/fixture/core-adapter":
         assert phase in (
@@ -170,7 +171,6 @@ if command == "python":
             "withdrawpackages",
             "patchedrecord",
             "patchedwithdraw",
-            "patcheddrop",
             "aurqueue",
             "aurrecord",
         )
@@ -269,7 +269,7 @@ elif command == "pacman":
         state["noctalia"] = "noctalia " + package.removeprefix(
             "noctalia-"
         ).removesuffix("-x86_64.pkg.tar.zst")
-        marker = root / "usr/share/noctalia/nacre-source"
+        marker = root / "usr/share/noctalia/nix-config-source"
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text(state.get("build_marker", "") + "\n")
         save()
@@ -277,7 +277,7 @@ elif command == "pacman":
 
     if args == ["--sync", "--noconfirm", "noctalia"]:
         state["noctalia"] = "noctalia 5.6.0-2"
-        (root / "usr/share/noctalia/nacre-source").unlink(missing_ok=True)
+        (root / "usr/share/noctalia/nix-config-source").unlink(missing_ok=True)
         state.pop("noctalia_broken", None)
         save()
         sys.exit(0)

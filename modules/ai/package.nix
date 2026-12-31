@@ -18,7 +18,7 @@ pkgs.runCommand "llama-prepare"
       models = lib.concatMap (
         model: map (file: { inherit (model) repository revision; } // file) model.files
       ) (builtins.attrValues artifacts.models);
-      lock = "/run/lock/nacre-llama-prepare.lock";
+      lock = "/run/lock/nix-config-llama-prepare.lock";
       workBase = "/var/tmp";
       requireRoot = true;
       checkToolchain = true;

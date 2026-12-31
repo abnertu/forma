@@ -744,11 +744,13 @@ class NacreTests(unittest.TestCase):
         )
         generation = self.root / "generation-3"
         generation.mkdir()
-        (generation / "nacre-packages.json").write_text(
+        (generation / "nix-config-packages.json").write_text(
             json.dumps(["bat", "gh", "nacre"])
         )
         # The home's own jq leaves the declared jq pending.
-        (generation / "nacre-home-packages.json").write_text(json.dumps(["gh", "jq"]))
+        (generation / "nix-config-home-packages.json").write_text(
+            json.dumps(["gh", "jq"])
+        )
         profiles = self.home / ".local/state/nix/profiles"
         profiles.mkdir(parents=True)
         (profiles / "home-manager-3-link").symlink_to(generation)
@@ -980,7 +982,7 @@ class NacreTests(unittest.TestCase):
                 ]
             )
         )
-        marker = self.root / "usr/share/noctalia/nacre-source"
+        marker = self.root / "usr/share/noctalia/nix-config-source"
         marker.parent.mkdir(parents=True)
         status = self.root / "pacman-status"
         # Replaces the pacman of the package fixture.
@@ -3797,7 +3799,9 @@ class NacreTests(unittest.TestCase):
             },
         ]
         (self.root / "manifest.json").write_text(json.dumps(rows))
-        (self.root / "run/current-system/nacre-packages.json").write_text('["curl"]')
+        (self.root / "run/current-system/nix-config-packages.json").write_text(
+            '["curl"]'
+        )
         result = self.run_nacre(
             "packages", FAKE_EVAL=str(self.root / "manifest.json"), **env
         )

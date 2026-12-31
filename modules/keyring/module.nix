@@ -26,7 +26,7 @@ let
     pkgver=${patched.version}
     pkgrel=${patched.release}
     epoch=${patched.epoch}
-    pkgdesc='Stores passwords and encryption keys (Nacre build)'
+    pkgdesc='Stores passwords and encryption keys (nix-config build)'
     arch=('x86_64')
     url='https://gitlab.gnome.org/GNOME/gnome-keyring'
     license=('GPL-2.0-or-later' 'LGPL-2.1-or-later')
@@ -48,8 +48,8 @@ let
 
     package() {
       meson install -C build --no-rebuild --destdir "$pkgdir"
-      printf '%s\n' '${patched.marker}' > nacre-source
-      install -Dm 644 nacre-source "$pkgdir/usr/share/gnome-keyring/nacre-source"
+      printf '%s\n' '${patched.marker}' > nix-config-source
+      install -Dm 644 nix-config-source "$pkgdir/usr/share/gnome-keyring/nix-config-source"
     }
     EOF
   '';

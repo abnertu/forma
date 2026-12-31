@@ -128,7 +128,7 @@ Declare system units with [`systemd.units` and `systemd.services`](#system-units
 
 Nacre invokes `adapter MANIFEST PHASE` as root for `preflight`, `plan` and `converge`. In each phase, Nacre can append `--verbose` or `--color`. The adapter must accept both. Exit 20 means preparation has never completed. [nix-adapter](https://github.com/abnertu/nix-adapter) provides the base adapter classes. Extensions converge after built-in optional modules. Declare their units with `systemd.services` and their files with `environment.etc`, so the core adapter withdraws them. List the paths that the adapter writes itself in `reservedPaths`.
 
-Set `arch.extensions.<name>.purge = true` when the adapter has more withdrawal work. Each deployment records the adapter, manifest and Python of each extension under GC roots in `/nix/var/nix/gcroots/nacre/`. These rules apply:
+Set `arch.extensions.<name>.purge = true` when the adapter has more withdrawal work. Each deployment records the adapter, manifest and Python of each extension under GC roots in `/nix/var/nix/gcroots/nix-config/`. These rules apply:
 
 - When an extension leaves the declaration, the next deployment runs its recorded purge phase, if it opted in. Then the record and roots go away.
 - This phase runs after all preflights and before the package step. Thus it can use a package that the same deployment removes.

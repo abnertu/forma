@@ -146,7 +146,7 @@ Normal entries boot without a password. Null declares no password.
 
 - Type: `null or absolute path outside /nix/store of letters, digits and ._@+-`
 - Default: `null`
-- Example: `"/etc/nacre/grub-password"`
+- Example: `"/etc/nix-config-secrets/grub-password"`
 
 ### `boot.grub.password.user`
 
@@ -695,7 +695,7 @@ Last port of the interface rule's range. Null allows `fromPort` alone.
 ### `networking.firewall.logging`
 
 `refused` logs refused new connections to the kernel log, at most 5 each minute.
-The prefixes are `[nacre in] ` and `[nacre fwd] `.
+The prefixes are `[nix-config in] ` and `[nix-config fwd] `.
 
 - Type: `one of "off", "refused"`
 - Default: `"refused"`

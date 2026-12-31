@@ -73,7 +73,7 @@ class PatchedBuilds(Aur):
                 != 0
             ):
                 self.root_command("pacman", "--sync", "--noconfirm", name)
-                self.require("core", "patcheddrop")
+                self.forget(f"patchedpackage:{name}")
 
                 raise Failure(
                     f"the patched {name} package does not start; the repository package is back"

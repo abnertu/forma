@@ -119,7 +119,7 @@ let
     systemWith {
       boot.grub.password = {
         user = "owner";
-        hashFile = "/etc/nacre/grub-password";
+        hashFile = "/etc/nix-config-secrets/grub-password";
       };
     } { boot.loader.grub = loader; };
   grubLoader = {
@@ -154,7 +154,8 @@ assert lib.assertMsg (
 assert lib.assertMsg (lib.any (lib.hasInfix "networking.nftables.enable flushes") nftablesMessages)
   "NixOS accepts networking.nftables.enable";
 assert lib.assertMsg (
-  grubProtected.boot.loader.grub.users.owner.hashedPasswordFile == "/etc/nacre/grub-password"
+  grubProtected.boot.loader.grub.users.owner.hashedPasswordFile
+  == "/etc/nix-config-secrets/grub-password"
   && grubMessages grubLoader == [ ]
 ) "NixOS does not take boot.grub.password";
 assert lib.assertMsg (lib.any (lib.hasInfix "needs GRUB;") (

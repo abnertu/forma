@@ -14,7 +14,7 @@ let
     name: home: lib.nameValuePair (lib.removeSuffix "@${hostName}" name) home
   ) homeConfigurations;
   # Activation sees the user's systemd session when one runs.
-  activate = pkgs.writeShellScript "nacre-home-activate" ''
+  activate = pkgs.writeShellScript "nix-config-home-activate" ''
     systemctl="${pkgs.systemd}/bin/systemctl"
     export XDG_RUNTIME_DIR=''${XDG_RUNTIME_DIR:-/run/user/$UID}
     eval "$(
@@ -30,7 +30,7 @@ in
     let
       inherit (home) activationPackage;
     in
-    lib.nameValuePair "nacre-home-${username}" {
+    lib.nameValuePair "nix-config-home-${username}" {
       description = "Home Manager generation of ${username}";
       wantedBy = [ "multi-user.target" ];
       # Activation builds and links its profile with the Nix commands.

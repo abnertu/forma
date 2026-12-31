@@ -65,9 +65,9 @@ in
   # so `nacre packages` compares names, never store paths.
   system.systemBuilderCommands = ''
     cp ${
-      builtins.toFile "nacre-packages.json" (
+      builtins.toFile "nix-config-packages.json" (
         builtins.toJSON (map (entry: entry.name) nativePackages ++ loaded)
       )
-    } "$out/nacre-packages.json"
+    } "$out/nix-config-packages.json"
   '';
 }

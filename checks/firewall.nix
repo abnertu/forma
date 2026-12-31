@@ -156,7 +156,7 @@ assert lib.assertMsg (
 ) "The Arch firewall kept a disabled Tailscale feature's listener rule or tunnel trust";
 pkgs.runCommand "firewall-ruleset" { } ''
   if ! sed -n '/^  chain input {$/,/^  }$/p' ${
-    nixosChanged.environment.etc."nacre-firewall.nft".source
+    nixosChanged.environment.etc."nix-config-firewall.nft".source
   } | grep -qxF '    udp dport ${toString tailscalePort} accept'; then
     echo 'The NixOS firewall does not allow incoming UDP on its Tailscale listener' >&2
     exit 1

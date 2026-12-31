@@ -33,24 +33,6 @@ from orchestration.terminal import Failure
 USAGE = (
     "usage: arch-switch [--plan | --update | --uninstall | --forget RECORD] [--verbose]"
 )
-# Record kinds of the core adapter (core/receipts.py); the others are system's.
-CORE_KINDS = (
-    "file",
-    "repository",
-    "group",
-    "capability",
-    "sysctl",
-    "module",
-    "extension",
-    "account",
-    "system-group",
-    "package",
-    "dependency",
-    "patchedpackage",
-    "aurbuild",
-    "unit",
-    "grub-password",
-)
 
 
 class Switch(PatchedBuilds):
@@ -132,7 +114,7 @@ class Switch(PatchedBuilds):
         if not runtime.is_dir() or runtime.is_symlink():
             raise Failure("login runtime directory is unavailable")
 
-        with open(runtime / "nacre-arch.lock", "w") as lock:
+        with open(runtime / "nix-config-arch.lock", "w") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -214,25 +196,6 @@ class Switch(PatchedBuilds):
                     self.plan_line("~", f"enable user service {service}")
 
             task.update(1)
-
-    def forget(self, record: str) -> None:
-        """Drop one receipt record; the native state stays.
-
-        Core owns its CORE_KINDS records, a group the records with its name in
-        front, and the system adapter the others.
-        """
-        kind = record.partition(":")[0]
-        groups = {group["name"] for group in self.config["groups"]}
-        name = "core" if kind in CORE_KINDS else kind if kind in groups else "system"
-        packaged = Path(self.config["adapters"][name]["manifest"])
-        manifest = json.loads(packaged.read_text())
-        manifest["forget"] = record
-        request = self.work / f"{name}-forget.json"
-        request.write_text(json.dumps(manifest))
-        self.native("sudo", "-v")
-        status = self.adapter(name, "forget", str(request))
-        if status != 0:
-            raise Failure("", status)
 
     def uninstall(self) -> None:
         """Withdraw the managed Arch state: optional services, drop-ins, then core."""

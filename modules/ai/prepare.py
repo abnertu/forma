@@ -382,7 +382,7 @@ def main(argv: list[str]) -> int:
             with (
                 locked(config["lock"]),
                 tempfile.TemporaryDirectory(
-                    prefix="nacre-llama.", dir=config["workBase"]
+                    prefix="nix-config-llama.", dir=config["workBase"]
                 ) as work,
             ):
                 prepare = Prepare(config, progress, Path(work))

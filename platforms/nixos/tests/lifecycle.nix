@@ -96,7 +96,7 @@ pkgs.testers.runNixOSTest {
       exec(open("${../../../checks/parity/assertions.py}").read(), parity)
 
       def refused_lines(prefix):
-          return machine.succeed(f"dmesg | grep -cF '[nacre {prefix}]' || true").strip()
+          return machine.succeed(f"dmesg | grep -cF '[nix-config {prefix}]' || true").strip()
 
       def netns(name, interface, subnet):
           """A namespace behind a veth named `interface`, on subnet 10.<subnet>.0.0/24."""
@@ -114,15 +114,15 @@ pkgs.testers.runNixOSTest {
           client.succeed(f"ip route add 10.{subnet}.0.0/24 via ${machineIP}")
 
       with subtest("firewall: declared ports open, others refused and logged"):
-          machine.wait_for_unit("nacre-firewall.service")
+          machine.wait_for_unit("nix-config-firewall.service")
           for port in (8080, 8081, 8082):
               machine.wait_for_open_port(port)
           client.succeed("curl -sf --max-time 5 http://${machineIP}:8080/")
           client.fail("curl -sf --max-time 3 http://${machineIP}:8081/")
-          machine.wait_until_succeeds("dmesg | grep -qF '[nacre in]'")
-          table = machine.succeed("nft list table inet nacre")
-          machine.succeed("nft -f /etc/nacre-firewall.nft")
-          assert machine.succeed("nft list table inet nacre") == table, "a second load changed the table"
+          machine.wait_until_succeeds("dmesg | grep -qF '[nix-config in]'")
+          table = machine.succeed("nft list table inet nix-config")
+          machine.succeed("nft -f /etc/nix-config-firewall.nft")
+          assert machine.succeed("nft list table inet nix-config") == table, "a second load changed the table"
 
       with subtest("firewall: a trusted interface passes input and forwarding"):
           netns("trusted", "trust0", 50)
@@ -139,7 +139,7 @@ pkgs.testers.runNixOSTest {
           netns("other", "other0", 60)
           before = refused_lines("fwd")
           machine.fail("ip netns exec other curl -sf --max-time 3 http://${clientIP}:8000/")
-          machine.wait_until_succeeds(f"test \"$(dmesg | grep -cF '[nacre fwd]')\" -gt {before}")
+          machine.wait_until_succeeds(f"test \"$(dmesg | grep -cF '[nix-config fwd]')\" -gt {before}")
 
       with subtest("firewall: Podman containers connect out and publish ports"):
           machine.succeed("podman load -i ${image}")
@@ -148,7 +148,7 @@ pkgs.testers.runNixOSTest {
           client.wait_until_succeeds("curl -s -o /dev/null --max-time 5 http://${machineIP}:9090/")
 
       with subtest("firewall: Tailscale is trusted and writes nftables rules"):
-          machine.succeed("nft list chain inet nacre input | grep -qF '\"tailscale0\"'")
+          machine.succeed("nft list chain inet nix-config input | grep -qF '\"tailscale0\"'")
           machine.succeed(
               "tr '\\0' '\\n' </proc/$(systemctl show -P MainPID tailscaled.service)/environ"
               " | grep -qx TS_DEBUG_FIREWALL_MODE=nftables"
@@ -174,7 +174,7 @@ pkgs.testers.runNixOSTest {
           parity["check"]("first", machine.execute)
 
       with subtest("homes: the first generation's home is active"):
-          machine.wait_for_unit("nacre-home-fixture.service")
+          machine.wait_for_unit("nix-config-home-fixture.service")
           machine.succeed("grep -qx 'Fixture@nixfixture' /home/fixture/nacre-identity")
 
       with subtest("accounts and native items exist as declared"):
@@ -229,7 +229,7 @@ pkgs.testers.runNixOSTest {
 
       with subtest("switch activates the second generation"):
           logind_pid = machine.succeed("systemctl show -P MainPID systemd-logind.service")
-          firewall_invocation = machine.succeed("systemctl show -P InvocationID nacre-firewall.service")
+          firewall_invocation = machine.succeed("systemctl show -P InvocationID nix-config-firewall.service")
           # The booted test system is not registered; register it as the first generation.
           machine.succeed("nix-env -p /nix/var/nix/profiles/system --set $(readlink -f /run/current-system)")
           # switch-to-configuration activates the units of each user that logind lists. A user
@@ -254,12 +254,12 @@ pkgs.testers.runNixOSTest {
           machine.succeed("test \"$(sysctl -n vm.dirty_ratio)\" = 17")
           machine.fail("lsmod | grep -qw dummy")
           assert machine.succeed("id -u fixture-sys").strip() == system_uid
-          machine.wait_for_unit("nacre-home-fixture.service")
+          machine.wait_for_unit("nix-config-home-fixture.service")
           machine.succeed("grep -qx 2 /home/fixture/nacre-generation")
           machine.succeed("grep -qx 'Fixture@nixfixture' /home/fixture/nacre-identity")
 
       with subtest("firewall: a rule change reloads the table without a restart"):
-          assert machine.succeed("systemctl show -P InvocationID nacre-firewall.service") == firewall_invocation
+          assert machine.succeed("systemctl show -P InvocationID nix-config-firewall.service") == firewall_invocation
           client.succeed("curl -sf --max-time 5 http://${machineIP}:8082/")
           before = refused_lines("in")
           client.fail("curl -sf --max-time 3 http://${machineIP}:8081/")
@@ -267,21 +267,21 @@ pkgs.testers.runNixOSTest {
 
       with subtest("firewall: the fallback table fails closed"):
           machine.succeed(
-              "mkdir -p /run/systemd/system/nacre-firewall.service.d",
+              "mkdir -p /run/systemd/system/nix-config-firewall.service.d",
               "printf '[Service]\\nExecStart=\\nExecStart=/run/current-system/sw/bin/nft -f /nonexistent\\n'"
-              " >/run/systemd/system/nacre-firewall.service.d/broken.conf",
+              " >/run/systemd/system/nix-config-firewall.service.d/broken.conf",
               "systemctl daemon-reload",
           )
-          machine.fail("systemctl restart nacre-firewall.service")
-          machine.wait_until_succeeds("systemctl is-active nacre-firewall-fallback.service")
+          machine.fail("systemctl restart nix-config-firewall.service")
+          machine.wait_until_succeeds("systemctl is-active nix-config-firewall-fallback.service")
           client.fail("curl -sf --max-time 3 http://${machineIP}:8082/")
           machine.succeed("curl -sf --max-time 5 http://127.0.0.1:8082/")
           machine.succeed(
-              "rm -r /run/systemd/system/nacre-firewall.service.d",
+              "rm -r /run/systemd/system/nix-config-firewall.service.d",
               "systemctl daemon-reload",
-              "systemctl restart nacre-firewall.service",
+              "systemctl restart nix-config-firewall.service",
           )
-          machine.fail("systemctl is-active nacre-firewall-fallback.service")
+          machine.fail("systemctl is-active nix-config-firewall-fallback.service")
           client.succeed("curl -sf --max-time 5 http://${machineIP}:8082/")
 
       with subtest("rollback switches the whole system to the first generation"):
@@ -292,7 +292,7 @@ pkgs.testers.runNixOSTest {
           machine.succeed(f"{nacre} --dir /tmp/checkout rollback")
           assert machine.succeed("readlink -f /run/current-system").strip() == first_system
           machine.succeed("systemctl is-active fixture-hello.service")
-          machine.wait_for_unit("nacre-home-fixture.service")
+          machine.wait_for_unit("nix-config-home-fixture.service")
           machine.fail("test -e /home/fixture/nacre-generation")
     '';
 }

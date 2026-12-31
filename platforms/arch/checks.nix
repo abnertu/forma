@@ -28,7 +28,7 @@ let
   ];
   grubPassword = {
     user = "owner";
-    hashFile = "/etc/nacre/grub-password";
+    hashFile = "/etc/nix-config-secrets/grub-password";
   };
   grubPolicy = pkgs.writeText "grub-test-policy.json" (
     builtins.toJSON {

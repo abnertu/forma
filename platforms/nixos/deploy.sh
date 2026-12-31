@@ -68,10 +68,10 @@ status=0
 as_root "$toplevel/sw/bin/systemd-run" \
   -E LOCALE_ARCHIVE -E NIXOS_INSTALL_BOOTLOADER "${stc[@]}" \
   --collect --no-ask-password --pipe --quiet --service-type=exec \
-  --unit=nacre-switch-to-configuration --wait \
+  --unit=nix-config-switch-to-configuration --wait \
   "$toplevel/bin/switch-to-configuration" switch || status=$?
 if ((verbose_seen)); then
   heading 'Home Manager journal'
-  as_root "$toplevel/sw/bin/journalctl" --boot --no-pager --unit "nacre-home-*" --since -10min >&2 || true
+  as_root "$toplevel/sw/bin/journalctl" --boot --no-pager --unit "nix-config-home-*" --since -10min >&2 || true
 fi
 exit "$status"

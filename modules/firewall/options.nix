@@ -44,7 +44,7 @@ in
     default = "refused";
     description = ''
       `refused` logs refused new connections to the kernel log, at most 5 each minute.
-      The prefixes are `[nacre in] ` and `[nacre fwd] `.
+      The prefixes are `[nix-config in] ` and `[nix-config fwd] `.
     '';
   };
   rules = mkOption {

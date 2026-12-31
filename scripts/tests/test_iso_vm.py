@@ -698,7 +698,7 @@ def verify_patched_noctalia(guest):
     """Fail unless pacman installed the patched build; print its log lines."""
     # Only the patched package installs the marker.
     changes = guest.shell(
-        "pacman -Qo /usr/share/noctalia/nacre-source && "
+        "pacman -Qo /usr/share/noctalia/nix-config-source && "
         "grep -E '\\[ALPM\\] [a-z]+ noctalia \\(' /var/log/pacman.log"
     )
     for line in changes.decode(errors="replace").splitlines():

@@ -75,19 +75,19 @@ Normal entries, their submenu and the fallback entries start without a password.
 1. Create the directory:
 
    ```bash
-   sudo install -d -m 700 /etc/nacre
+   sudo install -d -m 700 /etc/nix-config-secrets
    ```
 
 2. Create the hash file. This command shows no prompt. Type the new password, press Enter, then repeat both.
 
    ```bash
-   sudo sh -c 'umask 077; grub-mkpasswd-pbkdf2 | awk "/grub.pbkdf2/ { print \$NF }" > /etc/nacre/grub-password'
+   sudo sh -c 'umask 077; grub-mkpasswd-pbkdf2 | awk "/grub.pbkdf2/ { print \$NF }" > /etc/nix-config-secrets/grub-password'
    ```
 
 3. Declare the file:
 
    ```nix
-   boot.grub.password.hashFile = "/etc/nacre/grub-password";
+   boot.grub.password.hashFile = "/etc/nix-config-secrets/grub-password";
    ```
 
 4. Deploy, then reboot one time at the machine.
@@ -189,7 +189,7 @@ Set `networking.hotspot.interface` and `.uplink` for the hardware. Otherwise, di
 ```bash
 nacre switch
 nmcli -f DEVICE,TYPE,STATE device status
-sudo nft list table inet nacre
+sudo nft list table inet nix-config
 ```
 
 Changed AP properties can activate the connection again and briefly disconnect clients. An unchanged healthy AP keeps running. With the firewall, Nacre accepts IPv4 DHCP, gateway DNS and forwarding for the chosen subnet and uplink. NetworkManager supplies NAT. Other traffic stays default-deny.

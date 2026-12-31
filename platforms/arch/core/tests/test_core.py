@@ -435,7 +435,9 @@ class Fake(FakeNative):
         shell = shutil.which("sh")
         assert shell is not None
         if self.grub_native:
-            script = script.replace("/etc/nacre/", f"{self.root}/etc/nacre/")
+            script = script.replace(
+                "/etc/nix-config-secrets/", f"{self.root}/etc/nix-config-secrets/"
+            )
             result = subprocess.run(
                 [shell, "-c", f"{script}\n{GRUB_GENERATOR}"],
                 capture_output=True,
@@ -2239,7 +2241,7 @@ class EtcTests(EtcHarness):
         }
 
     def root_link(self, kind):
-        link = self.root / f"nix/var/nix/gcroots/nacre/babu-{kind}"
+        link = self.root / f"nix/var/nix/gcroots/nix-config/babu-{kind}"
         return os.readlink(link) if link.is_symlink() else None
 
     def test_extension_is_recorded_with_roots_that_follow_the_generation(self):
@@ -3055,17 +3057,6 @@ class PackageTests(EtcHarness):
                     [k for k in self.receipt()["state"] if "noctalia" in k], []
                 )
 
-    def test_patched_record_goes_when_the_repository_build_is_back(self):
-        self.patch("noctalia", patched=["noctalia"])
-        marker = self.root / "usr/share/noctalia/nacre-source"
-        marker.parent.mkdir(parents=True)
-        marker.write_text("source\n")
-        self.core().drop_unpatched()
-        self.assertIn("patchedpackage:noctalia", self.receipt()["state"])
-        marker.unlink()
-        self.core().drop_unpatched()
-        self.assertNotIn("patchedpackage:noctalia", self.receipt()["state"])
-
     def test_withdrawn_patched_package_that_another_package_needs_is_restored(self):
         self.patch("noctalia", patched=["noctalia"])
         self.native.required_by["noctalia"] = ["other"]
@@ -3234,7 +3225,7 @@ class GrubPasswordTests(Harness):
         self.native.run("grub-mkconfig", "-o", str(self.menu))
         self.menu.chmod(0o644)
         self.original = self.menu.read_bytes()
-        self.hash_file = self.root / "etc/nacre/grub-password"
+        self.hash_file = self.root / "etc/nix-config-secrets/grub-password"
         self.hash_file.parent.mkdir(mode=0o700)
         self.write_hash(GRUB_HASH)
         self.dropin = self.root / GRUB_POLICY["passwordEntry"]["path"].lstrip("/")
@@ -3339,7 +3330,9 @@ class GrubPasswordTests(Harness):
                 self.hash_file.unlink(missing_ok=True)
                 self.write_hash(GRUB_HASH)
                 damage()
-                self.refuses(f"/etc/nacre/grub-password .*{reason.strip()}")
+                self.refuses(
+                    f"/etc/nix-config-secrets/grub-password .*{reason.strip()}"
+                )
 
     def foreign_stat(self):
         info = list(self.hash_file.stat())

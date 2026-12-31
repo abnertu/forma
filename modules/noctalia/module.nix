@@ -31,7 +31,7 @@ let
     pkgver=${version}
     pkgrel=${release}
     epoch=${epoch}
-    pkgdesc='A sleek, customizable desktop shell crafted for Wayland (Nacre Hyprland taskbar patches)'
+    pkgdesc='A sleek, customizable desktop shell crafted for Wayland (nix-config Hyprland taskbar patches)'
     arch=('x86_64')
     url='https://github.com/noctalia-dev/noctalia'
     license=('MIT')
@@ -68,8 +68,8 @@ let
       install -Dm 644 fish-completion "$pkgdir/usr/share/fish/vendor_completions.d/$pkgname.fish"
       install -Dm 644 zsh-completion "$pkgdir/usr/share/zsh/site-functions/_$pkgname"
       install -Dm 644 "$pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-      printf '%s\n' '${marker}' > nacre-source
-      install -Dm 644 nacre-source "$pkgdir/usr/share/noctalia/nacre-source"
+      printf '%s\n' '${marker}' > nix-config-source
+      install -Dm 644 nix-config-source "$pkgdir/usr/share/noctalia/nix-config-source"
     }
     EOF
     cp ${../../platforms/arch/files/patched-makepkg.conf} "$out/makepkg.conf"

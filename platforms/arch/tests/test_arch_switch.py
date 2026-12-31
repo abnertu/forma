@@ -727,7 +727,7 @@ class ArchSwitchTests(unittest.TestCase):
         self.state.update(
             {"missing": [], "noctalia": "noctalia 5.6.0-2.1", "noctalia_broken": True}
         )
-        marker = self.root / "usr/share/noctalia/nacre-source"
+        marker = self.root / "usr/share/noctalia/nix-config-source"
         marker.parent.mkdir(parents=True)
         marker.write_text("source-1\n")
         self.save()
@@ -752,6 +752,11 @@ class ArchSwitchTests(unittest.TestCase):
 
     def test_patched_build_that_does_not_start_gives_the_repository_build_back(self):
         self.declare_patched()
+        manifest = self.root / "core-manifest.json"
+        manifest.write_text("{}")
+        self.config["adapters"]["core"]["manifest"] = str(manifest)
+        self.write_config()
+        self.state["core_manifest"] = str(manifest)
         self.state["noctalia_broken"] = True
         self.save()
         result = self.invoke("--update", code=1)
@@ -762,8 +767,10 @@ class ArchSwitchTests(unittest.TestCase):
         )
         self.assertLess(install, restore)
         self.assertEqual(self.state["noctalia"], "noctalia 5.6.0-2")
-        self.assertLess(
-            restore, self.index(lambda call: call == [*CORE, "patcheddrop"])
+        # Only the record of this package goes: another one keeps its patched build.
+        self.assertEqual(self.state["forget_adapter"], CORE[1])
+        self.assertEqual(
+            self.state["forget_request"]["forget"], "patchedpackage:noctalia"
         )
         self.assertNotIn([*CORE, "withdrawpackages"], self.commands())
 
@@ -1975,7 +1982,7 @@ class ArchSwitchTests(unittest.TestCase):
                 self.save()
 
     def test_lock_prevents_concurrent_deployment(self):
-        with (self.root / "run/user/1000/nacre-arch.lock").open("w") as lock:
+        with (self.root / "run/user/1000/nix-config-arch.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.invoke(code=75)
 
@@ -1994,7 +2001,7 @@ class ArchSwitchTests(unittest.TestCase):
             [call[3] for call in self.commands() if call[0] == "python"], ["forget"]
         )
         self.assertEqual(self.state["forget_adapter"], "/fixture/core-adapter")
-        # switch.py keeps its own copy of the kinds; each core kind must reach core.
+        # terminal.py keeps its own copy of the kinds; each core kind must reach core.
         for kind in core_kinds():
             with self.subTest(kind=kind):
                 self.invoke("--forget", f"{kind}:fixture")
@@ -2018,7 +2025,7 @@ class ArchSwitchTests(unittest.TestCase):
         self.state["forget_unknown"] = True
         self.save()
         self.invoke("--forget", "file:missing", code=1)
-        with (self.root / "run/user/1000/nacre-arch.lock").open("w") as lock:
+        with (self.root / "run/user/1000/nix-config-arch.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             self.invoke("--forget", "file:hosts", code=75)
 

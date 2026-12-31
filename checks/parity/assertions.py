@@ -49,7 +49,7 @@ CHECKS = {
         ("the system group exists", "getent group nacre-parity >/dev/null"),
         (
             "the firewall accepts the port",
-            "nft list chain inet nacre input | grep -q 'tcp dport 8090 accept'",
+            "nft list chain inet nix-config input | grep -q 'tcp dport 8090 accept'",
         ),
         *(
             (f"sshd reports {setting}", f"{SSHD} -T | grep -qix '{setting}'")
@@ -57,7 +57,7 @@ CHECKS = {
         ),
         (
             "the firewall accepts the SSH port",
-            "nft list chain inet nacre input | grep -q 'tcp dport 2222 accept'",
+            "nft list chain inet nix-config input | grep -q 'tcp dport 2222 accept'",
         ),
         ("logind ignores the lid", f'test "$({LID_SWITCH})" = \'s "ignore"\''),
         ("the GC timer is enabled", "systemctl is-enabled --quiet nix-gc.timer"),

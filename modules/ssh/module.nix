@@ -15,7 +15,7 @@ let
   keyText = keys: lib.concatMapStrings (key: "${key}\n") keys;
   # sshd keeps the first value that it reads, so this drop-in sorts first.
   dropin = ''
-    # Nacre: services.ssh.remote
+    # nix-config: services.ssh.remote
     Port ${toString cfg.port}
     PermitRootLogin no
     PasswordAuthentication ${if cfg.passwordAuthentication then "yes" else "no"}
