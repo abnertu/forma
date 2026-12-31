@@ -27,6 +27,25 @@ let
       self
       ;
   };
+  # Each login account as its home sees it.
+  accounts = builtins.mapAttrs (
+    username: _:
+    import ./home/account.nix {
+      inherit lib username;
+      config = checked;
+    }
+  ) config.users.users;
+  # What noctalia-config reads, for each login account.
+  noctalia = builtins.mapAttrs (
+    username: account:
+    let
+      home = "${username}@${config.networking.hostname.name}";
+    in
+    import ../modules/noctalia/preferences/selection.nix {
+      inherit home account;
+      homeConfiguration = platform.homeConfigurations.${home};
+    }
+  ) accounts;
 in
 lib.recursiveUpdate extraOutputs (
   lib.optionalAttrs (platform ? nixosConfigurations) {
@@ -49,14 +68,21 @@ lib.recursiveUpdate extraOutputs (
       deploymentName = builtins.seq checked platform.deploymentName;
       # Each declared package; `forma packages` reads it.
       inherit (platform) packageManifest;
-      # Each login account as its home sees it.
-      accounts = builtins.mapAttrs (
-        username: _:
-        import ./home/account.nix {
-          inherit lib username;
-          config = checked;
-        }
-      ) config.users.users;
+      inherit accounts noctalia;
+      # What `forma checkhealth` compares with an Arch machine.
+      checkhealth = {
+        manifest = platform.packageManifest;
+        patched = map (package: {
+          inherit (package)
+            name
+            version
+            marker
+            option
+            ;
+        }) checked.arch.patched;
+        inherit (checked.arch) mirrors;
+        inherit noctalia;
+      };
     };
   }
 )

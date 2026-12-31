@@ -255,6 +255,7 @@
           builtins.toJSON machine.lib.packageManifest
         );
         homeGeneration = home.activationPackage;
+        machineLib = machine.lib;
         inherit hostEngine;
       })
       // (import ./platforms/arch/checks.nix {

@@ -76,6 +76,7 @@ def load_manifest(machine: Machine, *, capture: bool) -> list[Row]:
 
 
 def evaluate_manifest(machine: Machine, *, capture: bool) -> list[Row]:
+    """Evaluate the package manifest, or raise ManifestError."""
     result = subprocess.run(
         [
             "nix",
@@ -101,6 +102,11 @@ def evaluate_manifest(machine: Machine, *, capture: bool) -> list[Row]:
     except json.JSONDecodeError:
         raise ManifestError("the package manifest is not JSON") from None
 
+    return manifest_rows(rows)
+
+
+def manifest_rows(rows: object) -> list[Row]:
+    """The evaluated manifest as rows, or a ManifestError for an unknown shape."""
     if not isinstance(rows, list) or not all(
         isinstance(row, dict) and set(cast(dict[str, object], row)) == ROW_KEYS
         for row in cast(list[object], rows)

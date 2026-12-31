@@ -25,7 +25,7 @@ from .common import ROOT, Refusal, config_home, on_nixos, pending_work, query, r
 from .generations import current_generation, link
 from .highlight import hints
 from .machine import Machine, last_switch
-from .packages import ManifestError, State, duplicates, load_manifest
+from .packages import ManifestError, Row, State, duplicates, manifest_rows
 
 # Home Manager and editors leave these beside a file that was in the way.
 BACKUP_SUFFIXES = (".bak", ".backup", ".orig", ".old")
@@ -48,9 +48,118 @@ class Finding:
     fine: str
 
 
+class Unread(Exception):
+    """A value of the checkout did not evaluate; the text is the problem to print."""
+
+
+# The values in `lib.checkhealth` of the machine flake, by their name in a problem.
+VALUES = {
+    "noctalia": "Noctalia preferences",
+    "manifest": "package manifest",
+    "patched": "patched packages",
+    "mirrors": "declared mirrors",
+}
+
+
+class Checkout:
+    """The machine checkout and the values that several checks read from it.
+
+    One evaluation gives all values, because each evaluation of a machine costs
+    more than a second. When it fails, each value evaluates alone, so that one
+    broken value stops only its own check.
+    """
+
+    def __init__(self, machine: Machine):
+        self.machine = machine
+        self.values: dict[str, object] | None = None
+        # The cause for each value that did not evaluate.
+        self.failures: dict[str, str] = {}
+        # The first check that named each cause.
+        self.causes: dict[str, str] = {}
+
+    def value(self, name: str, label: str) -> object:
+        """The value `name` for the check `label`, or Unread with the problem.
+
+        A cause that an earlier check named stands there only.
+        """
+        if self.values is None:
+            # Only noctalia-config reads its value, which evaluates a whole home.
+            compared = shutil.which("noctalia-config") is not None
+            self.values = self.read(
+                [each for each in VALUES if compared or each != "noctalia"]
+            )
+
+        if name not in self.values and name not in self.failures:
+            self.values |= self.read([name])
+
+        if name in self.failures:
+            cause = self.failures[name]
+            first = self.causes.setdefault(cause, label)
+
+            raise Unread(
+                f"cannot read the {VALUES[name]}: {cause}"
+                if first == label
+                else f"not checked: the checkout does not evaluate (see {first})"
+            )
+
+        return self.values[name]
+
+    def read(self, names: list[str]) -> dict[str, object]:
+        """The named values from one evaluation; empty when it failed."""
+        result = self.evaluate(names)
+        if result.returncode == 0:
+            return cast(dict[str, object], json.loads(result.stdout))
+
+        if len(names) == 1:
+            lines = result.stderr.strip().splitlines()
+            self.failures[names[0]] = lines[-1].strip() if lines else "nix eval failed"
+
+        return {}
+
+    def manifest(self, label: str) -> list[Row]:
+        """The package manifest for the check `label`, or Unread."""
+        try:
+            return manifest_rows(self.value("manifest", label))
+        except ManifestError as error:
+            raise Unread(f"cannot read the package manifest: {error}") from None
+
+    def selection(self, label: str) -> object:
+        """What noctalia-config reads for this user, for the check `label`, or Unread."""
+        selection = self.value("noctalia", label)
+        if selection is None:
+            user = pwd.getpwuid(os.getuid()).pw_name
+
+            raise Unread(f"not checked: the checkout declares no account {user}")
+
+        return selection
+
+    def evaluate(self, names: list[str]) -> subprocess.CompletedProcess[str]:
+        """Evaluate the named values with one `nix eval`."""
+        user = json.dumps(pwd.getpwuid(os.getuid()).pw_name)
+        # The flake holds the selection of each account; only this one matters.
+        own = {"noctalia": f".${{{user}}} or null"}
+        fields = " ".join(f"{name} = c.{name}{own.get(name, '')};" for name in names)
+
+        return subprocess.run(
+            [
+                "nix",
+                "eval",
+                "--json",
+                *self.machine.nix_args,
+                self.machine.target("lib.checkhealth"),
+                "--apply",
+                f"c: {{ {fields} }}",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+
 def checkhealth(machine: Machine) -> int:
     """Print one line for each check; return 1 if any found a problem."""
-    checks: list[Callable[[Machine], Finding]] = (
+    checkout = Checkout(machine)
+    checks: list[Callable[[Checkout], Finding]] = (
         [
             check_system_revision,
             check_booted_kernel,
@@ -84,7 +193,7 @@ def checkhealth(machine: Machine) -> int:
     )
     problems = 0
     for check in checks:
-        finding = check(machine)
+        finding = check(checkout)
         problems += finding.problem is not None
         state, style = (
             ("warn", Style.ATTENTION) if finding.problem else ("ok", Style.GOOD)
@@ -92,15 +201,17 @@ def checkhealth(machine: Machine) -> int:
         text = hints(finding.problem or finding.fine, sys.stdout)
         padding = " " * (5 - len(state))
         print(
-            f"{styled(state, style, color=decorated(sys.stdout))}{padding} {finding.label:<9} {text}"
+            f"{styled(state, style, color=decorated(sys.stdout))}{padding} {finding.label:<9} {text}",
+            # A pipe also gets each line when its check ends.
+            flush=True,
         )
 
     return 1 if problems else 0
 
 
-def check_switch(machine: Machine) -> Finding:
+def check_switch(checkout: Checkout) -> Finding:
     """Whether the checkout matches the last recorded switch."""
-    current = revision(machine.flake)
+    current = revision(checkout.machine.flake)
     last = last_switch()
     switched = last[1] if last is not None else None
     if switched is None:
@@ -116,15 +227,18 @@ def check_switch(machine: Machine) -> Finding:
     return Finding("switch", problem, f"checkout matches the last switch ({current})")
 
 
-def check_system_revision(machine: Machine) -> Finding:
+def check_system_revision(checkout: Checkout) -> Finding:
     """Whether the current NixOS system was built from the checkout's commit."""
-    head = query("git", "-C", str(machine.flake), "rev-parse", "HEAD") or "unknown"
+    head = (
+        query("git", "-C", str(checkout.machine.flake), "rev-parse", "HEAD")
+        or "unknown"
+    )
     # Untracked files do not count, as for Nix's dirtyRev and git describe --dirty.
     dirty = bool(
         query(
             "git",
             "-C",
-            str(machine.flake),
+            str(checkout.machine.flake),
             "status",
             "--porcelain",
             "--untracked-files=no",
@@ -153,7 +267,7 @@ def check_system_revision(machine: Machine) -> Finding:
     )
 
 
-def check_booted_kernel(_: Machine) -> Finding:
+def check_booted_kernel(_: Checkout) -> Finding:
     """Whether the booted kernel is the current system's kernel."""
     current = (ROOT / "run/current-system/kernel").resolve()
     booted = (ROOT / "run/booted-system/kernel").resolve()
@@ -166,7 +280,7 @@ def check_booted_kernel(_: Machine) -> Finding:
     return Finding("kernel", problem, "the booted kernel is current")
 
 
-def check_pending(_: Machine) -> Finding:
+def check_pending(_: Checkout) -> Finding:
     """Whether an interrupted deployment left pending work."""
     pending = pending_work()
     problem = (
@@ -178,7 +292,7 @@ def check_pending(_: Machine) -> Finding:
     return Finding("pending", problem, "no interrupted work")
 
 
-def check_kernel(_: Machine) -> Finding:
+def check_kernel(_: Checkout) -> Finding:
     """Whether the running kernel still has its modules installed."""
     kernel = query("uname", "-r")
     missing = kernel and not (ROOT / "usr/lib/modules" / kernel).is_dir()
@@ -187,7 +301,7 @@ def check_kernel(_: Machine) -> Finding:
     return Finding("kernel", problem, f"running {kernel}")
 
 
-def check_failed_units(_: Machine) -> Finding:
+def check_failed_units(_: Checkout) -> Finding:
     """Whether a system or user unit has failed."""
     failed = [
         *units("--failed"),
@@ -198,7 +312,7 @@ def check_failed_units(_: Machine) -> Finding:
     return Finding("failed", problem, "no failed units")
 
 
-def check_idle_units(_: Machine) -> Finding:
+def check_idle_units(_: Checkout) -> Finding:
     """Whether an enabled home unit has never started."""
     idle = idle_home_units()
     problem = (
@@ -210,7 +324,7 @@ def check_idle_units(_: Machine) -> Finding:
     return Finding("started", problem, "every enabled home unit has started")
 
 
-def check_lock(_: Machine) -> Finding:
+def check_lock(_: Checkout) -> Finding:
     """Whether the session lock holds now and at the next start of the session."""
     if not (ROOT / "etc/nix-config/session-start").exists():
         return Finding("lock", None, "the session lock is off")
@@ -244,7 +358,7 @@ def check_lock(_: Machine) -> Finding:
     return Finding("lock", problem, "the session starts locked")
 
 
-def check_keyring(_: Machine) -> Finding:
+def check_keyring(_: Checkout) -> Finding:
     """Whether gnome-keyring serves the secrets, and its login keyring is open.
 
     Only the state is read, never an item or its label.
@@ -286,9 +400,9 @@ def check_keyring(_: Machine) -> Finding:
     return Finding("keyring", problem, "the login keyring is open")
 
 
-def check_noctalia(machine: Machine) -> Finding:
+def check_noctalia(checkout: Checkout) -> Finding:
     """Whether Noctalia's GUI preferences drifted from the reviewed snapshot."""
-    managed, uncaptured = noctalia_drift(machine.flake, machine.overrides)
+    managed, uncaptured = noctalia_drift(checkout)
     fine = (
         "GUI preferences match the declaration"
         if managed
@@ -298,7 +412,7 @@ def check_noctalia(machine: Machine) -> Finding:
     return Finding("noctalia", uncaptured, fine)
 
 
-def check_backups(_: Machine) -> Finding:
+def check_backups(_: Checkout) -> Finding:
     """Whether backup files sit beside files that the home generation manages."""
     leftovers = backup_leftovers()
     problem = (
@@ -308,7 +422,7 @@ def check_backups(_: Machine) -> Finding:
     return Finding("leftover", problem, "no backups beside managed files")
 
 
-def check_development(_: Machine) -> Finding:
+def check_development(_: Checkout) -> Finding:
     """Whether each home file that links to a local path finds its source."""
     links = development_links()
     missing = [
@@ -326,12 +440,12 @@ def check_development(_: Machine) -> Finding:
     return Finding("develop", problem, fine)
 
 
-def check_packages(machine: Machine) -> Finding:
+def check_packages(checkout: Checkout) -> Finding:
     """Whether two managers install one declared package."""
     try:
-        rows = load_manifest(machine, capture=True)
-    except ManifestError as error:
-        return Finding("packages", f"cannot read the package manifest: {error}", "")
+        rows = checkout.manifest("packages")
+    except Unread as error:
+        return Finding("packages", str(error), "")
 
     found = duplicates(rows, State.probe())
     # A home row shares its name with a declared row and has no native name.
@@ -346,15 +460,15 @@ def check_packages(machine: Machine) -> Finding:
     return Finding("packages", problem, "no package has two managers")
 
 
-def check_aur(machine: Machine) -> Finding:
+def check_aur(checkout: Checkout) -> Finding:
     """Whether each declared AUR package has a lock entry and its locked version."""
     try:
-        rows = load_manifest(machine, capture=True)
-    except ManifestError as error:
-        return Finding("aur", f"cannot read the package manifest: {error}", "")
+        rows = checkout.manifest("aur")
+    except Unread as error:
+        return Finding("aur", str(error), "")
 
     try:
-        lock = read_lock(lock_path(machine))
+        lock = read_lock(lock_path(checkout.machine))
     except Refusal as error:
         return Finding("aur", str(error), "")
 
@@ -391,32 +505,14 @@ def installed_version(name: str) -> str | None:
     return output.split()[1] if output else None
 
 
-def check_patched(machine: Machine) -> Finding:
+def check_patched(checkout: Checkout) -> Finding:
     """Whether each patched package of the checkout is installed and still fits its repository."""
-    result = subprocess.run(
-        [
-            "nix",
-            "eval",
-            "--json",
-            *machine.nix_args,
-            machine.target("lib.configuration.arch.patched"),
-            "--apply",
-            "map (p: { inherit (p) name version marker option; })",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        lines = result.stderr.strip().splitlines()
-        return Finding(
-            "patched",
-            f"cannot read the patched packages: {lines[-1] if lines else 'nix eval failed'}",
-            "",
-        )
+    try:
+        patched = cast(list[dict[str, str]], checkout.value("patched", "patched"))
+    except Unread as error:
+        return Finding("patched", str(error), "")
 
     problems: list[str] = []
-    patched: list[dict[str, str]] = json.loads(result.stdout)
     for package in patched:
         name, version = package["name"], package["version"]
         installed = query("pacman", "-Q", name)
@@ -456,7 +552,7 @@ def check_patched(machine: Machine) -> Finding:
     )
 
 
-def check_guest(_machine: Machine) -> Finding:
+def check_guest(_: Checkout) -> Finding:
     """Whether the report of a WinBoat guest names a problem."""
     if guest.installed() is None:
         return Finding("guest", None, "WinBoat is not installed")
@@ -486,29 +582,13 @@ def check_guest(_machine: Machine) -> Finding:
     )
 
 
-def check_mirrors(machine: Machine) -> Finding:
+def check_mirrors(checkout: Checkout) -> Finding:
     """Whether each declared mirror answers and synced within a day."""
-    result = subprocess.run(
-        [
-            "nix",
-            "eval",
-            "--json",
-            *machine.nix_args,
-            machine.target("lib.configuration.arch.mirrors"),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        lines = result.stderr.strip().splitlines()
-        return Finding(
-            "mirrors",
-            f"cannot read the declared mirrors: {lines[-1] if lines else 'nix eval failed'}",
-            "",
-        )
+    try:
+        mirrors = cast(list[str], checkout.value("mirrors", "mirrors"))
+    except Unread as error:
+        return Finding("mirrors", str(error), "")
 
-    mirrors: list[str] = json.loads(result.stdout)
     if not mirrors:
         return Finding("mirrors", None, "no mirror is declared")
 
@@ -631,7 +711,7 @@ def wanted_home_units() -> list[str]:
     return wanted
 
 
-def noctalia_drift(flake: Path, overrides: list[str]) -> tuple[bool, str | None]:
+def noctalia_drift(checkout: Checkout) -> tuple[bool, str | None]:
     """Whether preferences are managed and which GUI changes need review."""
     if shutil.which("noctalia-config") is None:
         projected = config_home() / "noctalia/config.toml"
@@ -642,8 +722,24 @@ def noctalia_drift(flake: Path, overrides: list[str]) -> tuple[bool, str | None]
 
         return False, None
 
+    machine = checkout.machine
+    # Only the checks of Arch read the other values, so noctalia-config
+    # evaluates its own on NixOS.
+    try:
+        selection = None if on_nixos() else checkout.selection("noctalia")
+    except Unread as error:
+        return True, str(error)
+
     result = subprocess.run(
-        ["noctalia-config", "capture", "--check", "--repo", str(flake), *overrides],
+        [
+            "noctalia-config",
+            "capture",
+            "--check",
+            "--repo",
+            str(machine.flake),
+            *(["--selection", json.dumps(selection)] if selection else []),
+            *machine.overrides,
+        ],
         capture_output=True,
         text=True,
         check=False,

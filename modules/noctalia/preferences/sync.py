@@ -16,7 +16,7 @@ from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from policy import (
     SECTIONS,
@@ -220,6 +220,7 @@ class Sync:
         show: Callable[[list[str]], object] = shown,
         verbose: bool = False,
         switch_report: Path | None = None,
+        selection: dict[str, Any] | None = None,
     ):
         require(bool(re.fullmatch(r"[a-z_][a-z0-9_-]*", user)), "Invalid login user")
         self.repo, self.run = repo, run
@@ -242,6 +243,9 @@ class Sync:
         self.verbose = verbose
         # On NixOS, where to name the deployment right after it switched.
         self.switch_report = switch_report
+        # What `preferences` evaluates, when the caller evaluated it for this home.
+        own = selection is not None and selection["home"] == home_configuration
+        self.selection = selection if own else None
 
     def program(self, name: str) -> str:
         return str(self.system_bin / name)
@@ -335,7 +339,7 @@ class Sync:
 
     def preferences(self) -> Preferences | None:
         username = self.home_configuration.split("@", 1)[0]
-        selection = json.loads(
+        selection = self.selection or json.loads(
             self.run(
                 [
                     self.program("nix"),
@@ -346,18 +350,7 @@ class Sync:
                     "--json",
                     "--no-update-lock-file",
                     *self.overrides,
-                    f"{self.repo}#.",
-                    "--apply",
-                    # Interpolation realizes each file without copying the source tree.
-                    f"""f: let
-              w = f.homeConfigurations."{self.home_configuration}".config.workstation;
-              selected = w.noctalia.preferencesFile;
-            in {{
-              enabled = builtins.elem "noctalia-config" f.lib.accounts."{username}".modules;
-              baseline = "${{w.noctalia.baselineFile}}";
-              snapshot = if selected == null then null else toString selected;
-              snapshotFile = if selected == null then null else "${{selected}}";
-            }}""",
+                    f'{self.repo}#lib.noctalia."{username}"',
                 ]
             )
         )
@@ -771,6 +764,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="capture only: exit 3 when live preferences differ from the snapshot",
     )
     parser.add_argument("--switch-report", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--selection", type=json.loads, help=argparse.SUPPRESS)
     parser.add_argument("--replace-overrides", action="store_true")
     parser.add_argument("--recover", action="store_true")
     parser.add_argument(
@@ -845,6 +839,7 @@ def main() -> int:
         platform=args.platform,
         verbose=args.verbose,
         switch_report=args.switch_report,
+        selection=args.selection,
     )
     try:
         return run(args, sync, roots)
@@ -869,6 +864,8 @@ def run(args: argparse.Namespace, sync: Sync, roots: Roots) -> int:
         args.operation == "capture" or not args.check,
         "--check is a capture-only option",
     )
+    # A write compares two evaluations, so it needs its own.
+    require(args.check or args.selection is None, "--selection needs --check")
     if args.operation == "capture":
         if args.check:
             result = sync.check()

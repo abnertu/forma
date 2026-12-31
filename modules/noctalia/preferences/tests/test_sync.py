@@ -2,9 +2,11 @@
 """Public operations against temporary homes and fake native/Nix commands."""
 
 import contextlib
+import functools
 import importlib.util
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -219,6 +221,32 @@ class SyncTests(Fixture):
                 mock.patch.object(sys, "argv", command),
             ):
                 self.assertEqual(sync.main(), status)
+
+    def test_check_takes_the_selection_of_its_own_home_from_the_caller(self):
+        selection = json.loads(self.run_fake_nix(["nix", "eval"]))
+        roots = {
+            "NOCTALIA_CONFIG_HOME": str(self.config),
+            "NOCTALIA_STATE_HOME": str(self.state),
+            "XDG_STATE_HOME": str(self.control),
+        }
+        for home, evaluations in (("test@host", 0), ("other@host", 1)):
+            self.commands.clear()
+            command = ["noctalia-config", "capture", "--check", "--user=test"]
+            command += ["--home-configuration=test@host", "--platform=arch"]
+            command += [f"--repo={self.repo}", "--selection"]
+            command += [json.dumps(selection | {"home": home})]
+            with (
+                self.subTest(home),
+                mock.patch.dict(os.environ, roots),
+                mock.patch.object(
+                    sync, "Sync", functools.partial(sync.Sync, run=self.run_fake)
+                ),
+                mock.patch.object(sys, "argv", command),
+            ):
+                self.assertEqual(sync.main(), sync.UNCAPTURED)
+                self.assertEqual(
+                    sum(argv[1] == "eval" for argv in self.commands), evaluations
+                )
 
     def session_lock_template(self):
         """What Noctalia exports for the template that session-lock declares."""

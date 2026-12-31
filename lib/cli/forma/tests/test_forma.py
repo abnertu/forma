@@ -133,6 +133,23 @@ class FormaTests(unittest.TestCase):
         self.script(
             bin_dir / "nix",
             f'echo "nix $*" >> {self.calls}\n'
+            # FAKE_EVAL_FAILS limits the failure to the evaluations that name it.
+            'if [[ " $* " == *" eval "* && -n ${FAKE_EVAL_ERROR:-} '
+            '&& "$*" == *"${FAKE_EVAL_FAILS:-}"* ]]; then\n'
+            '  echo "$FAKE_EVAL_ERROR" >&2; exit 1\n'
+            "fi\n"
+            # The one evaluation of checkhealth.
+            'if [[ " $* " == *" eval "*lib.checkhealth* ]]; then\n'
+            "  separator={\n"
+            # value NAME FILE DEFAULT: the field, when the expression asks for it.
+            '  value() { [[ $all == *"c.$1"* ]] || return 0; '
+            'echo "$separator\\"$1\\": $([[ -n $2 ]] && cat "$2" || echo "$3")"; '
+            "separator=,; }\n"
+            '  all=$*; value manifest "${FAKE_EVAL:-}" "[]"\n'
+            '  value patched "${FAKE_PATCHED:-}" "[]"\n'
+            '  value mirrors "${FAKE_MIRRORS:-}" "[]"\n'
+            '  value noctalia "" "${FAKE_NOCTALIA:-null}"; echo "}"; exit 0\n'
+            "fi\n"
             # A machine without AUR packages, unless a test declares some.
             'if [[ " $* " == *"lib.packageManifest"* && -z ${FAKE_EVAL:-} ]]; then\n'
             '  echo "[]"; exit 0\n'
@@ -149,14 +166,7 @@ class FormaTests(unittest.TestCase):
             '  [[ -z ${FAKE_LOCK:-} ]] || cp "$FAKE_LOCK" "$dir/flake.lock"\n'
             '  exit "${FAKE_UPDATE_STATUS:-0}"\n'
             "fi\n"
-            'if [[ " $* " == *" eval "* && " $* " == *"arch.patched"* ]]; then\n'
-            '  [[ -n ${FAKE_PATCHED:-} ]] && cat "$FAKE_PATCHED" || echo "[]"; exit 0\n'
-            "fi\n"
-            'if [[ " $* " == *" eval "* && " $* " == *"arch.mirrors"* ]]; then\n'
-            '  [[ -n ${FAKE_MIRRORS:-} ]] && cat "$FAKE_MIRRORS" || echo "[]"; exit 0\n'
-            "fi\n"
             'if [[ " $* " == *" eval "* && -n ${FAKE_EVAL:-} ]]; then\n'
-            '  [[ -z ${FAKE_EVAL_ERROR:-} ]] || { echo "$FAKE_EVAL_ERROR" >&2; exit 1; }\n'
             '  cat "$FAKE_EVAL"; exit 0\n'
             "fi\n"
             'if [[ " $* " == *" run "* ]]; then\n'
@@ -173,6 +183,7 @@ class FormaTests(unittest.TestCase):
             "PATH": f"{bin_dir}:{os.environ['PATH']}",
             "NO_COLOR": "1",
             "FORMA_TEST_ARCHIVE": self.archive,
+            "FAKE_NOCTALIA": '{"enabled": true}',
         }
 
     def script(self, path, body):
@@ -1008,18 +1019,110 @@ class FormaTests(unittest.TestCase):
         self.assertIn("fixture-suite fixture-viewer", found[0])
         self.assertNotIn("pacman -Rns onlyoffice-bin", found[0])
 
-        env["FAKE_EVAL_ERROR"] = "error: fixture evaluation failure"
-        result = self.run_forma("checkhealth", **env)
-        self.assertEqual(result.returncode, 1)
+    def checkout_lines(self, **env):
+        """The checkhealth lines that need a value of the checkout, by label."""
+        result = self.run_forma("checkhealth", FORMA_ROOT=str(self.root), **env)
         self.assertNotIn("Traceback", result.stderr)
-        found = [
-            line
+        self.assertEqual(result.returncode, 1, result.stdout)
+
+        return {
+            line.split()[1]: line
             for line in result.stdout.splitlines()
-            if line.split()[1:2] == ["packages"]
-        ]
-        self.assertEqual(len(found), 1, result.stdout)
-        self.assertTrue(found[0].startswith("warn"))
-        self.assertIn("fixture evaluation failure", found[0])
+            if line.split()[1] in ("packages", "patched", "mirrors", "aur")
+        }
+
+    def test_checkhealth_passes_its_values_to_noctalia_config(self):
+        selection = {"home": "alice@fixture", "enabled": True}
+        self.script(
+            self.root / "bin/noctalia-config",
+            f'printf "%s\\n" "$@" > {self.root / "noctalia-arguments"}',
+        )
+        self.checkout_lines(FAKE_NOCTALIA=json.dumps(selection))
+        arguments = (self.root / "noctalia-arguments").read_text().splitlines()
+        self.assertEqual(
+            json.loads(arguments[arguments.index("--selection") + 1]), selection
+        )
+
+        # Without the account, noctalia-config has nothing to compare.
+        (self.root / "noctalia-arguments").unlink()
+        result = self.run_forma(
+            "checkhealth", FORMA_ROOT=str(self.root), FAKE_NOCTALIA="null"
+        )
+        user = pwd.getpwuid(os.getuid()).pw_name
+        self.assertIn(
+            f"warn  noctalia  not checked: the checkout declares no account {user}\n",
+            result.stdout,
+        )
+        self.assertFalse((self.root / "noctalia-arguments").exists())
+
+    def test_checkhealth_keeps_the_checks_whose_value_evaluates(self):
+        error = "error: fixture mirror failure"
+        found = self.checkout_lines(FAKE_EVAL_ERROR=error, FAKE_EVAL_FAILS="c.mirrors")
+        self.assertEqual(
+            found["packages"], "ok    packages  no package has two managers"
+        )
+        self.assertEqual(
+            found["patched"], "ok    patched   no patched package is declared"
+        )
+        self.assertEqual(
+            found["mirrors"],
+            f"warn  mirrors   cannot read the declared mirrors: {error}",
+        )
+
+    def test_checkhealth_names_a_shared_evaluation_failure_once(self):
+        error = "error: fixture evaluation failure"
+        found = self.checkout_lines(FAKE_EVAL_ERROR=error)
+        self.assertEqual(
+            found["packages"],
+            f"warn  packages  cannot read the package manifest: {error}",
+        )
+        for label in ("patched", "mirrors", "aur"):
+            self.assertEqual(
+                found[label],
+                f"warn  {label:<9} not checked: the checkout does not evaluate "
+                "(see packages)",
+            )
+
+        evaluations = [call for call in self.recorded() if " eval " in f"{call} "]
+        self.assertCountEqual(evaluations, set(evaluations))
+
+    def test_checkhealth_shows_why_the_preferences_do_not_evaluate(self):
+        error = "error: fixture home failure"
+        self.script(self.root / "bin/noctalia-config", "exit 0")
+        result = self.run_forma(
+            "checkhealth",
+            FORMA_ROOT=str(self.root),
+            FAKE_EVAL_ERROR=error,
+            FAKE_EVAL_FAILS="c.noctalia",
+        )
+        self.assertIn(
+            f"warn  noctalia  cannot read the Noctalia preferences: {error}\n",
+            result.stdout,
+        )
+        self.assertIn("ok    packages  no package has two managers", result.stdout)
+
+    def test_checkhealth_passes_each_line_on_when_its_check_ends(self):
+        gate = self.root / "gate"
+        os.mkfifo(gate)
+        self.script(self.root / "bin/noctalia-config", f"read -r _ < {gate}\nexit 4")
+        with subprocess.Popen(
+            [FORMA, "checkhealth"],
+            env=self.env | {"FORMA_ROOT": str(self.root)},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        ) as process:
+            assert process.stdout is not None
+            try:
+                ready, _, _ = select.select([process.stdout], [], [], 20)
+                early = os.read(process.stdout.fileno(), 65536) if ready else b""
+            finally:
+                # Opened for both directions, the write does not wait for a reader.
+                with gate.open("r+b", buffering=0) as release:
+                    release.write(b"\n")
+                    rest = process.stdout.read()
+
+        self.assertIn(b" switch ", early)
+        self.assertIn(b" noctalia ", rest)
 
     def test_checkhealth_reports_a_patched_package_that_differs(self):
         declared = self.root / "patched.json"

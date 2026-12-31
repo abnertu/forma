@@ -7,6 +7,8 @@
   # The fixture's package manifest and home generation, for the forma CLI.
   packageManifest,
   homeGeneration,
+  # The `lib` outputs of the fixture machine.
+  machineLib,
   hostEngine,
 }:
 {
@@ -30,6 +32,26 @@
           FORMA_FIXTURE_GUEST=${../modules/winboat/tests/guest-result.json} \
           python ${../lib/cli/forma/tests/test_forma.py} ${forma}/bin/forma ${../lib/cli/forma/forma}
         python ${../lib/cli/forma/tests}/test_completions.py ${forma}
+        touch "$out"
+      '';
+  # The CLI reads these outputs by name, so the real Nix evaluates its expressions.
+  checkout-values =
+    pkgs.runCommand "checkout-values"
+      {
+        nativeBuildInputs = [
+          (pkgs.python3.withPackages (packages: [
+            hostEngine
+            packages.tomli-w
+          ]))
+          pkgs.git
+          pkgs.nix
+        ];
+        values = builtins.toJSON { inherit (machineLib) checkhealth noctalia; };
+        passAsFile = [ "values" ];
+      }
+      ''
+        python ${../lib/cli/forma/tests/test_checkout.py} ${../lib/cli/forma} \
+          ${../modules/noctalia/preferences} "$valuesPath"
         touch "$out"
       '';
   install-iso-guard =
