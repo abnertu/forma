@@ -24,6 +24,7 @@ def build(output: Path, ref: str, machine_input: str) -> None:
         for name, path in (
             ("__main__.py", SCRIPTS / "install_iso.py"),
             ("iso_bootstrap.py", SCRIPTS / "iso_bootstrap.py"),
+            ("downloads.py", SCRIPTS.parent / "lib/cli/forma/forma/downloads.py"),
             ("hardware.py", SCRIPTS.parent / "lib/cli/forma/forma/hardware.py"),
             ("mirrors.py", SCRIPTS.parent / "lib/cli/forma/forma/mirrors.py"),
             ("rules.py", SCRIPTS.parent / "lib/cli/forma/forma/rules.py"),

@@ -223,7 +223,7 @@ arch.mirrors = [
 - pacman downloads databases from the archive only. It downloads each package file from the first mirror that has it, else from the archive.
 - pacman checks each package file against the archive database and its signature, so a mirror cannot change the locked versions.
 - pacman fetches a signature only from the server of its package. A mirror that has the package without its signature stops the transaction.
-- So `forma upgrade system` downloads the packages first. When that download fails, it downloads again from the archive alone, up to three times, then installs. The ISO installation downloads again from the archive alone once.
+- So `forma upgrade system` downloads the packages first. When that download fails, it downloads again from the archive alone, up to three times, then installs. The ISO installation does the same.
 - With `arch.snapshot`, the repository dependencies of AUR packages download from the archive, not from the mirrors.
 - A manual `pacman -S` gets no retry. Run `forma upgrade system`, or remove the failing mirror.
 - Without `arch.snapshot`, the mirrors become the `Server` list.

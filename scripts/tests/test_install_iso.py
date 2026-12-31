@@ -3,6 +3,7 @@
 
 import contextlib
 import datetime
+import functools
 import io
 import json
 import os
@@ -585,6 +586,126 @@ class RestoreTests(unittest.TestCase):
             BootstrapError, "XDG_CONFIG_HOME must be an absolute path"
         ):
             self.restore(self.root(), {"XDG_CONFIG_HOME": "relative/config"})
+
+
+class ProvisionTests(unittest.TestCase):
+    """provision() installs the base with a pacstrap that loses its downloads."""
+
+    def provision(self, failures: int) -> list[dict[str, object]]:
+        """What each pacstrap run found when the first `failures` runs fail.
+
+        A failed run leaves what pacman leaves: one complete package and one
+        partial file in the cache of the new root.
+        """
+        sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(MODULES)]
+        import iso_bootstrap
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        work = Path(directory.name)
+        root = work / "root"
+        root.mkdir()
+        config = work / "pacman.conf"
+        config.write_text("[core]\nInclude = /etc/pacman.d/mirrorlist\n")
+        mirrorlist = work / "mirrorlist"
+        mirrorlist.write_text("Server = https://mirror.test/$repo/os/$arch\n")
+        log = work / "runs"
+        log.touch()
+        fake = work / "bin"
+        fake.mkdir()
+        (fake / "pacstrap").write_text(
+            f"#!{sys.executable}\n"
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "args = sys.argv[1:]\n"
+            "config = Path(args[args.index('-C') + 1]).read_text()\n"
+            "cache = Path(args[args.index('-K') + 1]) / 'var/cache/pacman/pkg'\n"
+            "cache.mkdir(parents=True, exist_ok=True)\n"
+            "found = sorted(path.name for path in cache.iterdir())\n"
+            f"with open({str(log)!r}, 'a+') as runs:\n"
+            "    print(json.dumps({'mirrors': 'CacheServer' in config, 'found': found}), file=runs)\n"
+            "    runs.seek(0)\n"
+            "    count = len(runs.readlines())\n"
+            f"if count <= {failures}:\n"
+            "    (cache / 'base.pkg.tar.zst').touch()\n"
+            "    (cache / 'linux.pkg.tar.zst.part').touch()\n"
+            "    sys.exit(1)\n"
+        )
+        # An unmounted root is an empty directory again.
+        (fake / "umount").write_text(
+            f"#!{sys.executable}\n"
+            "import shutil, sys\n"
+            "from pathlib import Path\n"
+            "for path in Path(sys.argv[-1]).iterdir():\n"
+            "    shutil.rmtree(path)\n"
+        )
+        (fake / "blkid").write_text("#!/bin/sh\necho fixture\n")
+        for name in ("sfdisk", "mkfs.fat", "mkfs.ext4", "udevadm"):
+            (fake / name).write_text("#!/bin/sh\n")
+
+        for program in fake.iterdir():
+            program.chmod(0o755)
+
+        request = iso_bootstrap.Request(
+            user="fixture",
+            hostname="fresh",
+            timezone="UTC",
+            locale="en_US.UTF-8",
+            repo="",
+            revision="",
+        )
+        # The disk, the live pacman files and the steps after pacstrap are
+        # outside this test.
+        with (
+            mock.patch.object(
+                iso_bootstrap,
+                "format_device",
+                lambda *_: contextlib.nullcontext("/dev/fixture"),
+            ),
+            mock.patch.object(
+                iso_bootstrap, "target_partitions", lambda _: ("/dev/a", "/dev/b")
+            ),
+            mock.patch.object(iso_bootstrap, "mount_partition"),
+            mock.patch.object(
+                iso_bootstrap,
+                "pacman_config",
+                functools.partial(
+                    iso_bootstrap.pacman_config, config=config, mirrorlist=mirrorlist
+                ),
+            ),
+            mock.patch.object(iso_bootstrap, "configure_base"),
+            mock.patch.object(tempfile, "mkdtemp", return_value=str(root)),
+            mock.patch.dict(
+                os.environ, {"PATH": str(fake), "FORMA_TEST_SNAPSHOT": "2026-12-06"}
+            ),
+        ):
+            try:
+                iso_bootstrap.provision("/dev/fixture", 1, request, work / "launcher")
+            except subprocess.CalledProcessError:
+                self.assertFalse(root.exists())
+                self.installed = False
+            else:
+                self.installed = True
+
+        return [json.loads(line) for line in log.read_text().splitlines()]
+
+    def test_a_failed_archive_download_repeats_from_the_files_of_the_last_run(self):
+        runs = self.provision(failures=2)
+        kept = ["base.pkg.tar.zst", "linux.pkg.tar.zst.part"]
+        self.assertTrue(self.installed)
+        self.assertEqual(
+            runs,
+            [
+                {"mirrors": True, "found": []},
+                {"mirrors": False, "found": kept},
+                {"mirrors": False, "found": kept},
+            ],
+        )
+
+    def test_a_lasting_failure_stops_after_three_archive_runs(self):
+        runs = self.provision(failures=9)
+        self.assertFalse(self.installed)
+        self.assertEqual([run["mirrors"] for run in runs], [True, False, False, False])
 
 
 class Clock(datetime.datetime):

@@ -127,8 +127,17 @@ if ((!multilib)) || [[ -n $missing ]]; then
     printf '%s\n' 'A mirror failed; downloading the rest from the archive date'
     archive=$(mktemp)
     pacman-conf | grep -v '^CacheServer' >"$archive"
-    sudo pacman --config "$archive" -Su --needed --noconfirm --downloadonly "${packages[@]}"
+    # The archive can stall. Each run continues the last one, up to three
+    # times, as lib/cli/forma/forma/downloads.py does.
+    for run in 1 2 3; do
+      ((run == 1)) || printf 'The archive download failed; downloading the rest again (%d of 3)\n' "$run"
+      status=0
+      sudo pacman --config "$archive" -Su --needed --noconfirm --downloadonly "${packages[@]}" || status=$?
+      # A run that a signal ended is not repeated.
+      ((status > 0 && status < 128)) || break
+    done
     rm -f "$archive"
+    ((status == 0)) || exit "$status"
   fi
   sudo pacman -Syu --needed --noconfirm "${packages[@]}"
 else

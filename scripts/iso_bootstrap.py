@@ -353,6 +353,34 @@ def installation_snapshot() -> str:
     return date
 
 
+def install_base(root: Path, snapshot: str, packages: Sequence[str]) -> None:
+    """Install `packages` into `root`, from the archive date alone on a retry.
+
+    A repeat is safe: pacstrap unmounts its API file systems when it fails,
+    and the package cache stays in `root`.
+    """
+    from downloads import repeat_download
+
+    def pacstrap(mirrors: bool) -> int:
+        with pacman_config(snapshot, mirrors=mirrors) as options:
+            command = ["pacstrap", *options, "-K", root, *packages]
+            return subprocess.run(command, check=False).returncode
+
+    status = pacstrap(mirrors=True)
+    if status > 0:
+        # A mirror can serve a package without its signature, which pacman
+        # fetches only from that mirror. The archive date serves the rest.
+        print("A mirror failed; installing the rest from the archive date", flush=True)
+        status = repeat_download(
+            lambda: pacstrap(mirrors=False),
+            "The archive download failed; installing the rest again",
+            lambda line: print(line, flush=True),
+        )
+
+    if status != 0:
+        raise subprocess.CalledProcessError(status, "pacstrap")
+
+
 def provision(disk: str, sequence: int, request: Request, archive: Path) -> None:
     """Install a fresh GPT system after the caller confirms the target."""
     from hardware import cpu_microcode
@@ -390,16 +418,7 @@ def provision(disk: str, sequence: int, request: Request, archive: Path) -> None
         mount_partition(efi, root / "efi", "vfat", sequence)
         vendor = cpu_microcode(Path("/"))
         packages = BASE_PACKAGES + ([f"{vendor}-ucode"] if vendor else [])
-        try:
-            with pacman_config(request.snapshot) as options:
-                run("pacstrap", *options, "-K", root, *packages)
-        except subprocess.CalledProcessError:
-            # A mirror can serve a package without its signature, which pacman
-            # fetches only from that mirror. The archive date serves the rest.
-            print("A mirror failed; installing the rest from the archive date")
-            with pacman_config(request.snapshot, mirrors=False) as options:
-                run("pacstrap", *options, "-K", root, *packages)
-
+        install_base(root, request.snapshot, packages)
         configure_base(root, request, archive)
     finally:
         if mounted:

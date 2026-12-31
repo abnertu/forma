@@ -6,15 +6,13 @@ import os
 import subprocess
 from pathlib import Path
 
+from downloads import repeat_download
+
 from .config import Patched
 from .terminal import Failure, Runner
 
 # `forma switch` offers `forma upgrade system` on this status (lib/cli upgrade.py).
 MISSING_PACKAGES = 3
-# The archive-alone download runs after a mirror failure, and the runs of a
-# database refresh from the archive. A stall of the archive ends every
-# transfer in flight; each download run resumes from the cache.
-ARCHIVE_DOWNLOADS = 3
 
 
 class Packages(Runner):
@@ -289,20 +287,23 @@ class Packages(Runner):
         official mirror stands behind it. A run that a signal ended stops the update.
         """
         refresh = ["--refresh", "--refresh"] if locked else ["--refresh"]
-        runs = ARCHIVE_DOWNLOADS if locked else 1
-        status = 0
-        for run in range(1, runs + 1):
-            if run > 1:
-                line = (
-                    f"The database refresh failed; refreshing again ({run} of {runs})"
-                )
-                self.say(self.styled(line, "-"))
 
-            status = self.pacman_run("--sync", *refresh)
-            if status == 0:
-                return
+        def run() -> int:
+            return self.pacman_run("--sync", *refresh)
 
-        raise Failure("", status)
+        if locked:
+            status = repeat_download(
+                run, "The database refresh failed; refreshing again", self.say_retry
+            )
+        else:
+            status = run()
+
+        if status != 0:
+            raise Failure("", status)
+
+    def say_retry(self, line: str) -> None:
+        """Print the line of a repeated download."""
+        self.say(self.styled(line, "-"))
 
     def pacman_run(self, *args: str) -> int:
         """Run pacman through sudo; return its status.
@@ -332,23 +333,16 @@ class Packages(Runner):
         if status == 0:
             return
 
-        line = "A mirror failed; downloading the rest from the archive date"
-        self.say(self.styled(line, "-"))
-        for run in range(1, ARCHIVE_DOWNLOADS + 1):
-            if run > 1:
-                line = (
-                    "The archive download failed; downloading the rest again "
-                    f"({run} of {ARCHIVE_DOWNLOADS})"
-                )
-                self.say(self.styled(line, "-"))
-
-            status = self.download_run(
+        self.say_retry("A mirror failed; downloading the rest from the archive date")
+        status = repeat_download(
+            lambda: self.download_run(
                 transaction, "--config", str(self.archive_config())
-            )
-            if status == 0:
-                return
-
-        raise Failure("", status)
+            ),
+            "The archive download failed; downloading the rest again",
+            self.say_retry,
+        )
+        if status != 0:
+            raise Failure("", status)
 
     def download_run(self, transaction: list[str], *options: str) -> int:
         """Run one `pacman --downloadonly` of `transaction` with `options`;

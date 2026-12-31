@@ -44,6 +44,7 @@ let
       fileset = lib.fileset.unions [
         ./switch.py
         ./orchestration
+        ../../lib/cli/forma/forma/downloads.py
         ../../lib/cli/forma/forma/limited.py
       ];
     }
