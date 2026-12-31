@@ -51,8 +51,8 @@ def describe(rev: str, ref: str) -> str:
 
 
 def upgrade_system(machine: Machine) -> int:
-    """Review the AUR changes, move arch.snapshot to yesterday, then deploy in
-    update mode."""
+    """Review the AUR changes, move arch.snapshot to the newest archived day,
+    then deploy in update mode."""
     if not on_nixos():
         # The ISO bootstrap keeps the date that the base system came from.
         if os.environ.get("FORMA_KEEP_SNAPSHOT"):

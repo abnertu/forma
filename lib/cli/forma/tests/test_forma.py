@@ -3,6 +3,7 @@
 
 import datetime
 import errno
+import http.server
 import json
 import os
 import pty
@@ -14,10 +15,12 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 PACKAGE_SOURCE = Path(sys.argv.pop())
 FORMA = sys.argv.pop()
@@ -78,7 +81,36 @@ def table_cells(stdout: str) -> list[list[str]]:
     ]
 
 
+def days_ago(days):
+    return datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=days)
+
+
+class Archive(http.server.BaseHTTPRequestHandler):
+    """The package archive: each day but `absent`, or `status` alone."""
+
+    absent: frozenset[datetime.date] = frozenset()
+    status = 200
+
+    def do_HEAD(self):
+        missing = self.path in {
+            f"/{day:%Y/%m/%d}/core/os/x86_64/core.db" for day in self.absent
+        }
+        self.send_response(404 if missing else self.status)
+        self.end_headers()
+
+    def log_message(self, format, *args):
+        pass
+
+
 class FormaTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Archive)
+        cls.addClassCleanup(server.server_close)
+        cls.addClassCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        cls.archive = f"http://127.0.0.1:{server.server_port}"
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -140,6 +172,7 @@ class FormaTests(unittest.TestCase):
             "HOME": str(self.home),
             "PATH": f"{bin_dir}:{os.environ['PATH']}",
             "NO_COLOR": "1",
+            "FORMA_TEST_ARCHIVE": self.archive,
         }
 
     def script(self, path, body):
@@ -467,25 +500,45 @@ class FormaTests(unittest.TestCase):
         self.assertFalse(any(call.startswith("deploy") for call in self.recorded()))
 
     def test_upgrade_system_moves_the_locked_date_to_yesterday(self):
-        def yesterday():
-            today = datetime.datetime.now(datetime.UTC).date()
-
-            return (today - datetime.timedelta(days=1)).isoformat()
-
         configuration = self.flake / "configuration.nix"
         for before in ("2020-01-01", "2999-01-01"):
             with self.subTest(before=before):
                 configuration.write_text(f'{{\n  arch.snapshot = "{before}";\n}}\n')
                 # The day can change during the command.
-                dates = {yesterday()}
+                dates = {days_ago(1).isoformat()}
                 result = self.run_forma("upgrade", "system", FORMA_ROOT=str(self.root))
-                dates.add(yesterday())
+                dates.add(days_ago(1).isoformat())
                 self.assertEqual(result.returncode, 0, result.stderr)
                 [locked] = re.findall(
                     r'arch\.snapshot = "(.*)";', configuration.read_text()
                 )
                 self.assertIn(locked, {before} if before > max(dates) else dates)
                 self.assertIn("deploy --update", self.recorded())
+
+    def test_upgrade_system_takes_the_newest_day_that_the_archive_holds(self):
+        configuration = self.flake / "configuration.nix"
+        before = '{\n  arch.snapshot = "2020-01-01";\n}\n'
+        # The day can change during the command, so today is absent too.
+        for absent, status, code in ((2, 200, 0), (9, 200, 2), (0, 503, 2)):
+            with (
+                self.subTest(absent=absent, status=status),
+                mock.patch.object(Archive, "status", status),
+                mock.patch.object(
+                    Archive, "absent", {days_ago(age) for age in range(absent + 1)}
+                ),
+            ):
+                self.calls.unlink(missing_ok=True)
+                configuration.write_text(before)
+                newest = days_ago(absent + 1).isoformat()
+                result = self.run_forma("upgrade", "system", FORMA_ROOT=str(self.root))
+                self.assertEqual(result.returncode, code, result.stderr)
+                if code == 0:
+                    self.assertIn(f"its newest day is {newest}", result.stderr)
+                    self.assertIn(newest, configuration.read_text())
+                    self.assertIn("deploy --update", self.recorded())
+                else:
+                    self.assertEqual(configuration.read_text(), before)
+                    self.assertNotIn("deploy --update", self.recorded())
 
     def test_iso_bootstrap_keeps_the_date_of_its_base_installation(self):
         configuration = self.flake / "configuration.nix"

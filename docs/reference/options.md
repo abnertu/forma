@@ -114,7 +114,7 @@ NixOS ignores it.
 ### `arch.snapshot`
 
 Arch Linux Archive date whose repository packages `forma upgrade system` installs,
-downgrades included. `forma upgrade system` moves it to yesterday first.
+downgrades included. `forma upgrade system` moves it first, to the newest day before today that the archive holds.
 Null follows the configured mirrors. `arch.aurLock` locks AUR packages; LizardByte
 packages are never locked.
 

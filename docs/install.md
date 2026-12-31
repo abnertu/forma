@@ -37,7 +37,7 @@ If `forma-continue` stops on a failed command, for example a lost download, run 
 The generated machine flake follows `main`, or pins `FORMA_REF`.
 The installer runs the commit that the install script found at its start.
 
-A new machine installs its packages from yesterday's Arch Linux Archive date, in UTC.
+A new machine installs its packages from the newest day before today, in UTC, that the Arch Linux Archive holds.
 Its `arch.snapshot` starts at that date. The first deployment keeps that date. It changes no package version, except that the patched Noctalia replaces the archive build.
 To lock another date, pass `--snapshot YYYY-MM-DD` to `forma install`. The date must be a valid calendar date.
 Before it installs the base, the installer keeps the five fastest of the 20 most recently synced `https` mirrors, through `reflector`. When `reflector` fails, it keeps the live mirrorlist.
@@ -172,7 +172,7 @@ FORMA_NO_UPDATE_LOCK_FILE=1 nix run --no-update-lock-file "$machine#forma" -- \
 If the installer reports a kernel change, reboot before you resume.
 If the selected revision needs a lock update, commit a valid lock on a separate checkout before you reinstall.
 
-A restore installs its base from yesterday's Arch Linux Archive date, in UTC, as a fresh installation does.
+A restore installs its base from the newest day before today, in UTC, that the Arch Linux Archive holds, as a fresh installation does.
 When the revision has one literal `arch.snapshot` line with an older date, `forma-continue` moves that line to the base date.
 It changes nothing else in the checkout. The first deployment upgrades and downgrades no package, except the patched Noctalia.
 At the end, it prints the new date.

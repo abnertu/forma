@@ -603,6 +603,7 @@ class SnapshotTests(unittest.TestCase):
 
         with (
             mock.patch("rules.datetime.datetime", Clock),
+            mock.patch("rules.archived", lambda day: day.day != 6),
             mock.patch.dict(os.environ, environment),
         ):
             if "FORMA_TEST_SNAPSHOT" not in environment:
@@ -610,8 +611,8 @@ class SnapshotTests(unittest.TestCase):
 
             return installation_snapshot()
 
-    def test_an_installation_takes_yesterday(self):
-        self.assertEqual(self.snapshot({}), "2026-12-06")
+    def test_an_installation_takes_the_newest_archived_day(self):
+        self.assertEqual(self.snapshot({}), "2026-12-05")
 
     def test_the_vm_test_names_a_completed_date(self):
         for date in ("2026-12-06", "2026-11-30"):

@@ -122,7 +122,8 @@ class Installer:
             "role": "workstation",
             "timezone": query("timedatectl", "show", "--property=Timezone", "--value")
             or "UTC",
-            "snapshot": newest_snapshot(),
+            # run looks the newest day up, unless the operator gives one.
+            "snapshot": "",
         }
         self.supported = supported_locales(self.root)
         # A set LANG that gives no supported UTF-8 locale; run reports it
@@ -198,6 +199,9 @@ class Installer:
                 f"the locale is {FALLBACK_LOCALE}",
                 file=sys.stderr,
             )
+
+        if "snapshot" not in self.given:
+            self.values["snapshot"] = newest_snapshot()
 
         content = self.render()
         runner = self.capture_runner_files()

@@ -55,14 +55,15 @@ A machine can withdraw a default package.
 
 ## Locked package versions
 
-`arch.snapshot` locks the Arch repository packages to one Arch Linux Archive date. `forma install` sets it to yesterday:
+`arch.snapshot` locks the Arch repository packages to one Arch Linux Archive date. `forma install` sets it to the newest day before today, in UTC, that the archive holds:
 
 ```nix
 arch.snapshot = "2026-12-01";
 ```
 
 - Forma writes `/etc/pacman.d/mirrorlist` with the archive of that date, before each package transaction. The [Arch Linux Archive](https://archive.archlinux.org) comes first, and its official mirror `umea.archive.pkgbuild.com` second. pacman uses the second when the first fails. It saves the original and restores it when the option goes away.
-- `forma upgrade system` moves the date in `configuration.nix` to yesterday, in UTC. Then it upgrades. Commit `configuration.nix` after the update.
+- `forma upgrade system` moves the date in `configuration.nix` to the newest day before today, in UTC, that the archive holds. Then it upgrades. Commit `configuration.nix` after the update.
+- The archive can lack a day. The upgrade then names that day and the day that it uses. It looks back seven days at most. When the archive does not answer, the upgrade stops before any change to the system.
 - With a locked date, an update refreshes each database and downgrades a package that is newer than the archive. A failed refresh runs again, up to three times in total.
 - `forma rollback` on Arch runs the earlier deployment with `--update`, so the host gets the packages of that deployment's date.
 - The archive has no AUR or LizardByte packages. `aur.lock` locks the AUR packages. LizardByte packages follow their source.

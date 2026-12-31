@@ -22,6 +22,7 @@ from .highlight import fail, hints, name_commands
 from .install import Installer
 from .machine import Machine, find_flake, record_switch
 from .packages import packages
+from .rules import ArchiveError
 from .status import changes, status
 from .upgrade import upgrade_self, upgrade_system
 
@@ -37,7 +38,7 @@ Setup
                            --runner-config FILE (repeat for each runner instance)
                            --timezone ZONE --locale LOCALE --yes --force --checkout-only
                            --yes also locks each AUR package at the AUR head without a review
-                           --snapshot DATE locks the Arch Linux Archive date (default: yesterday, UTC)
+                           --snapshot DATE locks the Arch Linux Archive date (default: the newest day before today)
                            --checkout-only creates the machine checkout without planning or deploying
                            --forma-input REF sets the Forma input of a new machine flake (default: main)
   install --repo URL [--yes]
@@ -46,7 +47,7 @@ Setup
 Deployment
   plan                     show what switch would change; changes nothing
   switch                   make Arch match the policy, then activate the home generation
-  upgrade system           review AUR changes, move arch.snapshot to yesterday, then switch and upgrade packages
+  upgrade system           review AUR changes, move arch.snapshot to the newest archived day, then switch and upgrade packages
                            without a terminal, AUR changes wait for forma upgrade aur
   upgrade self [--yes]     lock the newest commit of the checkout's Forma input, plan, then switch
   upgrade aur [--yes]      review each AUR change, then move aur.lock to the accepted heads; installs nothing
@@ -373,7 +374,7 @@ def main() -> int:
     except Usage:
         print_usage(sys.stderr)
         return 2
-    except Refusal as error:
+    except (Refusal, ArchiveError) as error:
         fail(str(error))
         return 2
     except FileNotFoundError as error:

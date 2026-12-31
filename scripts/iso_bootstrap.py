@@ -21,7 +21,14 @@ from pathlib import Path
 from typing import TypedDict, cast
 from urllib.parse import urlsplit
 
-from rules import NAME, SNAPSHOT, newest_snapshot, valid_date
+from rules import (
+    NAME,
+    SNAPSHOT,
+    ArchiveError,
+    newest_snapshot,
+    valid_date,
+    yesterday,
+)
 
 # scripts/install.sh reads this state and runs forma-continue
 # (bootstrap_state and continue_command).
@@ -326,13 +333,20 @@ def rank_mirrors() -> None:
 
 
 def installation_snapshot() -> str:
-    """The archive date of the base and of the first deployment: yesterday.
+    """The archive date of the base and of the first deployment: the
+    newest day before today that the archive holds.
 
     The VM test sets FORMA_TEST_SNAPSHOT to a locked date, so that its result
     changes only with a commit.
     """
-    newest = newest_snapshot()
-    date = os.environ.get("FORMA_TEST_SNAPSHOT", newest)
+    date = os.environ.get("FORMA_TEST_SNAPSHOT")
+    if date is None:
+        try:
+            return newest_snapshot()
+        except ArchiveError as error:
+            raise BootstrapError(str(error)) from None
+
+    newest = yesterday().isoformat()
     if not valid_date(date) or date > newest:
         raise BootstrapError(f"FORMA_TEST_SNAPSHOT needs a date up to {newest}")
 

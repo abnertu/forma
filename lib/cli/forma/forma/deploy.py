@@ -12,7 +12,7 @@ from .checkhealth import checkhealth
 from .common import now, revision, stage_without_commit
 from .highlight import pair
 from .machine import Machine, append_record, record_switch
-from .rules import SNAPSHOT, newest_snapshot
+from .rules import SNAPSHOT, newest_snapshot, yesterday
 
 FLAGS = {"plan": ["--plan"], "update": ["--update"], "uninstall": ["--uninstall"]}
 
@@ -48,16 +48,26 @@ def deploy(machine: Machine, mode: str) -> int:
 
 
 def advance_snapshot(machine: Machine) -> None:
-    """Move the locked Arch Linux Archive date in configuration.nix to yesterday.
+    """Move the locked Arch Linux Archive date in configuration.nix to the newest
+    day before today, in UTC, that the archive holds.
 
-    Yesterday, in UTC, is the newest date that the archive has completed. A
-    configuration without exactly one such line stays as it is.
+    A configuration without exactly one such line stays as it is.
     """
     path = machine.flake / "configuration.nix"
     text = path.read_text() if path.is_file() else ""
     found = SNAPSHOT.findall(text)
+    latest = yesterday().isoformat()
+    if len(found) != 1 or found[0][1] >= latest:
+        return
+
     date = newest_snapshot()
-    if len(found) != 1 or found[0][1] >= date:
+    if date != latest:
+        print(
+            f"The Arch Linux Archive has no packages of {latest}; its newest day is {date}",
+            file=sys.stderr,
+        )
+
+    if found[0][1] >= date:
         return
 
     path.write_text(SNAPSHOT.sub(rf"\g<1>{date}\g<3>", text))
