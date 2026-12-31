@@ -532,7 +532,7 @@ deploy repeat.log || {
   show repeat.log
   fail 'repeat deployment failed'
 }
-if grep -E 'converged: ' "$work/repeat.log" | grep -Ev 'converged: 0 files updated, 0 runtime actions' ||
+if grep -E 'converged: ' "$work/repeat.log" | grep -Ev 'converged: 0 files updated, 0 runtime actions|Home Manager converged: generation unchanged\.' ||
   grep -E '^updated /' "$work/repeat.log"; then
   fail 'repeat deployment was not quiet'
 fi

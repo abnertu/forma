@@ -341,23 +341,69 @@ class DeploymentTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertFalse((root / "args").exists())
 
-    def test_home_failure_preserves_exit_status_without_false_success(self):
+    def activate(self, *args, status=0, current=False, language="zh_TW"):
+        """Run home-switch with an activation that prints each kind of line."""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             activation = root / "activate"
             activation.write_text(
-                f"#!{shutil.which('bash')}\nprintf 'Activating Home Manager...\\n'\nexit 17\n"
+                f"#!{shutil.which('bash')}\n"
+                + "printf '%s\\n' 'Starting Home Manager activation'\n"
+                + "[[ $LANGUAGE == en ]] && printf '%s\\n' 'Activating linkGeneration'\n"
+                + "printf '%s\\n' \"installing 'home-manager-path'\" >&2\n"
+                + "printf '%s\\n' 'a line of an unknown form' >&2\n"
+                + f"exit {status}\n"
             )
             activation.chmod(0o755)
+            profile = root / "state/nix/profiles/home-manager"
+            profile.parent.mkdir(parents=True)
+            profile.symlink_to(root if current else root / "state")
             script = (
                 f"set -euo pipefail\nactivation_package={shlex.quote(directory)}\n"
                 + HOME
             )
             result = subprocess.run(
-                ["bash", "-c", script, "home"], capture_output=True, text=True
+                ["bash", "-c", script, "home", *args],
+                env={
+                    **os.environ,
+                    "XDG_STATE_HOME": str(root / "state"),
+                    "LANGUAGE": language,
+                },
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
             )
-            self.assertEqual(result.returncode, 17)
-            self.assertIn("Activating Home Manager...", result.stdout)
+            self.assertEqual(result.returncode, status, result.stdout)
+
+            return result.stdout.splitlines()
+
+    ROUTINE = (
+        "Starting Home Manager activation",
+        "Activating linkGeneration",
+        "installing 'home-manager-path'",
+    )
+
+    def test_home_success_shows_only_notable_lines_and_the_result(self):
+        for current, result in (
+            (False, "Home Manager converged: new generation."),
+            (True, "Home Manager converged: generation unchanged."),
+        ):
+            with self.subTest(current=current):
+                self.assertEqual(
+                    self.activate(current=current),
+                    ["a line of an unknown form", result],
+                )
+
+    def test_home_verbose_and_failure_show_the_whole_log(self):
+        whole = [*self.ROUTINE, "a line of an unknown form"]
+        self.assertEqual(
+            self.activate("--verbose", language="en")[:-1],
+            whole,
+        )
+        # The log follows the lines that were already on the terminal.
+        failed = self.activate(status=17)
+        self.assertEqual(failed[-len(whole) :], whole)
+        self.assertFalse([line for line in failed if "converged" in line])
 
 
 if __name__ == "__main__":

@@ -15,19 +15,24 @@ for argument in "$@"; do
       ;;
   esac
 done
-if ((plan)); then
-  # The generation profile points at the active activation package.
-  profile="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/home-manager"
-  active=$(readlink -f "$profile" 2>/dev/null || true)
-  if [[ $active == "$(readlink -f "$activation_package")" ]]; then
-    line='= Home Manager generation unchanged' style=2
-  else
-    line="~ Home Manager activates a new generation ($activation_package)" style=33
-  fi
+# The generation profile points at the active activation package.
+profile="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/home-manager"
+active=$(readlink -f "$profile" 2>/dev/null || true)
+unchanged=0
+[[ $active != "$(readlink -f "$activation_package")" ]] || unchanged=1
+# Print the line $2 in the style $1.
+styled_line() {
   if decorated 1 "${VERBOSE:+1}"; then
-    printf '\033[%sm%s\033[0m\n' "$style" "$line"
+    printf '\033[%sm%s\033[0m\n' "$1" "$2"
   else
-    printf '%s\n' "$line"
+    printf '%s\n' "$2"
+  fi
+}
+if ((plan)); then
+  if ((unchanged)); then
+    styled_line 2 '= Home Manager generation unchanged'
+  else
+    styled_line 33 "~ Home Manager activates a new generation ($activation_package)"
   fi
   exit 0
 fi
@@ -36,4 +41,38 @@ fi
 unset HOME_MANAGER_BACKUP_EXT HOME_MANAGER_BACKUP_OVERWRITE SKIP_SANITY_CHECKS
 # Home Manager activation requires USER; non-login shells may not set it.
 export USER="${USER:-$(id -un)}"
-exec "$activation_package/activate" --driver-version 0
+activate=("$activation_package/activate" --driver-version 0)
+if [[ -v DRY_RUN ]]; then
+  exec "${activate[@]}"
+elif [[ -v VERBOSE ]]; then
+  "${activate[@]}"
+else
+  # The progress lines of Home Manager and Nix. Each other line stays visible,
+  # so a warning in an unknown form is never hidden.
+  routine="^(Activating "
+  routine+="|Starting Home Manager activation\$"
+  routine+="|Creating new profile generation\$"
+  routine+="|No change so reusing latest profile generation\$"
+  routine+="|Cleaning up orphan links from "
+  routine+="|Creating home file links in "
+  routine+="|(replacing old|installing) 'home-manager-path'\$"
+  routine+="|building '/nix/store/[^']*-user-environment\.drv'\.\.\.\$)"
+  # The loop runs in this shell, so that the log outlives the pipe.
+  shopt -s lastpipe
+  log='' status=0
+  # Home Manager translates its lines. The list above holds the English ones.
+  LANGUAGE=en "${activate[@]}" 2>&1 | while IFS= read -r line || [[ -n $line ]]; do
+    log+=$line$'\n'
+    [[ $line =~ $routine ]] || printf '%s\n' "$line"
+  done || status=$?
+  if ((status)); then
+    heading 'Complete log of the failed Home Manager activation'
+    printf '%s' "$log"
+    exit "$status"
+  fi
+fi
+if ((unchanged)); then
+  styled_line 2 'Home Manager converged: generation unchanged.'
+else
+  styled_line 0 'Home Manager converged: new generation.'
+fi

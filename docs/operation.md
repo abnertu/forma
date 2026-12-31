@@ -195,9 +195,11 @@ A style never replaces a word, so plain output holds the same text.
 `NO_COLOR`, `TERM=dumb` and a non-empty `CI` disable the styles.
 Redirected output is plain. The `forma` command decides for stdout and stderr separately.
 A deployment prints its result lines plain if stdout or stderr is redirected, or in verbose mode.
-Nix, pacman, Home Manager and extensions choose their own colors.
+Nix, pacman and extensions choose their own colors. Home Manager does so with `--verbose`.
 
 Nix reports build progress. Deployment tracks running, finished, skipped and failed tasks. Deployment displays native tool output when necessary. Each of these selects plain logs: verbose mode, redirected stderr, `TERM=dumb`, a `NO_COLOR` value or a non-empty `CI`. Verbose mode reaches Nix, Home Manager and privileged adapters.
+
+The home stage hides the progress lines of a successful Home Manager activation. Each other line stays visible, so that you see a warning. A failure shows the complete log, and so does `--verbose`. The last line tells whether the home generation is new.
 
 Adapter failures report the command, exit code, stdout, stderr and partial timeout output. Secrets are redacted.
 
