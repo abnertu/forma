@@ -349,6 +349,9 @@ class RestoreCheckTests(unittest.TestCase):
         )
 
 
+LAUNCHER = "github:abnertu/forma/" + "c" * 40
+
+
 class NewMachineTests(unittest.TestCase):
     """forma-continue locks the AUR packages of a new machine before its plan."""
 
@@ -380,7 +383,20 @@ class NewMachineTests(unittest.TestCase):
         )
         launcher.chmod(0o755)
         nix = fake / "nix"
-        nix.write_text('#!/bin/sh\ntouch "$3/flake.lock"\n')
+        # `main` moved after the launcher was built. Only an override selects another commit.
+        nix.write_text(
+            f"#!{sys.executable}\n"
+            "import sys\n"
+            "from pathlib import Path\n"
+            "args, commit = sys.argv[1:], 'later main'\n"
+            "if '--override-input' in args:\n"
+            "    at = args.index('--override-input')\n"
+            "    name, commit = args[at + 1 : at + 3]\n"
+            "    assert name == 'forma'\n"
+            "    del args[at : at + 3]\n"
+            "assert args[:2] == ['flake', 'lock']\n"
+            "Path(args[2], 'flake.lock').write_text(commit)\n"
+        )
         nix.chmod(0o755)
         request = Request(
             user="fixture",
@@ -395,7 +411,12 @@ class NewMachineTests(unittest.TestCase):
         path = os.environ["PATH"]
         os.environ["PATH"] = f"{fake}:{path}"
         try:
-            new_machine(machine, request, [str(launcher)], "github:abnertu/forma")
+            new_machine(
+                machine,
+                request,
+                [str(launcher)],
+                {"flake": LAUNCHER, "machineInput": "github:abnertu/forma"},
+            )
         finally:
             os.environ["PATH"] = path
             calls = log.read_text().splitlines() if log.exists() else []
@@ -412,6 +433,10 @@ class NewMachineTests(unittest.TestCase):
             text=True,
         ).stdout.split()
         self.assertIn("aur.lock", tracked)
+
+    def test_a_new_machine_locks_the_commit_of_its_launcher(self):
+        machine, _ = self.create(0)
+        self.assertEqual((machine / "flake.lock").read_text(), LAUNCHER)
 
     def test_a_failed_lock_stops_before_the_machine_exists(self):
         with self.assertRaisesRegex(Exception, "run forma-continue") as raised:

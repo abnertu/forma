@@ -609,7 +609,9 @@ def require_running_kernel() -> None:
         )
 
 
-def new_machine(machine: Path, request: Request, launcher: list[str], ref: str) -> None:
+def new_machine(
+    machine: Path, request: Request, launcher: list[str], release: Release
+) -> None:
     machine.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(
         prefix=".nix-config-create-", dir=machine.parent
@@ -622,7 +624,7 @@ def new_machine(machine: Path, request: Request, launcher: list[str], ref: str) 
             "install",
             "--checkout-only",
             "--forma-input",
-            ref,
+            release["machineInput"],
             "--yes",
             "--user",
             request.user,
@@ -637,7 +639,16 @@ def new_machine(machine: Path, request: Request, launcher: list[str], ref: str) 
             "--snapshot",
             request.snapshot,
         )
-        run("nix", "flake", "lock", target)
+        # The input can name `main`, which can be later than this launcher.
+        run(
+            "nix",
+            "flake",
+            "lock",
+            "--override-input",
+            "forma",
+            release["flake"],
+            target,
+        )
         # A new machine locks its AUR packages at head before its first plan.
         try:
             run(*launcher, "--dir", target, "upgrade", "aur", "--yes")
@@ -685,7 +696,7 @@ def complete_setup(request: Request, home: Path) -> None:
         clone_machine(request, machine, home)
     else:
         if not (machine / "flake.nix").exists():
-            new_machine(machine, request, launcher, release["machineInput"])
+            new_machine(machine, request, launcher, release)
 
         check_machine(machine, request, home)
 
