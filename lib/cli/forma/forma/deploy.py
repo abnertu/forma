@@ -6,9 +6,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+from host_engine.output import Style, decorated, styled
+
 from .checkhealth import checkhealth
 from .common import now, revision, stage_without_commit
-from .highlight import Style, pair, styled
+from .highlight import pair
 from .machine import Machine, append_record, record_switch
 from .rules import SNAPSHOT, newest_snapshot
 
@@ -35,7 +37,9 @@ def deploy(machine: Machine, mode: str) -> int:
         record_switch(revision(machine.flake), artifact)
 
     if mode == "update":
-        heading = styled("After the update:", Style.HEADING, sys.stderr)
+        heading = styled(
+            "After the update:", Style.HEADING, color=decorated(sys.stderr)
+        )
         print(f"\n{heading}", file=sys.stderr)
         sys.stderr.flush()
         checkhealth(machine)

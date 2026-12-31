@@ -11,12 +11,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TextIO
 
+from host_engine.output import Style, decorated, styled
+
 from .aur import ReviewStopped, upgrade_aur
 from .checkhealth import checkhealth
 from .common import Refusal, Usage, config_home, on_nixos, revision
 from .deploy import deploy, forget
 from .generations import list_generations, rollback
-from .highlight import Style, fail, hints, name_commands, styled
+from .highlight import fail, hints, name_commands
 from .install import Installer
 from .machine import Machine, find_flake, record_switch
 from .packages import packages
@@ -94,9 +96,9 @@ def print_usage(stream: TextIO) -> None:
 
     def name(match: re.Match[str]) -> str:
         if match["section"]:
-            return styled(match["section"], Style.HEADING, stream)
+            return styled(match["section"], Style.HEADING, color=decorated(stream))
 
-        return "  " + styled(match["command"], Style.COMMAND, stream)
+        return "  " + styled(match["command"], Style.COMMAND, color=decorated(stream))
 
     print(hints(USAGE_NAME.sub(name, USAGE), stream), end="", file=stream)
 
@@ -154,7 +156,7 @@ def run(argv: list[str]) -> int:
 
     flake = find_flake(options.flake)
     if options.version:
-        version = styled(f"forma {VERSION}", Style.HEADING, sys.stdout)
+        version = styled(f"forma {VERSION}", Style.HEADING, color=decorated(sys.stdout))
         print(f"{version} ({revision(flake or Path('.'))})")
 
         return 0
@@ -225,7 +227,9 @@ def build(machine: Machine) -> int:
     if not artifact:
         raise Refusal("build returned no deployment path")
 
-    print(f"{styled('Built deployment', Style.GOOD, sys.stdout)}\n{artifact}")
+    print(
+        f"{styled('Built deployment', Style.GOOD, color=decorated(sys.stdout))}\n{artifact}"
+    )
 
     return 0
 

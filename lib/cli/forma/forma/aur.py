@@ -17,8 +17,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypedDict, cast
 
+from host_engine.output import RESET, Style, decorated, styled
+
 from .common import Refusal
-from .highlight import RESET, Style, decorated, hints, pair, styled, warn
+from .highlight import hints, pair, warn
 from .limited import EXPIRED, decoded, limited_run
 from .machine import Machine
 from .packages import ManifestError, load_manifest
@@ -524,7 +526,7 @@ def report_kept(name: str, old: dict[str, Entry], reason: str) -> None:
     """Say why the entry of `name` does not move."""
     state = "kept" if name in old else "not locked"
     print(
-        f"aur.lock: {shown(name)} {styled(state, Style.ATTENTION, sys.stderr)}: "
+        f"aur.lock: {shown(name)} {styled(state, Style.ATTENTION, color=decorated(sys.stderr))}: "
         f"{hints(shown(reason), sys.stderr)}",
         file=sys.stderr,
     )
@@ -653,7 +655,9 @@ def summarize(
 ) -> None:
     head = new[names[0]]
     maintainer = shown(head["maintainer"] or "none")
-    title = styled(f"review {shown(head['base'])}", Style.HEADING, sys.stderr)
+    title = styled(
+        f"review {shown(head['base'])}", Style.HEADING, color=decorated(sys.stderr)
+    )
     print(f"aur.lock: {title}, maintainer {maintainer}", file=sys.stderr)
     for name in names:
         entry, previous = new[name], old.get(name)
@@ -667,7 +671,11 @@ def summarize(
             file=sys.stderr,
         )
 
-    risks = styled(", ".join(found), Style.ATTENTION, sys.stderr) if found else "none"
+    risks = (
+        styled(", ".join(found), Style.ATTENTION, color=decorated(sys.stderr))
+        if found
+        else "none"
+    )
     print(f"  flags: {risks}", file=sys.stderr)
 
 
@@ -821,7 +829,7 @@ def whole(clone: Path, head: str) -> str:
     for record in filter(None, listed.split(b"\0")):
         meta, _, path = record.partition(b"\t")
         kind, obj = meta.split()[1:3]
-        title = styled(f"==> {shown(path)}", Style.HEADING, sys.stderr)
+        title = styled(f"==> {shown(path)}", Style.HEADING, color=decorated(sys.stderr))
         if kind != b"blob":
             out.append(f"{title} ({shown(kind)})\n")
             continue
@@ -870,7 +878,7 @@ def styled_diff(text: str) -> str:
             header = False
 
         style = Style.STRONG if header else styles.get(line[:1])
-        out.append(styled(line, style, sys.stderr) if style else line)
+        out.append(styled(line, style, color=decorated(sys.stderr)) if style else line)
 
     return "\n".join(out)
 
@@ -895,7 +903,7 @@ def ask(show: Callable[[], None], rejectable: bool) -> str:
     """`accept`, `skip` or `reject`; ReviewStopped on quit or end of input."""
     question = re.sub(
         r"(?<=\[)[a-z](?=\])",
-        lambda letter: styled(letter[0], Style.COMMAND, sys.stderr),
+        lambda letter: styled(letter[0], Style.COMMAND, color=decorated(sys.stderr)),
         QUESTION,
     )
     while True:

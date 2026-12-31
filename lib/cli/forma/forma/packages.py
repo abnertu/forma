@@ -11,9 +11,10 @@ import sys
 from dataclasses import dataclass
 from typing import TypedDict, cast
 
+from host_engine.output import Style, decorated, styled
+
 from .common import ROOT, Refusal, on_nixos, query
 from .generations import profile
-from .highlight import Style, styled
 from .machine import Machine
 
 MANAGERS = {
@@ -258,13 +259,13 @@ def styled_state(line: str, state: str) -> str:
     if style is None:
         return line
 
-    return line.removesuffix(state) + styled(state, style, sys.stdout)
+    return line.removesuffix(state) + styled(state, style, color=decorated(sys.stdout))
 
 
 def print_heading(title: str, count: int) -> None:
     """Print the heading of a section; an empty section steps back."""
     style = Style.HEADING if count else Style.QUIET
-    print("\n" + styled(f"{title} ({count})", style, sys.stdout))
+    print("\n" + styled(f"{title} ({count})", style, color=decorated(sys.stdout)))
 
 
 def packages(machine: Machine, *, as_json: bool = False) -> int:
@@ -297,7 +298,7 @@ def packages(machine: Machine, *, as_json: bool = False) -> int:
         for row in rows
     ]
     header, *body = table(records)
-    print(styled(header, Style.HEADING, sys.stdout))
+    print(styled(header, Style.HEADING, color=decorated(sys.stdout)))
     print("\n".join(map(styled_state, body, [record[-1] for record in records[1:]])))
     # Unmanaged and duplicate packages compare pacman state, which NixOS lacks.
     if on_nixos():

@@ -70,7 +70,7 @@
       machine = mkFlake { modules = [ fixture ]; };
       machinePackages = machine.packages.${system};
       home = machine.homeConfigurations."fixture@fixture";
-      forma = import ./lib/cli/forma { inherit lib pkgs; };
+      forma = import ./lib/cli/forma { inherit lib pkgs hostEngine; };
       runnerFixture = import ./modules/gitlab-runner/tests/integration.nix {
         inherit inputs pkgs adapterPython;
       };
@@ -255,6 +255,7 @@
           builtins.toJSON machine.lib.packageManifest
         );
         homeGeneration = home.activationPackage;
+        inherit hostEngine;
       })
       // (import ./platforms/arch/checks.nix {
         inherit pkgs adapterPython inputs;

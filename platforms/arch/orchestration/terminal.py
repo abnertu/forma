@@ -92,11 +92,8 @@ class Runner:
         self.refresh.start()
 
     def styled(self, text: str, kind: str) -> str:
-        """Each line of `text` in the plan style of `kind`, on a terminal."""
-        return "\n".join(
-            styled(line, STYLES[kind], color=self.color and bool(line))
-            for line in text.split("\n")
-        )
+        """`text` in the plan style of `kind`, on a terminal."""
+        return styled(text, STYLES[kind], color=self.color)
 
     def say(self, line: str, *, error: bool = False) -> None:
         """Print one line, to stderr when `error` is set."""

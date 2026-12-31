@@ -7,16 +7,18 @@
   # The fixture's package manifest and home generation, for the forma CLI.
   packageManifest,
   homeGeneration,
+  hostEngine,
 }:
 {
   forma-cli =
     let
-      forma = import ../lib/cli/forma { inherit lib pkgs; };
+      forma = import ../lib/cli/forma { inherit lib pkgs hostEngine; };
     in
     pkgs.runCommand "forma-cli"
       {
         nativeBuildInputs = [
-          pkgs.python3
+          # One test runs the modules of forma with this interpreter.
+          (pkgs.python3.withPackages (_: [ hostEngine ]))
           pkgs.bash
           pkgs.git
           pkgs.zsh

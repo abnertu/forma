@@ -83,11 +83,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798709053,
-        "narHash": "sha256-XXwuSiQfQy/ay1LeHws/SxiQ9mKdCFUQOj/4se9I48s=",
+        "lastModified": 1798723623,
+        "narHash": "sha256-NdK76UU+TIp6SWFPz7ktc83sPauvUM+cInLA35ATzbs=",
         "owner": "abnertu",
         "repo": "host-engine",
-        "rev": "00221d52341d3baf3e832848100b6ad6873ff053",
+        "rev": "b85a5bf17d3e475e00eb51a9b042f67e47bee74c",
         "type": "github"
       },
       "original": {

@@ -1,6 +1,10 @@
 # The operator command. It addresses any machine flake through #deployment, so
 # the home generation that installs it does not depend on the deployment.
-{ lib, pkgs }:
+{
+  lib,
+  pkgs,
+  hostEngine,
+}:
 let
   python = pkgs.python3;
   version = lib.trim (builtins.readFile ../../../VERSION);
@@ -36,7 +40,10 @@ let
       substituteInPlace "$package/install.py" --subst-var-by runner-public-files ${runnerPublicFiles}
     ''
   );
-  environment = python.withPackages (_: [ package ]);
+  environment = python.withPackages (_: [
+    package
+    hostEngine
+  ]);
 in
 pkgs.runCommand "forma"
   {

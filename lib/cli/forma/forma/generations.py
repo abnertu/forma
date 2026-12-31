@@ -14,8 +14,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+from host_engine.output import Style, decorated, styled
+
 from .common import ROOT, Usage, on_nixos, state_home
-from .highlight import Style, fail, styled
+from .highlight import fail
 
 GENERATION_LINK = re.compile(r"home-manager-(\d+)-link")
 
@@ -89,7 +91,11 @@ def list_generations() -> int:
         when = datetime.datetime.fromtimestamp(system_link(number).lstat().st_mtime)
         marker = "*" if number == current else " "
         line = f"{marker} {number:4}  {when.strftime('%F %T')}"
-        print(styled(line, Style.STRONG, sys.stdout) if number == current else line)
+        print(
+            styled(line, Style.STRONG, color=decorated(sys.stdout))
+            if number == current
+            else line
+        )
 
     return 0
 

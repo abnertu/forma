@@ -17,7 +17,8 @@ let
   hostName = config.networking.hostname.name;
   deploymentName = "${hostName}-${config.role}";
   homeConfigurationName = "${config.deployment.username}@${hostName}";
-  forma = import ../lib/cli/forma { inherit lib pkgs; };
+  hostEngine = inputs.host-engine.packages.${system}.host-engine;
+  forma = import ../lib/cli/forma { inherit lib pkgs hostEngine; };
   adapterPython = inputs.host-engine.packages.${system}.adapterPython;
   homeConfigurations = lib.mapAttrs' (
     username: _:

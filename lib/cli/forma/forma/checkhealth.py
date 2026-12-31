@@ -17,11 +17,13 @@ from typing import cast
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
+from host_engine.output import Style, decorated, styled
+
 from . import guest
 from .aur import lock_path, read_lock, vercmp
 from .common import ROOT, Refusal, config_home, on_nixos, pending_work, query, revision
 from .generations import current_generation, link
-from .highlight import Style, hints, styled
+from .highlight import hints
 from .machine import Machine, last_switch
 from .packages import ManifestError, State, duplicates, load_manifest
 
@@ -89,7 +91,9 @@ def checkhealth(machine: Machine) -> int:
         )
         text = hints(finding.problem or finding.fine, sys.stdout)
         padding = " " * (5 - len(state))
-        print(f"{styled(state, style, sys.stdout)}{padding} {finding.label:<9} {text}")
+        print(
+            f"{styled(state, style, color=decorated(sys.stdout))}{padding} {finding.label:<9} {text}"
+        )
 
     return 1 if problems else 0
 
