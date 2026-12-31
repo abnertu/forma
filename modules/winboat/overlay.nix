@@ -11,19 +11,21 @@ final: _prev:
 let
   pkgs = inputs.nixpkgs-unstable.legacyPackages.${final.stdenv.hostPlatform.system};
   inherit (pkgs) lib;
-  # The Electron that nixpkgs builds WinBoat with, so that the pinned recipe
-  # never holds one without support.
-  electron = lib.head (
-    lib.filter (lib.hasPrefix "electron") (
-      lib.attrNames (
-        lib.functionArgs (import "${inputs.nixpkgs-unstable}/pkgs/by-name/wi/winboat/package.nix")
-      )
-    )
-  );
+  electronArgument =
+    file:
+    lib.head (lib.filter (lib.hasPrefix "electron") (lib.attrNames (lib.functionArgs (import file))));
+  # An unchanged copy of the recipe of nixpkgs, pinned so that a new WinBoat
+  # waits for the patches of Nacre and blocks no lock update. Update Flake Lock
+  # copies a new release to a branch. Change the package here, never the copy.
   recipe = pkgs.callPackage ./recipe/package.nix {
     inherit freerdp;
-    electron = pkgs.${electron};
+    # The Electron that nixpkgs builds WinBoat with today, so that the copy
+    # never holds one without support.
+    ${electronArgument ./recipe/package.nix} =
+      pkgs.${electronArgument "${inputs.nixpkgs-unstable}/pkgs/by-name/wi/winboat/package.nix"};
   };
+  # nixpkgs can remove a maintainer whom the pinned copy still names.
+  withoutMaintainers = meta: removeAttrs meta [ "maintainers" ];
   upstreamVersion = recipe.version;
   # WinBoat pushes its guest server to an existing guest when this version
   # changes, so the suffix follows the patch of that server.
@@ -134,9 +136,14 @@ in
     inherit version;
     # The recipe derives the source tag from `version`.
     inherit (recipe) src;
+    passthru = old.passthru // {
+      upstream = recipe;
+    };
+    meta = withoutMaintainers old.meta;
     # `patches` does not reach this separate Go build.
     guest-server = old.guest-server.overrideAttrs (server: {
       patches = (server.patches or [ ]) ++ [ ./guest-server-clock.patch ];
+      meta = withoutMaintainers server.meta;
     });
     patches = (old.patches or [ ]) ++ [
       ./guest-credentials.patch

@@ -1,10 +1,6 @@
-# The recipe of nixpkgs, pinned here so that a new WinBoat waits for the patches
-# of Nacre and blocks no lock update. To adopt a release, copy package.nix and
-# guest-server.nix of nixpkgs again. Keep the `electron` argument, because
-# overlay.nix supplies it, leave out the maintainers, and rebase the patches.
 {
   lib,
-  electron,
+  electron_43,
   zip,
   makeWrapper,
   udev,
@@ -20,6 +16,9 @@
   nix-update-script,
 }:
 
+let
+  electron = electron_43;
+in
 buildNpmPackage (finalAttrs: {
   pname = "winboat";
   version = "0.9.2";
@@ -52,7 +51,7 @@ buildNpmPackage (finalAttrs: {
     winboat = finalAttrs.finalPackage;
   };
   passthru = {
-    inherit (finalAttrs) guest-server;
+    guest-server = finalAttrs.guest-server;
     updateScript = nix-update-script {
       extraArgs = [
         "--subpackage"
@@ -120,6 +119,9 @@ buildNpmPackage (finalAttrs: {
     homepage = "https://github.com/winboat-org/winboat";
     changelog = "https://github.com/winboat-org/winboat/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
+      rexies
+    ];
     platforms = [ "x86_64-linux" ];
   };
 })

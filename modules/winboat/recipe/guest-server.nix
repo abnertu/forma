@@ -31,12 +31,18 @@ buildGoModule.override { inherit go; } {
     "-X main.CommitHash=${winboat.src.rev}"
   ];
 
+  __structuredAttrs = true;
+
   meta = {
     mainProgram = "winboat-server.exe";
     description = "Guest server for winboat";
     homepage = "https://github.com/TibixDev/winboat";
     changelog = "https://github.com/TibixDev/winboat/releases/tag/v${winboat.version}";
     license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
+      rexies
+      ppom
+    ];
     platforms = [ "x86_64-windows" ];
   };
 }

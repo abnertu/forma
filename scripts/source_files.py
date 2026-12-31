@@ -270,6 +270,13 @@ LANGUAGES = (
 )
 
 
+COPIED = (
+    # The recipe of nixpkgs. Update Flake Lock copies the whole directory, so a
+    # new file there needs no decision. statix.toml excludes it too.
+    "modules/winboat/recipe/*",
+)
+"""Unchanged copies of the files of another project. No tool reads them."""
+
 WITHOUT_TOOL = (
     # `just check-hyprland` runs stylua and luacheck.
     "modules/hyprland/*.lua",
@@ -307,7 +314,7 @@ WITHOUT_TOOL = (
 
 def uncovered(paths: list[str]) -> list[str]:
     """The files without a decision and the patterns without a file."""
-    patterns = [*WITHOUT_TOOL]
+    patterns = [*WITHOUT_TOOL, *COPIED]
     for language in LANGUAGES:
         patterns += language.patterns + language.excluded + language.generated
 
@@ -377,6 +384,7 @@ def main() -> int:
     limits = [below(root, path) for path in arguments.paths]
     os.chdir(root)
     paths = sorted({file for limit in limits or ["."] for file in listed_files(limit)})
+    own = [path for path in paths if not matches(path, COPIED)]
     languages = [
         language
         for language in LANGUAGES
@@ -384,7 +392,7 @@ def main() -> int:
     ]
 
     def run(language: Language) -> list[Result]:
-        files = language.select(paths, mode)
+        files = language.select(own, mode)
 
         # In order, because two formatters can write one file.
         return [tool(files) for tool in language.tools(mode)] if files else []
