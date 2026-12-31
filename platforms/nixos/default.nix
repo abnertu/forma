@@ -66,7 +66,7 @@ in
 
   apps.${system} = common.apps {
     inherit deployment;
-    nacreDescription = "Plan, switch and inspect this machine";
+    formaDescription = "Plan, switch and inspect this machine";
     deploymentDescription = "Switch to ${deploymentName}";
   };
 

@@ -13,7 +13,7 @@ Read the herdr-compose README to add a `process-compose.yaml` to a project and t
 
 ## Configuration
 
-Nacre links `~/.config/herdr/config.toml` as a read-only file. The Herdr settings screen cannot save to it. To change it, supply your own file:
+Forma links `~/.config/herdr/config.toml` as a read-only file. The Herdr settings screen cannot save to it. To change it, supply your own file:
 
 ```nix
 # homes/alice/home.nix
@@ -39,7 +39,7 @@ The default trigger key of fcitx5 is also `ctrl+space`. If fcitx5 takes the pref
 
 ### Remote Control label
 
-The sidebar row of a Claude Code agent shows the pane token `rc` after the agent name. Nacre supplies no reporter for this token. Without a report, the row shows only the agent name.
+The sidebar row of a Claude Code agent shows the pane token `rc` after the agent name. Forma supplies no reporter for this token. Without a report, the row shows only the agent name.
 
 To set the token, run this command in the pane, for example from the status line script of Claude Code:
 

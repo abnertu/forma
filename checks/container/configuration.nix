@@ -23,23 +23,23 @@
   # Files under /etc that the withdrawal generation removes again.
   # A binary file, a link, and a link over an operator link that the
   # script creates for the login user and group wheel; withdrawal restores it.
-  environment.etc."nacre-container-blob.bin".source = ./blob.bin;
-  environment.etc."nacre-container-link".target = "/usr/share/zoneinfo/UTC";
+  environment.etc."forma-container-blob.bin".source = ./blob.bin;
+  environment.etc."forma-container-link".target = "/usr/share/zoneinfo/UTC";
   # A system account from systemd-sysusers, and a file of its group.
-  users.groups.nacre-svc = { };
-  users.systemUsers.nacre-svc.group = "nacre-svc";
-  environment.etc."nacre-container-svc.conf" = {
+  users.groups.forma-svc = { };
+  users.systemUsers.forma-svc.group = "forma-svc";
+  environment.etc."forma-container-svc.conf" = {
     text = "owned by a system group\n";
-    group = "nacre-svc";
+    group = "forma-svc";
     mode = "0640";
   };
-  environment.etc."nacre-container-adopted" = {
+  environment.etc."forma-container-adopted" = {
     target = "/usr/share/zoneinfo/Asia/Taipei";
     adopt = true;
   };
   # An authored service: real systemd must load, enable and start it.
-  systemd.services.nacre-demo = {
-    description = "Nacre container demo";
+  systemd.services.forma-demo = {
+    description = "Forma container demo";
     serviceConfig.ExecStart = "/usr/bin/sleep infinity";
     wantedBy = [ "multi-user.target" ];
   };

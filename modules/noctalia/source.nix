@@ -1,7 +1,7 @@
 # The patched Noctalia source of both platforms. source.json holds the pin, and
 # scripts/update_patched.py moves it to each release of Arch:
 #
-# - version, hash: the upstream tag and its source. Nacre pins them itself, so
+# - version, hash: the upstream tag and its source. Forma pins them itself, so
 #   the version does not wait for nixpkgs.
 # - archEpoch: the epoch of the Arch package.
 # - archRelease: the Arch package release that the patched package follows.

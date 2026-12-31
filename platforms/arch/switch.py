@@ -22,8 +22,8 @@ from nix_adapter import Progress
 from nix_adapter.cli import OPTIONAL_NOT_READY
 from nix_adapter.plan import styled
 
-# nacre owns the module; the package keeps the layout of the repository.
-sys.path.append(str(Path(__file__).resolve().parents[2] / "lib/cli/nacre/nacre"))
+# forma owns the module; the package keeps the layout of the repository.
+sys.path.append(str(Path(__file__).resolve().parents[2] / "lib/cli/forma/forma"))
 sys.path.append(str(Path(__file__).resolve().parent))
 
 from orchestration.config import Config, Group
@@ -173,7 +173,7 @@ class Switch(PatchedBuilds):
                 if upgrades:
                     self.plan_line(
                         "~",
-                        f"{upgrades} repository package upgrades available (installed by nacre upgrade system)",
+                        f"{upgrades} repository package upgrades available (installed by forma upgrade system)",
                     )
 
             if self.kernel_replaced():
@@ -312,7 +312,7 @@ class Switch(PatchedBuilds):
         nix = self.nix_version()
         self.root_command("pacman", *transaction)
         # The old daemon cannot load the replaced libraries. Restart it before
-        # any stop, because nacre evaluates the checkout after a failure too.
+        # any stop, because forma evaluates the checkout after a failure too.
         if self.nix_version() != nix:
             self.root_command("systemctl", "try-restart", "nix-daemon.service")
 
@@ -399,7 +399,7 @@ def check_lock_entries(config: Config) -> None:
         ):
             raise Failure(
                 f"the aur.lock entry of {name} is malformed; restore it from Git "
-                "or remove it and run nacre upgrade aur"
+                "or remove it and run forma upgrade aur"
             )
 
 

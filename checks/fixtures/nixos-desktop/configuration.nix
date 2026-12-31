@@ -9,7 +9,7 @@
   # The VM test would compile the patched Noctalia; its evaluation stays covered.
   desktop.noctalia.patch = false;
   users.users.fixture.homeModules = [ ./home.nix ];
-  # A font and a fcitx5 addon that no Nacre inventory or catalog entry names.
+  # A font and a fcitx5 addon that no Forma inventory or catalog entry names.
   packages.ttf-hack.nix = "hack-font";
   packages.fcitx5-hangul = { };
 }

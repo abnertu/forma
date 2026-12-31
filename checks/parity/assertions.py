@@ -36,17 +36,17 @@ SSHD_SETTINGS = [
 
 CHECKS = {
     "first": [
-        ("the /etc file is declared", "grep -qx parity /etc/nacre-parity.conf"),
+        ("the /etc file is declared", "grep -qx parity /etc/forma-parity.conf"),
         (
             "the authored service runs",
-            "systemctl is-active --quiet nacre-parity.service",
+            "systemctl is-active --quiet forma-parity.service",
         ),
         (
             "the sysctl key holds its value",
             'test "$(sysctl -n net.ipv4.tcp_fin_timeout)" = 37',
         ),
-        ("the system account exists", "getent passwd nacre-parity >/dev/null"),
-        ("the system group exists", "getent group nacre-parity >/dev/null"),
+        ("the system account exists", "getent passwd forma-parity >/dev/null"),
+        ("the system group exists", "getent group forma-parity >/dev/null"),
         (
             "the firewall accepts the port",
             "nft list chain inet nix-config input | grep -q 'tcp dport 8090 accept'",
@@ -65,23 +65,23 @@ CHECKS = {
         ("the GC service removes old generations", GC_COMMAND),
     ],
     "second": [
-        ("the /etc file goes away", "! test -e /etc/nacre-parity.conf"),
+        ("the /etc file goes away", "! test -e /etc/forma-parity.conf"),
         (
             "the authored service stops",
-            "! systemctl is-active --quiet nacre-parity.service",
+            "! systemctl is-active --quiet forma-parity.service",
         ),
         (
             "the unit file goes away",
-            "! test -e /etc/systemd/system/nacre-parity.service",
+            "! test -e /etc/systemd/system/forma-parity.service",
         ),
         (
-            "the sysctl key returns to its value before Nacre",
+            "the sysctl key returns to its value before Forma",
             f'test "$(sysctl -n net.ipv4.tcp_fin_timeout)" = {FIN_TIMEOUT_BEFORE}',
         ),
-        ("the system account stays", "getent passwd nacre-parity >/dev/null"),
+        ("the system account stays", "getent passwd forma-parity >/dev/null"),
         (
             "the system account cannot log in",
-            "getent shadow nacre-parity | cut -d: -f2 | grep -q '^!'",
+            "getent shadow forma-parity | cut -d: -f2 | grep -q '^!'",
         ),
         (
             "the firewall port is closed",

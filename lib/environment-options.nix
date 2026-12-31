@@ -15,7 +15,7 @@ let
         enable = mkOption {
           type = types.bool;
           default = true;
-          description = "Whether Nacre writes this file. A disabled entry is withdrawn like a removed one.";
+          description = "Whether Forma writes this file. A disabled entry is withdrawn like a removed one.";
         };
         text = mkOption {
           type = types.nullOr types.str;
@@ -25,7 +25,7 @@ let
         source = mkOption {
           type = types.nullOr (types.either types.path types.str);
           default = null;
-          description = "Store file whose bytes Nacre copies, in place of `text`. It may be binary.";
+          description = "Store file whose bytes Forma copies, in place of `text`. It may be binary.";
         };
         target = mkOption {
           type = types.nullOr types.str;
@@ -47,8 +47,8 @@ let
           type = types.bool;
           default = false;
           description = ''
-            Whether Nacre replaces an existing file that differs and that it does not record.
-            Nacre saves the original and restores it when the entry goes away.
+            Whether Forma replaces an existing file that differs and that it does not record.
+            Forma saves the original and restores it when the entry goes away.
           '';
         };
         kind = mkOption {

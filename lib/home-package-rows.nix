@@ -1,7 +1,7 @@
 # The package manifest rows that come from the homes, shared by both
-# platforms: `homesOf` for the registry's Home Manager rows, Nacre's own home
+# platforms: `homesOf` for the registry's Home Manager rows, Forma's own home
 # packages as required rows, and the packages that a home installs outside
-# Nacre's entries, such as those of Home Manager programs, as `home` rows.
+# Forma's entries, such as those of Home Manager programs, as `home` rows.
 {
   lib,
   homeConfigurations,
@@ -10,7 +10,7 @@
   resolvedPackages,
 }:
 let
-  homeOf = username: homeConfigurations."${username}@${hostName}".config.nacre;
+  homeOf = username: homeConfigurations."${username}@${hostName}".config.forma;
   listed = lib.mapAttrs (username: _: (homeOf username).packages) users;
   unlisted = lib.mapAttrs (username: _: (homeOf username).homePackages) users;
   nixRow = name: owner: kind: homes: {

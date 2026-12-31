@@ -2,11 +2,11 @@
 # container test deploys it after the full one and checks the host returns.
 { lib, ... }:
 {
-  systemd.services.nacre-demo.enable = false;
-  environment.etc."nacre-container-blob.bin".enable = false;
-  environment.etc."nacre-container-link".enable = false;
-  environment.etc."nacre-container-adopted".enable = false;
-  environment.etc."nacre-container-svc.conf".enable = false;
+  systemd.services.forma-demo.enable = false;
+  environment.etc."forma-container-blob.bin".enable = false;
+  environment.etc."forma-container-link".enable = false;
+  environment.etc."forma-container-adopted".enable = false;
+  environment.etc."forma-container-svc.conf".enable = false;
   users.systemUsers = lib.mkForce { };
   users.groups = lib.mkForce { };
   services.journald.enable = false;

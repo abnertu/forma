@@ -1,19 +1,19 @@
-# Repository checks: the nacre CLI, deployment ordering, the deployment wrapper's interface and the Justfile.
+# Repository checks: the forma CLI, deployment ordering, the deployment wrapper's interface and the Justfile.
 {
   pkgs,
   lib,
   archDeployment,
   deploymentName,
-  # The fixture's package manifest and home generation, for the nacre CLI.
+  # The fixture's package manifest and home generation, for the forma CLI.
   packageManifest,
   homeGeneration,
 }:
 {
-  nacre-cli =
+  forma-cli =
     let
-      nacre = import ../lib/cli/nacre { inherit lib pkgs; };
+      forma = import ../lib/cli/forma { inherit lib pkgs; };
     in
-    pkgs.runCommand "nacre-cli"
+    pkgs.runCommand "forma-cli"
       {
         nativeBuildInputs = [
           pkgs.python3
@@ -24,10 +24,10 @@
         ];
       }
       ''
-        NACRE_FIXTURE_MANIFEST=${packageManifest} NACRE_FIXTURE_GENERATION=${homeGeneration} \
-          NACRE_FIXTURE_GUEST=${../modules/winboat/tests/guest-result.json} \
-          python ${../lib/cli/nacre/tests/test_nacre.py} ${nacre}/bin/nacre ${../lib/cli/nacre/nacre}
-        python ${../lib/cli/nacre/tests}/test_completions.py ${nacre}
+        FORMA_FIXTURE_MANIFEST=${packageManifest} FORMA_FIXTURE_GENERATION=${homeGeneration} \
+          FORMA_FIXTURE_GUEST=${../modules/winboat/tests/guest-result.json} \
+          python ${../lib/cli/forma/tests/test_forma.py} ${forma}/bin/forma ${../lib/cli/forma/forma}
+        python ${../lib/cli/forma/tests}/test_completions.py ${forma}
         touch "$out"
       '';
   install-iso-guard =
@@ -40,7 +40,7 @@
         ];
       }
       ''
-        python ${../scripts}/tests/test_install_iso.py ${../lib/cli/nacre/nacre} ${../scripts}/install.sh
+        python ${../scripts}/tests/test_install_iso.py ${../lib/cli/forma/forma} ${../scripts}/install.sh
         touch "$out"
       '';
   update-scripts =

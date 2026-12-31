@@ -117,7 +117,7 @@ jobs:
       - name: Verify ISO Provisioning, Boot, and Recovery
         env:
           # The guest's flake locking queries the GitHub API; unauthenticated calls hit its rate limit.
-          NACRE_TEST_GITHUB_TOKEN: ${{ github.token }}
+          FORMA_TEST_GITHUB_TOKEN: ${{ github.token }}
           MODE: ${{ matrix.mode }}
           PATCHED_NOCTALIA: ${{ inputs.patched_noctalia }}
           LIMIT: ${{ matrix.limit }}

@@ -27,26 +27,26 @@ ISO_SHA256 = "01bcdcf01af2f7d58f2794899c834770d25c9bfc945bd092b32bb66672a4a216"
 ISO_BOOT = "arch/boot/x86_64"
 ISO_OPTIONS = "archisobasedir=arch archisosearchuuid=2026-11-01-08-42-25-00"
 USER = "fixture"
-PASSWORD = "nacre-disposable-guest-only"
+PASSWORD = "forma-disposable-guest-only"
 GIT_AUTH = "Basic " + base64.b64encode(f"{USER}:{PASSWORD}".encode()).decode()
 RESTORE_CORE_VERSION = "0.0.710"
 # An optional GitHub token for the guest's Nix, so flake locking in CI is not
 # rate limited. QEMU passes it as a fw_cfg file: it never reaches a command
 # line or the serial log.
-TOKEN_ENV = "NACRE_TEST_GITHUB_TOKEN"
-TOKEN_NAME = "opt/nacre/github-token"
+TOKEN_ENV = "FORMA_TEST_GITHUB_TOKEN"
+TOKEN_NAME = "opt/forma/github-token"
 # The guest memory and the limit of the first deployment, in MB and seconds,
 # without and with the patched Noctalia build.
 MEMORY = {False: 4096, True: 6144}
 DEPLOYMENT_LIMIT = {False: 2700, True: 4500}
-# The guest's launcher archive, whose release.json names the Nacre source.
+# The guest's launcher archive, whose release.json names the Forma source.
 LAUNCHER = "/var/lib/nix-config/bootstrap/launcher.pyz"
 # The tries and the wait in seconds of the source prefetch. Three runs lost
 # api.github.com for more than 1 s and less than 46 minutes.
 PREFETCH_TRIES, PREFETCH_WAIT = 6, 30
 # The limit in seconds of each command of a download diagnosis.
 DIAGNOSIS_LIMIT = 20
-FINISHED = b"NACRE_RESUME_EXIT"
+FINISHED = b"FORMA_RESUME_EXIT"
 # One state of a pacman progress bar, with the end of its line.
 PROGRESS_BAR = re.compile(rb"[^\r\n]*\[[#oCc -]*\] +\d+%[^\r\n]*[\r\n]*")
 ESCAPE = re.compile(rb"\x1b\[[0-9;?]*[A-Za-z]")
@@ -60,11 +60,11 @@ LOST_NETWORK = re.compile(
     + rb": (?:[^\r\n]*?\((?:6|7|28|35|52|55|56)\) [^\r\n]*"
     + rb"|HTTP error 200 \(curl error: Transferred a partial file\))"
     + rb"\s+error: Command [^\r\n]* returned non-zero exit status 1\."
-    + rb"\s+The installation is not complete\. Run nacre-continue again\."
+    + rb"\s+The installation is not complete\. Run forma-continue again\."
     + rb"\s+"
     + FINISHED
 )
-# Nix 2.36 does not try a connection again that timed out. So nacre-continue
+# Nix 2.36 does not try a connection again that timed out. So forma-continue
 # stops, and the operator runs it again. The test does so this many times in a
 # case.
 MAX_REPEATS = 2
@@ -104,7 +104,7 @@ class Network:
 
 
 class ResumeEnded(RuntimeError):
-    """nacre-continue ended before the text that the test waits for."""
+    """forma-continue ended before the text that the test waits for."""
 
     def __init__(self, message, transcript):
         super().__init__(
@@ -167,7 +167,7 @@ def diagnose_download(guest, transcript, finished=False):
 
 
 def prefetch_command(archive, tries, wait):
-    """The shell command that fetches the Nacre flake of ARCHIVE's release.json.
+    """The shell command that fetches the Forma flake of ARCHIVE's release.json.
 
     It fetches the source with every input of its lock file. It makes up to TRIES
     tries, WAIT s apart, and prints the number of the try that succeeded."""
@@ -180,14 +180,14 @@ def prefetch_command(archive, tries, wait):
         f"ref=$(python3 -c {shlex.quote(read)} {shlex.quote(str(archive))}) && try=1 && "
         f'until nix flake archive --no-update-lock-file "$ref"; do '
         f'if [ "$try" -ge {tries} ]; then exit 1; fi; sleep {wait}; try=$((try + 1)); done && '
-        "printf '\\n%s%s:%s\\n' NACRE_PREFETCH_ TRY \"$try\""
+        "printf '\\n%s%s:%s\\n' FORMA_PREFETCH_ TRY \"$try\""
     )
 
 
 def prefetch_sources(guest):
-    """Fetch the launcher's Nacre flake and its inputs, before the first use.
+    """Fetch the launcher's Forma flake and its inputs, before the first use.
 
-    The restored machine locks the same inputs. Its own Nacre source comes from
+    The restored machine locks the same inputs. Its own Forma source comes from
     the runner. From here on the guest cannot reach the GitHub API, so an input
     that this fetch misses fails each run, not only the run that loses GitHub."""
     command = prefetch_command(LAUNCHER, PREFETCH_TRIES, PREFETCH_WAIT)
@@ -198,7 +198,7 @@ def prefetch_sources(guest):
         diagnose_download(guest, error.transcript, finished=True)
         raise
 
-    tries = re.findall(rb"NACRE_PREFETCH_TRY:([0-9]+)", transcript)
+    tries = re.findall(rb"FORMA_PREFETCH_TRY:([0-9]+)", transcript)
     if not tries:
         raise RuntimeError(f"Expected the prefetch try\n{log_tail(transcript)}")
 
@@ -395,8 +395,8 @@ def release_fixture(repo, public, port, release_asset=None):
 
         flake = machine / "flake.nix"
         flake.write_text(
-            '{ inputs.nacre.url = "' + host_ref + '"; '
-            "outputs = { nacre, ... }: nacre.lib.mkFlake { modules = [ ./configuration.nix ]; }; }\n"
+            '{ inputs.forma.url = "' + host_ref + '"; '
+            "outputs = { forma, ... }: forma.lib.mkFlake { modules = [ ./configuration.nix ]; }; }\n"
         )
         git(machine, "add", "--all")
         call("nix", "flake", "lock", str(machine))
@@ -410,8 +410,8 @@ def release_fixture(repo, public, port, release_asset=None):
         original_lock = lock.read_bytes()
         flake.write_text(
             original_flake.replace(
-                "{ inputs.nacre.url",
-                '{ inputs.staleFixture.follows = "nacre"; inputs.nacre.url',
+                "{ inputs.forma.url",
+                '{ inputs.staleFixture.follows = "forma"; inputs.forma.url',
             )
         )
         stale = commit_fixture(machine)
@@ -431,7 +431,7 @@ def release_fixture(repo, public, port, release_asset=None):
             "must declare /home/fixture as the login home": wrong_home,
         }
         for revision in (selected, *failures.values()):
-            git(machine, "update-ref", f"refs/nacre-fixture/{revision}", revision)
+            git(machine, "update-ref", f"refs/forma-fixture/{revision}", revision)
 
         git(machine, "add", "--all")
         other = git(
@@ -520,7 +520,7 @@ class Guest:
 
     def shell(self, command, timeout=120):
         self.step += 1
-        token = f"NACRE_FIXTURE_OK_{self.step}"
+        token = f"FORMA_FIXTURE_OK_{self.step}"
         left, right = token[:10], token[10:]
         self.send(
             f"( {command} ); result=$?; printf '\\n%s%s:%s\\n' {left} {right} \"$result\""
@@ -563,7 +563,7 @@ def guest_command(case, code, iso=None, memory=MEMORY[False]):
         "-drive",
         f"if=none,id=target,format=qcow2,file={case / 'disk.qcow2'}",
         "-device",
-        "virtio-blk-pci,drive=target,serial=nacre-fixture",
+        "virtio-blk-pci,drive=target,serial=forma-fixture",
     ]
     token = case.parent / "github-token"
     if token.exists():
@@ -595,19 +595,19 @@ def install(guest, port, revision, public, snapshot):
         options += f" --repo http://10.0.2.2:{port}/machine.git --revision {revision}"
 
     guest.send(
-        f"NACRE_TEST_SNAPSHOT={snapshot} "
+        f"FORMA_TEST_SNAPSHOT={snapshot} "
         f"bash <(curl -fsSL http://10.0.2.2:{port}/install.sh) {options}"
     )
-    guest.expect("Type ERASE /dev/vda nacre-fixture")
+    guest.expect("Type ERASE /dev/vda forma-fixture")
     next_asset = public / "next-install.sh"
     next_asset.write_text("#!/bin/sh\nexit 97\n")
     next_asset.replace(public / "install.sh")
-    guest.send("ERASE /dev/vda nacre-fixture")
+    guest.send("ERASE /dev/vda forma-fixture")
     guest.expect("New password:", timeout=1200)
     guest.send(PASSWORD)
     guest.expect("Retype new password:")
     guest.send(PASSWORD)
-    guest.expect("Run nacre-continue to finish the workstation.", timeout=240)
+    guest.expect("Run forma-continue to finish the workstation.", timeout=240)
     print(f"Installed base Arch for {hostname}", flush=True)
     # The serial console and passwordless sudo exist only in the disposable guest.
     serial = 'GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200"'
@@ -624,9 +624,9 @@ def install(guest, port, revision, public, snapshot):
     if revision:
         # The machine declares this file; the test keeps no hash in the repository.
         script = (
-            "umask 077 && install -d /etc/nacre-fixture && "
+            "umask 077 && install -d /etc/forma-fixture && "
             f"printf '%s\\n' {PASSWORD} {PASSWORD} | grub-mkpasswd-pbkdf2 | "
-            "awk '/grub.pbkdf2/ { print $NF }' > /etc/nacre-fixture/grub-password"
+            "awk '/grub.pbkdf2/ { print $NF }' > /etc/forma-fixture/grub-password"
         )
         guest.shell(f"arch-chroot /mnt sh -c {shlex.quote(script)}")
 
@@ -678,7 +678,7 @@ def prepare_first_plan(guest, patched_noctalia):
     print("Restored the live mirrorlist before the first plan", flush=True)
     # The new machine declares the live mirrors that ranked first.
     guest.shell(
-        "sed -n '/^ *arch\\.mirrors = \\[$/,/^ *\\];$/p' ~/.config/nacre/configuration.nix | "
+        "sed -n '/^ *arch\\.mirrors = \\[$/,/^ *\\];$/p' ~/.config/forma/configuration.nix | "
         'grep -Eq \'^ +"https://[^"]+"$\''
     )
     print("Seeded arch.mirrors from the live mirrors", flush=True)
@@ -687,8 +687,8 @@ def prepare_first_plan(guest, patched_noctalia):
     # Patched Noctalia workflow builds it on the runner.
     if not patched_noctalia:
         guest.shell(
-            "sed -i '0,/^{$/s//{\\n  desktop.noctalia.patch = false;/' ~/.config/nacre/configuration.nix && "
-            "grep -Fqx '  desktop.noctalia.patch = false;' ~/.config/nacre/configuration.nix"
+            "sed -i '0,/^{$/s//{\\n  desktop.noctalia.patch = false;/' ~/.config/forma/configuration.nix && "
+            "grep -Fqx '  desktop.noctalia.patch = false;' ~/.config/forma/configuration.nix"
         )
 
     begin_resume(guest)
@@ -742,7 +742,7 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
         raise error
 
     guest.shell(
-        "test -f /var/lib/nix-config/bootstrap/completed && test -x ~/.nix-profile/bin/nacre && "
+        "test -f /var/lib/nix-config/bootstrap/completed && test -x ~/.nix-profile/bin/forma && "
         'generation=$(readlink -e "$HOME/.local/state/nix/profiles/home-manager") && '
         'printf "%s\\n" "$generation" > "$HOME/.local/state/nix-config/fixture-home-generation"'
     )
@@ -764,8 +764,8 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
             raise RuntimeError(f"Expected the commit hint\n{log_tail(transcript)}")
 
         guest.shell(
-            'test "$(git -C ~/.config/nacre diff --name-only HEAD)" = configuration.nix && '
-            "git -C ~/.config/nacre diff --unified=0 HEAD | grep -Ev '^(---|\\+\\+\\+) ' | grep -E '^[-+]' > /tmp/fixture-diff && "
+            'test "$(git -C ~/.config/forma diff --name-only HEAD)" = configuration.nix && '
+            "git -C ~/.config/forma diff --unified=0 HEAD | grep -Ev '^(---|\\+\\+\\+) ' | grep -E '^[-+]' > /tmp/fixture-diff && "
             "test $(wc -l < /tmp/fixture-diff) = 2 && "
             "! grep -Ev '^[-+] +arch\\.snapshot = \"[0-9-]+\";$' /tmp/fixture-diff && "
             "date=$(sed -n 's/^+ *arch\\.snapshot = \"\\([0-9-]*\\)\";$/\\1/p' /tmp/fixture-diff | tr - /) && "
@@ -773,16 +773,16 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
         )
         print("Moved only the restored arch.snapshot to the base date", flush=True)
         guest.shell(
-            "cut -d' ' -f2 ~/.local/state/nacre/last-switch | grep -q -- '-dirty$' && "
-            "~/.nix-profile/bin/nacre checkhealth | grep -E '^warn +switch .*run nacre switch$'"
+            "cut -d' ' -f2 ~/.local/state/forma/last-switch | grep -q -- '-dirty$' && "
+            "~/.nix-profile/bin/forma checkhealth | grep -E '^warn +switch .*run forma switch$'"
         )
         print("Reported the uncommitted date until the next switch", flush=True)
         guest.shell(
-            f'test "$(git -C ~/.config/nacre rev-parse HEAD)" = {revision} && '
-            f"echo '{lock_hash}  .config/nacre/flake.lock' | sha256sum -c && "
-            f"~/.nix-profile/bin/nacre --version | grep -F 'nacre {RESTORE_CORE_VERSION} (' && "
-            "pacman -Q nano && grep -Fx 'restored native policy' /etc/nacre-iso-fixture && "
-            "grep -Fx 'restored home policy' ~/.config/nacre-iso-fixture"
+            f'test "$(git -C ~/.config/forma rev-parse HEAD)" = {revision} && '
+            f"echo '{lock_hash}  .config/forma/flake.lock' | sha256sum -c && "
+            f"~/.nix-profile/bin/forma --version | grep -F 'forma {RESTORE_CORE_VERSION} (' && "
+            "pacman -Q nano && grep -Fx 'restored native policy' /etc/forma-iso-fixture && "
+            "grep -Fx 'restored home policy' ~/.config/forma-iso-fixture"
         )
 
     guest.send("sudo poweroff")
@@ -791,17 +791,17 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
 
 def start_resume(guest):
     guest.send(
-        "nacre-continue; result=$?; printf '\\n%s%s:%s\\n' NACRE_RESUME_ EXIT \"$result\""
+        "forma-continue; result=$?; printf '\\n%s%s:%s\\n' FORMA_RESUME_ EXIT \"$result\""
     )
 
 
 def read_resume_status(guest, timeout):
-    transcript = guest.expect("NACRE_RESUME_EXIT:", timeout=timeout)
+    transcript = guest.expect("FORMA_RESUME_EXIT:", timeout=timeout)
     return transcript, guest.expect("\n").strip()
 
 
 def finish_resume(guest, status, timeout=120):
-    transcript = guest.expect("NACRE_RESUME_EXIT:", timeout=timeout)
+    transcript = guest.expect("FORMA_RESUME_EXIT:", timeout=timeout)
     if guest.expect("\n").strip() != str(status).encode():
         error = RuntimeError(f"Expected resume exit {status}\n{log_tail(transcript)}")
         diagnose_download(guest, transcript, finished=True)
@@ -810,14 +810,14 @@ def finish_resume(guest, status, timeout=120):
 
 
 def begin_resume(guest):
-    """Run nacre-continue up to its question before the plan."""
+    """Run forma-continue up to its question before the plan."""
     while True:
         start_resume(guest)
         try:
             return guest.expect(
                 "type CONTINUE to plan this deployment",
                 timeout=1800,
-                exited="NACRE_RESUME_EXIT",
+                exited="FORMA_RESUME_EXIT",
             )
         except ResumeEnded as error:
             accept_lost_network(guest, error)
@@ -828,7 +828,7 @@ def plan_deployment(guest, message):
     while True:
         guest.send("CONTINUE")
         try:
-            return guest.expect(message, timeout=1800, exited="NACRE_RESUME_EXIT")
+            return guest.expect(message, timeout=1800, exited="FORMA_RESUME_EXIT")
         except ResumeEnded as error:
             accept_lost_network(guest, error)
             begin_resume(guest)
@@ -851,7 +851,7 @@ def accept_lost_network(guest, error):
     # The output up to this command belongs to the ended resume.
     guest.shell("true")
     print(
-        f"::warning::nacre-continue lost {host}; "
+        f"::warning::forma-continue lost {host}; "
         f"repeat {network.repeats} of {MAX_REPEATS} in this case",
         flush=True,
     )
@@ -870,15 +870,15 @@ def reject_revisions(guest, revision, failures):
         )
         start_resume(guest)
         if index == 0:
-            guest.expect("Username for 'http", timeout=900, exited="NACRE_RESUME_EXIT")
+            guest.expect("Username for 'http", timeout=900, exited="FORMA_RESUME_EXIT")
             guest.send(USER)
-            guest.expect("Password for 'http", exited="NACRE_RESUME_EXIT")
+            guest.expect("Password for 'http", exited="FORMA_RESUME_EXIT")
             guest.send(PASSWORD)
 
-        guest.expect(reason, timeout=900, exited="NACRE_RESUME_EXIT")
+        guest.expect(reason, timeout=900, exited="FORMA_RESUME_EXIT")
         finish_resume(guest, status=1)
-        guest.shell("test ! -e ~/.config/nacre")
-        # The first rejection prepared Nix and read no input of Nacre. A later
+        guest.shell("test ! -e ~/.config/forma")
+        # The first rejection prepared Nix and read no input of Forma. A later
         # one evaluates the machine, which reads them.
         if index == 0:
             prefetch_sources(guest)
@@ -892,26 +892,26 @@ def verify_recovery(guest, revision, lock_hash, failures):
     begin_resume(guest)
     identity = "lsblk --noheadings --raw --output PTUUID,PARTUUID /dev/vda"
     checkout = (
-        f'test "$(git -C ~/.config/nacre rev-parse HEAD)" = {revision} && '
-        f"echo '{lock_hash}  .config/nacre/flake.lock' | sha256sum -c && "
+        f'test "$(git -C ~/.config/forma rev-parse HEAD)" = {revision} && '
+        f"echo '{lock_hash}  .config/forma/flake.lock' | sha256sum -c && "
         "test ! -e /var/lib/nix-config/bootstrap/completed"
     )
     guest.interrupt()
-    guest.expect("installation interrupted", exited="NACRE_RESUME_EXIT")
+    guest.expect("installation interrupted", exited="FORMA_RESUME_EXIT")
     finish_resume(guest, status=130)
     record = "~/.local/state/nix-config/fixture-partitions"
     guest.shell(f"{checkout} && {identity} > {record}")
     print("Preserved the pinned checkout after interruption", flush=True)
     # Any other change to the selected revision stops before the plan.
-    guest.shell("echo '# operator edit' >> ~/.config/nacre/configuration.nix")
+    guest.shell("echo '# operator edit' >> ~/.config/forma/configuration.nix")
     start_resume(guest)
     guest.expect(
         "restore the committed machine files before continuing",
         timeout=900,
-        exited="NACRE_RESUME_EXIT",
+        exited="FORMA_RESUME_EXIT",
     )
     finish_resume(guest, status=1)
-    guest.shell("sed -i '$d' ~/.config/nacre/configuration.nix")
+    guest.shell("sed -i '$d' ~/.config/forma/configuration.nix")
     print("Refused a checkout change other than the date", flush=True)
     begin_resume(guest)
     plan_deployment(guest, "ISO fixture preparation is missing")
@@ -920,11 +920,11 @@ def verify_recovery(guest, revision, lock_hash, failures):
         f"{checkout} && {identity} | cmp - {record} && "
         "sudo touch /var/lib/nix-config/iso-fixture-ready"
     )
-    hook = "/etc/pacman.d/hooks/99-nacre-fixture-kernel.hook"
-    helper = "/usr/local/bin/nacre-fixture-kernel-gate"
+    hook = "/etc/pacman.d/hooks/99-forma-fixture-kernel.hook"
+    helper = "/usr/local/bin/forma-fixture-kernel-gate"
     script = (
         '#!/bin/sh\ndir="/usr/lib/modules/$(uname -r)"\n'
-        '[ ! -d "$dir" ] || mv "$dir" /usr/lib/modules/nacre-fixture-pending\n'
+        '[ ! -d "$dir" ] || mv "$dir" /usr/lib/modules/forma-fixture-pending\n'
     )
     definition = (
         "[Trigger]\nOperation = Install\nType = Package\nTarget = nano\n\n"
@@ -940,14 +940,14 @@ def verify_recovery(guest, revision, lock_hash, failures):
     plan_deployment(guest, "Apply this workstation deployment?")
     guest.send("y")
     guest.expect(
-        "reboot into the installed kernel, then run nacre-continue again",
+        "reboot into the installed kernel, then run forma-continue again",
         timeout=2700,
-        exited="NACRE_RESUME_EXIT",
+        exited="FORMA_RESUME_EXIT",
     )
     finish_resume(guest, status=1)
     guest.shell(
-        "if test -d /usr/lib/modules/nacre-fixture-pending; then "
-        'sudo mv /usr/lib/modules/nacre-fixture-pending "/usr/lib/modules/$(uname -r)"; fi && '
+        "if test -d /usr/lib/modules/forma-fixture-pending; then "
+        'sudo mv /usr/lib/modules/forma-fixture-pending "/usr/lib/modules/$(uname -r)"; fi && '
         f"sudo rm {hook} {helper} && pacman -Q nano linux-lts && "
         f"{checkout} && {identity} | cmp - {record}"
     )
@@ -957,9 +957,9 @@ def verify_recovery(guest, revision, lock_hash, failures):
     )
     # Boot the newly installed native kernel without changing the machine flake.
     guest.shell(
-        "sudo mv /boot/vmlinuz-linux /boot/.nacre-fixture-vmlinuz && "
+        "sudo mv /boot/vmlinuz-linux /boot/.forma-fixture-vmlinuz && "
         "sudo grub-mkconfig -o /boot/grub/grub.cfg && "
-        "sudo mv /boot/.nacre-fixture-vmlinuz /boot/vmlinuz-linux"
+        "sudo mv /boot/.forma-fixture-vmlinuz /boot/vmlinuz-linux"
     )
     guest.send("sudo poweroff")
     guest.process.wait(timeout=120)
@@ -979,7 +979,7 @@ def verify_reboot(guest, revision):
     )
     if revision:
         guest.shell(
-            'test "$(tr " " "\\n" < /proc/cmdline | grep -Fxc nacre_fixture=restored)" = 1'
+            'test "$(tr " " "\\n" < /proc/cmdline | grep -Fxc forma_fixture=restored)" = 1'
         )
         # This boot passed a protected menu without input.
         guest.shell(
@@ -1002,7 +1002,7 @@ def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=Fa
         if hashlib.file_digest(image, "sha256").hexdigest() != ISO_SHA256:
             raise RuntimeError("The Arch ISO does not match the pinned SHA-256")
 
-    with tempfile.TemporaryDirectory(prefix="nacre-iso-test-") as directory:
+    with tempfile.TemporaryDirectory(prefix="forma-iso-test-") as directory:
         work = Path(directory)
         if token := os.environ.get(TOKEN_ENV):
             (work / "github-token").write_text(token)

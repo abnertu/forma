@@ -67,4 +67,4 @@ jobs:
           python3 scripts/build_install_asset.py "$RUNNER_TEMP/install.sh"
           printf '%s  %s\n' "$TESTED_INSTALL_SHA256" "$RUNNER_TEMP/install.sh" | sha256sum --check -
           gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/install.sh" \
-            --title "Nacre ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+            --title "Forma ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

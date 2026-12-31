@@ -12,7 +12,7 @@ from nix_adapter import Change, Conflict
 from receipts import INSTALL_LINE, NIX_CONF, RECEIPT_LINE
 from schema import Block, CoreRequest
 
-# The shell of every system account that Nacre declares.
+# The shell of every system account that Forma declares.
 NOLOGIN = "/usr/bin/nologin"
 # The pacman configuration that a repository Include goes into.
 PACMAN_CONF = "/etc/pacman.conf"
@@ -31,7 +31,7 @@ class CoreStore(Units[CoreRequest]):
         return loaded
 
     def check_host(self) -> None:
-        """Refuse a host that a Nacre version without receipts deployed."""
+        """Refuse a host that a Forma version without receipts deployed."""
         if super().load_receipt() is not None:
             return
 
@@ -42,17 +42,17 @@ class CoreStore(Units[CoreRequest]):
             and INSTALL_LINE not in lines
         ):
             raise Conflict(
-                "this host was deployed by an older Nacre without receipts; "
-                "run `nacre uninstall` with that version, then deploy this one"
+                "this host was deployed by an older Forma without receipts; "
+                "run `forma uninstall` with that version, then deploy this one"
             )
 
     def before_change(self, path: str) -> None:
         if path in (grub.DROPIN, grubpassword.DROPIN):
             self.mark("grub")
 
-    def nacre_created(self, entry: EtcEntry, current: FileState) -> bool:
+    def forma_created(self, entry: EtcEntry, current: FileState) -> bool:
         """Also a file identical to its declaration, on a lost-receipt host."""
-        return super().nacre_created(entry, current) or (
+        return super().forma_created(entry, current) or (
             self.lost_receipt and current[0] == self.desired_content(entry)
         )
 

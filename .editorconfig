@@ -13,7 +13,7 @@ trim_trailing_whitespace = true
 shell_variant = bash
 switch_case_indent = true
 
-[{*.zsh,_nacre}]
+[{*.zsh,_forma}]
 shell_variant = zsh
 switch_case_indent = true
 

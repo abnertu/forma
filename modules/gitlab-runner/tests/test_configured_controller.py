@@ -15,8 +15,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="configured-controller-") as directory:
         environment = {
             **os.environ,
-            "NACRE_RUNNER_TEST": "synthetic environment; $(false) ' \"",
-            "NACRE_RUNNER_TEST_EXIT": "0",
+            "FORMA_RUNNER_TEST": "synthetic environment; $(false) ' \"",
+            "FORMA_RUNNER_TEST_EXIT": "0",
             # The wrapper must resolve its supplied executable independently of PATH.
             "PATH": directory,
         }
@@ -42,11 +42,11 @@ def main() -> None:
                 expected.extend(["--config", file])
 
             assert observed["argv"] == expected + arguments
-            assert observed["environment"] == environment["NACRE_RUNNER_TEST"]
+            assert observed["environment"] == environment["FORMA_RUNNER_TEST"]
             assert observed["cwd"] == directory
             assert result.stderr == "synthetic controller stderr\n"
 
-        environment["NACRE_RUNNER_TEST_EXIT"] = "23"
+        environment["FORMA_RUNNER_TEST_EXIT"] = "23"
         failed = subprocess.run(
             [str(wrapper), "--verbose", "plan", "frontend", "--json"],
             cwd=directory,

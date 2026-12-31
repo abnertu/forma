@@ -264,7 +264,7 @@ class PrepareHotspotTests(unittest.TestCase):
 
         cases = {
             "declares no networking.hotspot": lambda: None,
-            "already exists; Nacre adopts": lambda: self.state["connections"].append(
+            "already exists; Forma adopts": lambda: self.state["connections"].append(
                 ["22222222-2222-2222-2222-222222222222", "Demo AP"]
             ),
             "remove it if NetworkManager lists no connection": existing_keyfile,

@@ -58,7 +58,7 @@ COMMANDS: list[str] = []
 
 
 def name_commands(names: Iterable[str], groups: Iterable[str]) -> None:
-    """Set the commands of nacre; a command of `groups` takes a second word."""
+    """Set the commands of forma; a command of `groups` takes a second word."""
     grouped = set(groups)
     COMMANDS[:] = [
         f"{name} [a-z]+" if name in grouped else name for name in sorted(names)
@@ -66,15 +66,15 @@ def name_commands(names: Iterable[str], groups: Iterable[str]) -> None:
 
 
 def hints(text: str, stream: TextIO) -> str:
-    """`text` with each `nacre COMMAND [--flag]` in the command style.
+    """`text` with each `forma COMMAND [--flag]` in the command style.
 
-    A path component named `nacre COMMAND` is no command.
+    A path component named `forma COMMAND` is no command.
     """
     if not COMMANDS or not decorated(stream):
         return text
 
     return re.sub(
-        rf"(?<![\w/.-])nacre (?:{'|'.join(COMMANDS)})(?![\w-])(?: --[a-z-]+)*",
+        rf"(?<![\w/.-])forma (?:{'|'.join(COMMANDS)})(?![\w-])(?: --[a-z-]+)*",
         lambda command: styled(command[0], Style.COMMAND, stream),
         text,
     )
@@ -88,7 +88,7 @@ def pair(old: str, new: str, stream: TextIO) -> str:
 def fail(message: str) -> None:
     """Print an error on stderr."""
     print(
-        styled("nacre:", Style.ERROR, sys.stderr),
+        styled("forma:", Style.ERROR, sys.stderr),
         hints(message, sys.stderr),
         file=sys.stderr,
     )

@@ -1,4 +1,4 @@
-# The firewall: one Nacre-generated nftables table that one unit loads, the
+# The firewall: one Forma-generated nftables table that one unit loads, the
 # same on Arch and NixOS. Features add their rules through the options.
 {
   config,
@@ -96,7 +96,7 @@ in
         restartIfChanged = false;
         reloadFiles = [ "${fallback}.nft" ];
       };
-      # Nacre owns the firewall: each boot disables UFW again, after the table loaded.
+      # Forma owns the firewall: each boot disables UFW again, after the table loaded.
       systemd.services.nix-config-ufw-disable = lib.mkIf arch {
         description = "Disable UFW in favor of the nix-config nftables firewall";
         after = [ "${unit}.service" ];
@@ -141,7 +141,7 @@ in
     })
     {
       # Package inventory of logical names. modules/packages/catalog.nix maps them
-      # and tells you how to change them. `required` lists the packages that a Nacre
+      # and tells you how to change them. `required` lists the packages that a Forma
       # unit, session, alias or configuration file starts or loads.
       packageInventory.firewall = {
         inherit (cfg) enable;

@@ -2,11 +2,11 @@
 # options, then the home options under their path in a machine configuration.
 {
   lib,
-  nacreOptions,
+  formaOptions,
   homeOptions,
 }:
 let
-  entries = import ./option-entries.nix { inherit lib nacreOptions homeOptions; };
+  entries = import ./option-entries.nix { inherit lib formaOptions homeOptions; };
   # A labeled value: an inline code span, or a code block for several lines.
   field =
     label: rendered:

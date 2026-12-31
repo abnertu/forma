@@ -33,7 +33,7 @@ pkgs.testers.runNixOSTest {
     { lib, ... }:
     {
       imports = [ desktop.nixosModules.default ];
-      # The test VM turns timesyncd off; Nacre's timesyncd settings need it.
+      # The test VM turns timesyncd off; Forma's timesyncd settings need it.
       services.timesyncd.enable = lib.mkForce true;
       # The test VM boots its kernel directly; it has no boot loader to install.
       boot.loader.grub.enable = lib.mkForce false;

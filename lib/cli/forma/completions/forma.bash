@@ -1,7 +1,7 @@
-# bash completion for nacre. Keep the commands in step with `nacre --help`;
+# bash completion for forma. Keep the commands in step with `forma --help`;
 # tests/test_completions.py checks this file against it.
 
-_nacre() {
+_forma() {
   local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD - 1]}
   local commands="install plan switch upgrade uninstall forget status checkhealth packages changes generations rollback check build ai hotspot noctalia"
   local i command='' args=()
@@ -36,8 +36,8 @@ _nacre() {
           mapfile -t COMPREPLY < <(compgen -f -- "$cur")
           return
           ;;
-        --user | --hostname | --timezone | --locale | --repo | --snapshot | --nacre-input) return ;;
-        *) words='--user --hostname --role --runner-config --timezone --locale --repo --snapshot --yes --force --checkout-only --nacre-input' ;;
+        --user | --hostname | --timezone | --locale | --repo | --snapshot | --forma-input) return ;;
+        *) words='--user --hostname --role --runner-config --timezone --locale --repo --snapshot --yes --force --checkout-only --forma-input' ;;
       esac
       ;;
     upgrade)
@@ -49,9 +49,9 @@ _nacre() {
     packages) ((position == 0)) && words='--json' ;;
     changes) ((position == 0)) && words='--since' ;;
     rollback)
-      # The profile that `nacre rollback` reads.
-      local profile=${NACRE_ROOT:-}/nix/var/nix/profiles/nix-config-system link
-      [[ -e ${NACRE_ROOT:-}/etc/NIXOS ]] && profile=${profile%/*}/system
+      # The profile that `forma rollback` reads.
+      local profile=${FORMA_ROOT:-}/nix/var/nix/profiles/nix-config-system link
+      [[ -e ${FORMA_ROOT:-}/etc/NIXOS ]] && profile=${profile%/*}/system
       for link in "$profile"-*-link; do
         [[ -L $link ]] || continue
         link=${link#"$profile-"}
@@ -71,4 +71,4 @@ _nacre() {
   mapfile -t COMPREPLY < <(compgen -W "$words" -- "$cur")
 }
 
-complete -F _nacre nacre
+complete -F _forma forma

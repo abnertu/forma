@@ -1,5 +1,5 @@
 # What the guest server test installs on Windows: `patched` is the OEM directory
-# that Nacre gives a new guest, `upstream` the one of an unpatched WinBoat.
+# that Forma gives a new guest, `upstream` the one of an unpatched WinBoat.
 { inputs, pkgs }:
 let
   inherit ((import ../overlay.nix { inherit inputs; } pkgs pkgs)) winboat;

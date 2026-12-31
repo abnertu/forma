@@ -146,7 +146,7 @@ class System(BaseAdapter[SystemRequest]):
         self.check_withdrawn(purge=True)
 
     # The receipt records what this adapter changed, so a withdrawn setting
-    # can return to the state before Nacre.
+    # can return to the state before Forma.
 
     @property
     def receipt(self) -> Receipt:
@@ -180,10 +180,10 @@ class System(BaseAdapter[SystemRequest]):
         request = self.desired.get("forget", "")
         kind, _, name = request.partition(":")
         if kind not in KINDS or not name:
-            raise Conflict(f"unknown record {request}; see `nacre forget` in the guide")
+            raise Conflict(f"unknown record {request}; see `forma forget` in the guide")
 
         if request not in self.records:
-            raise Conflict(f"Nacre has no record {request}")
+            raise Conflict(f"Forma has no record {request}")
 
         self.drop(request)
         self.result(
@@ -243,12 +243,12 @@ class System(BaseAdapter[SystemRequest]):
         )
 
     def drift(self, key: str, record: dict[str, Any]) -> bool:
-        """Whether the state of a withdrawn record changed since Nacre set it."""
+        """Whether the state of a withdrawn record changed since Forma set it."""
         kind = record["kind"]
         if kind == "hotspot":
             return hotspot_drifted(self, record)
 
-        # A run that stopped before its change leaves the value before Nacre.
+        # A run that stopped before its change leaves the value before Forma.
         if kind == "hostname":
             live = get_hostname(native=self.native)
             return live not in (record["applied"], record["previous"])
@@ -262,17 +262,17 @@ class System(BaseAdapter[SystemRequest]):
         return exists and digest(self.files.read(path)) != record["sha256"]
 
     def check_withdrawn(self, purge: bool = False) -> None:
-        """Raise `Conflict` if a withdrawn record changed since Nacre set it."""
+        """Raise `Conflict` if a withdrawn record changed since Forma set it."""
         for key, record in self.withdrawn(purge).items():
             if self.drift(key, record):
                 subject = record.get("path", key.partition(":")[0])
                 raise Conflict(
-                    f"{subject} changed since Nacre set it; restore it, "
-                    f"or run `nacre forget {key}` to leave it unmanaged"
+                    f"{subject} changed since Forma set it; restore it, "
+                    f"or run `forma forget {key}` to leave it unmanaged"
                 )
 
     def withdraw(self, purge: bool = False) -> None:
-        """Return withdrawn settings to their state before Nacre."""
+        """Return withdrawn settings to their state before Forma."""
         for key, record in self.withdrawn(purge).items():
             if record["kind"] == "hotspot":
                 withdraw_hotspot(self, record)
@@ -282,7 +282,7 @@ class System(BaseAdapter[SystemRequest]):
             self.drop(key)
 
     def restore(self, key: str, record: dict[str, Any]) -> None:
-        """Return one withdrawn value or file to its state before Nacre."""
+        """Return one withdrawn value or file to its state before Forma."""
         kind = record["kind"]
         if kind == "hostname":
             for flag in ("--static", "--transient"):
@@ -316,7 +316,7 @@ class System(BaseAdapter[SystemRequest]):
                 changes.append(
                     Change(
                         "~",
-                        f"hotspot {record['name']} returns to its properties before Nacre",
+                        f"hotspot {record['name']} returns to its properties before Forma",
                     )
                 )
             elif self.files.path(record["path"]).exists():
@@ -343,10 +343,10 @@ class System(BaseAdapter[SystemRequest]):
         return True
 
     def purge(self) -> None:
-        """Return every setting to its value before Nacre."""
+        """Return every setting to its value before Forma."""
         self.check_withdrawn(purge=True)
         self.withdraw(purge=True)
-        print("System settings returned to their values before Nacre.")
+        print("System settings returned to their values before Forma.")
 
     def console(self, desired: Console) -> str:
         values = {"KEYMAP": desired["keymap"]}
@@ -368,7 +368,7 @@ class System(BaseAdapter[SystemRequest]):
         return replace_keys(self.files.read(path), {"LANG": lang}, source=path)
 
     def check_trim_dropins(self) -> None:
-        """Raise `Conflict` if a drop-in that Nacre does not own sets the timer
+        """Raise `Conflict` if a drop-in that Forma does not own sets the timer
         schedule, or sets `Persistent=` to anything but `false`."""
         for base in SYSTEMD_BASES:
             directory = self.files.path(base + "/systemd/system/fstrim.timer.d")
@@ -492,7 +492,7 @@ class System(BaseAdapter[SystemRequest]):
             "UnitFileState"
         ) in ("enabled", "enabled-runtime"):
             raise Conflict(
-                "nftables.service flushes the Nacre firewall table; "
+                "nftables.service flushes the Forma firewall table; "
                 "disable it with `systemctl disable --now nftables.service`"
             )
 

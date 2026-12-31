@@ -18,10 +18,10 @@
 # To change the packages of one machine, declare `packages.<name>` in its
 # configuration.nix. templates/machine/configuration.nix shows each change.
 #
-# To change the packages of Nacre:
+# To change the packages of Forma:
 # - Add a package: list its name in the inventory of its feature, or in the
 #   packages.nix of its profile.
-#   Use `required` when a Nacre unit, session, alias or configuration file starts or loads it.
+#   Use `required` when a Forma unit, session, alias or configuration file starts or loads it.
 #   Use `defaults` for all other packages.
 # - Add an entry to this catalog in these cases:
 #   - The Arch name or the nixpkgs path differs from the logical name.

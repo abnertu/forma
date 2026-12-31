@@ -12,7 +12,7 @@ Set WaitPattern /^\$\s*$/
 Set WaitTimeout 30m
 
 Hide
-Type 'source "$NACRE_DEMO_ENTER"'
+Type 'source "$FORMA_DEMO_ENTER"'
 Enter
 Wait
 Type "clear"
@@ -25,29 +25,29 @@ Enter
 Wait
 Sleep 1500ms
 
-Type "nacre plan"
+Type "forma plan"
 Enter
 Sleep 500ms
 Wait
 Sleep 3s
 
-Type "nacre switch"
+Type "forma switch"
 Enter
 Sleep 500ms
 Wait
 Sleep 1500ms
 
-Type "cat /etc/nacre-demo"
+Type "cat /etc/forma-demo"
 Enter
 Wait
 Sleep 1s
 
-Type "systemctl is-active nacre-demo.service"
+Type "systemctl is-active forma-demo.service"
 Enter
 Wait
 Sleep 1s
 
-Type "nacre plan"
+Type "forma plan"
 Enter
 Sleep 500ms
 Wait

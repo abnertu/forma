@@ -25,7 +25,7 @@ from .packages import ManifestError, load_manifest
 
 # Tests point this at a directory of bare repositories `<base>.git` and a
 # file `rpc/v5/info`; the Nix wrapper puts the real git first on PATH.
-AUR = os.environ.get("NACRE_TEST_AUR") or "https://aur.archlinux.org"
+AUR = os.environ.get("FORMA_TEST_AUR") or "https://aur.archlinux.org"
 LOCK_VERSION = 1
 # Seconds for one AUR RPC request.
 RPC_TIMEOUT = 60
@@ -34,7 +34,7 @@ RPC_TIMEOUT = 60
 GIT_LIMIT = 300
 # The bare clones under the XDG cache home; arch-switch reads them too
 # (platforms/arch/orchestration/aur.py aur_clones).
-CLONES = "nacre/aur/clones"
+CLONES = "forma/aur/clones"
 # Sources whose content follows a branch: the built version then differs
 # from the locked one.
 VCS = ("git+", "git:", "svn+", "hg+", "bzr+", "fossil+")
@@ -312,8 +312,8 @@ def parse_srcinfo(text: str) -> SrcInfo:
 
 
 def lock_path(machine: Machine) -> Path:
-    """`<checkout>/aur.lock`, or `$NACRE_AUR_LOCK` for the repository fixture."""
-    explicit = os.environ.get("NACRE_AUR_LOCK")
+    """`<checkout>/aur.lock`, or `$FORMA_AUR_LOCK` for the repository fixture."""
+    explicit = os.environ.get("FORMA_AUR_LOCK")
 
     return Path(explicit) if explicit else machine.flake / "aur.lock"
 
@@ -1008,8 +1008,8 @@ def waiting(pending: dict[str, list[str]]) -> None:
     count = len(pending)
     report(
         f"{count} {'change waits' if count == 1 else 'changes wait'} for a review: "
-        f"{', '.join(names)}; run nacre upgrade aur on a terminal, "
-        "or nacre upgrade aur --yes to accept them"
+        f"{', '.join(names)}; run forma upgrade aur on a terminal, "
+        "or forma upgrade aur --yes to accept them"
     )
 
 
@@ -1154,12 +1154,12 @@ def require_locked(machine: Machine) -> None:
         raise Refusal(
             "declared AUR packages have no aur.lock entry: "
             + " ".join(names)
-            + "; run nacre upgrade aur"
+            + "; run forma upgrade aur"
         )
 
 
 def lock_before_upgrade(machine: Machine) -> None:
-    """Review aur.lock for `nacre upgrade system`; refuse while a package stays unlocked.
+    """Review aur.lock for `forma upgrade system`; refuse while a package stays unlocked.
 
     A stop of the review ends the upgrade (ReviewStopped). A failed lock
     command keeps the entries that it could not move, so the upgrade goes on
@@ -1169,7 +1169,7 @@ def lock_before_upgrade(machine: Machine) -> None:
     result = upgrade_aur(machine)
     if result.failed:
         warn(
-            "nacre upgrade aur did not move every entry; "
+            "forma upgrade aur did not move every entry; "
             "the upgrade keeps the entries above"
         )
 
@@ -1185,6 +1185,6 @@ def lock_before_upgrade(machine: Machine) -> None:
             shown(
                 f"{len(kept)} AUR {'package' if len(kept) == 1 else 'packages'} "
                 "keep their locked commit while the repository packages upgrade: "
-                f"{', '.join(kept)}; review them with nacre upgrade aur"
+                f"{', '.join(kept)}; review them with forma upgrade aur"
             )
         )

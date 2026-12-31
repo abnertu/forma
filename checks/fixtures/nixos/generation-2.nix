@@ -18,7 +18,7 @@
     };
     wantedBy = [ "multi-user.target" ];
   };
-  environment.etc."nacre-fixture/second.conf".text = "generation = 2\n";
+  environment.etc."forma-fixture/second.conf".text = "generation = 2\n";
   boot.kernel.sysctl."vm.dirty_ratio" = 17;
   users.users.fixture.homeModules = [
     ./home.nix

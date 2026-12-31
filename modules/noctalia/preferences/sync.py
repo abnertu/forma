@@ -181,7 +181,7 @@ def attached(argv: list[str]) -> int:
 
     The command keeps this process's session and output and has no timeout,
     so sudo can ask for a password and a failure shows its own diagnostics,
-    as `nacre switch` does.
+    as `forma switch` does.
     """
     return subprocess.run(argv, check=False).returncode
 
@@ -226,7 +226,7 @@ class Sync:
         self.control = control
         self.home_configuration = home_configuration
         self.pending = control / "pending.json"
-        # --override-input pairs for the home build, as nacre passes them.
+        # --override-input pairs for the home build, as forma passes them.
         self.overrides = list(overrides)
         # The platform's system program directory.
         self.system_bin = system_bin
@@ -237,7 +237,7 @@ class Sync:
         self.attach = attach
         # On Arch, the home build and the activation run on the terminal.
         self.show = show
-        # `nacre --verbose`: on NixOS, the build and the switch print more.
+        # `forma --verbose`: on NixOS, the build and the switch print more.
         self.verbose = verbose
         # On NixOS, where to name the deployment right after it switched.
         self.switch_report = switch_report
@@ -483,7 +483,7 @@ class Sync:
             print(
                 "Uncaptured Noctalia changes in: "
                 + ", ".join(changed)
-                + "; run nacre noctalia capture"
+                + "; run forma noctalia capture"
             )
             return False
 
@@ -592,7 +592,7 @@ class Sync:
             print("Dry run: no Home Manager build, activation or override changes.")
             if self.nixos:
                 print(
-                    "Deploy switches the system; nacre plan lists its other pending changes."
+                    "Deploy switches the system; forma plan lists its other pending changes."
                 )
 
             return

@@ -25,7 +25,7 @@ in
     hardware.openrazer.unit = "openrazer-daemon.service";
     systemd.user.enabledUnits = lib.mkIf active [ config.hardware.openrazer.unit ];
     # Package inventory of logical names. modules/packages/catalog.nix maps them
-    # and tells you how to change them. `required` lists the packages that a Nacre
+    # and tells you how to change them. `required` lists the packages that a Forma
     # unit, session, alias or configuration file starts or loads.
     packageInventory.openrazer = {
       enable = active;

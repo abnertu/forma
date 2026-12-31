@@ -100,11 +100,11 @@ def check_switch(machine: Machine) -> Finding:
     last = last_switch()
     switched = last[1] if last is not None else None
     if switched is None:
-        problem = "no switch recorded by nacre; run nacre switch"
+        problem = "no switch recorded by forma; run forma switch"
     elif switched != current or current.endswith("-dirty"):
         problem = (
             f"checkout is at {current}, last switch was from {switched}; "
-            "run nacre switch"
+            "run forma switch"
         )
     else:
         problem = None
@@ -130,13 +130,13 @@ def check_system_revision(machine: Machine) -> Finding:
     if not built:
         problem = (
             "the current system records no revision; "
-            "pass self to nacre.lib.mkFlake in flake.nix, then run nacre switch"
+            "pass self to forma.lib.mkFlake in flake.nix, then run forma switch"
         )
     elif built != head:
-        problem = f"checkout is at {head}, the current system is from {built}; run nacre switch"
+        problem = f"checkout is at {head}, the current system is from {built}; run forma switch"
     elif dirty:
         problem = (
-            "the checkout has uncommitted changes; commit them, then run nacre switch"
+            "the checkout has uncommitted changes; commit them, then run forma switch"
         )
     else:
         problem = None
@@ -334,7 +334,7 @@ def check_packages(machine: Machine) -> Finding:
     natives = {row["name"]: row["native"] for row in rows if row["kind"] != "home"}
     advice = [f"{name} ({removal(natives[name] or name)})" for name, _ in sorted(found)]
     problem = (
-        f"installed by two managers: {'; '.join(advice)}; see nacre packages"
+        f"installed by two managers: {'; '.join(advice)}; see forma packages"
         if advice
         else None
     )
@@ -368,11 +368,11 @@ def check_aur(machine: Machine) -> Finding:
         if installed is not None and installed != lock[name]["version"]
     )
     problems = (
-        [f"no aur.lock entry for {' '.join(unlocked)}; run nacre upgrade aur"]
+        [f"no aur.lock entry for {' '.join(unlocked)}; run forma upgrade aur"]
         if unlocked
         else []
     ) + (
-        [f"not the locked version: {'; '.join(drifted)}; run nacre upgrade system"]
+        [f"not the locked version: {'; '.join(drifted)}; run forma upgrade system"]
         if drifted
         else []
     )
@@ -420,7 +420,7 @@ def check_patched(machine: Machine) -> Finding:
         source = marker.read_text().strip() if marker.is_file() else None
         if installed != f"{name} {version}" or source != package["marker"]:
             problems.append(
-                f"{name} is not the declared build {version}; run nacre upgrade system"
+                f"{name} is not the declared build {version}; run forma upgrade system"
             )
             continue
 
@@ -432,7 +432,7 @@ def check_patched(machine: Machine) -> Finding:
         if order > 0:
             problems.append(
                 f"{name}: the repository has {repository}, the patch follows {follows}; "
-                f"adopt a Nacre that follows {repository}, "
+                f"adopt a Forma that follows {repository}, "
                 f"or set {package['option']} = false"
             )
         elif order < 0:
@@ -440,7 +440,7 @@ def check_patched(machine: Machine) -> Finding:
             problems.append(
                 f"{name}: the repository has the older {repository}, "
                 f"the patch follows {follows}; "
-                f"run nacre upgrade system later, when the repository has {follows}"
+                f"run forma upgrade system later, when the repository has {follows}"
             )
 
     return Finding(
@@ -634,7 +634,7 @@ def noctalia_drift(flake: Path, overrides: list[str]) -> tuple[bool, str | None]
         if projected.is_symlink() and str(projected.resolve()).startswith(
             "/nix/store/"
         ):
-            return True, "noctalia-config is not installed; run nacre switch"
+            return True, "noctalia-config is not installed; run forma switch"
 
         return False, None
 
@@ -651,7 +651,7 @@ def noctalia_drift(flake: Path, overrides: list[str]) -> tuple[bool, str | None]
         # noctalia-config names the changed sections and the command to run.
         return True, result.stdout.strip()
 
-    return True, "could not compare; run nacre noctalia capture --dry-run"
+    return True, "could not compare; run forma noctalia capture --dry-run"
 
 
 def development_links() -> list[tuple[str, str]]:

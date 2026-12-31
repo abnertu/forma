@@ -1,6 +1,6 @@
 # Local AI
 
-Nacre serves declared GGUF models through pinned native llama.cpp and llama-swap. Nix generates routing, Caddy and systemd policy. Before convergence, the Arch adapter validates prepared artifacts, ownership and service readiness. Binaries and models stay at declared native paths outside the store.
+Forma serves declared GGUF models through pinned native llama.cpp and llama-swap. Nix generates routing, Caddy and systemd policy. Before convergence, the Arch adapter validates prepared artifacts, ownership and service readiness. Binaries and models stay at declared native paths outside the store.
 
 ```text
 Tailnet HTTPS → Tailscale Serve → loopback Caddy → loopback llama-swap → loopback llama-server
@@ -128,11 +128,11 @@ With `programs.ai.enable`, the AI module installs these AUR packages, each with 
 | Claude Desktop (`claude-desktop`, only with the desktop) | `programs.ai.claudeDesktop.enable` |
 | Codex (`openai-codex-bin`) | `programs.ai.codex.enable` |
 
-Install newly declared native tools with `nacre upgrade system`.
+Install newly declared native tools with `forma upgrade system`.
 
 ## Agent skills
 
-Nacre supplies these built-in skill bundles from locked sources:
+Forma supplies these built-in skill bundles from locked sources:
 
 | Bundle | Source |
 | --- | --- |
@@ -175,15 +175,15 @@ Declare additional sets in the machine flake:
 
 ```nix
 {
-  inputs.nacre.url = "github:abnertu/nacre";
+  inputs.forma.url = "github:abnertu/forma";
   inputs.personal-skills = {
     url = "github:your-org/your-skills";
     flake = false;
   };
 
   outputs =
-    { nacre, personal-skills, ... }:
-    nacre.lib.mkFlake {
+    { forma, personal-skills, ... }:
+    forma.lib.mkFlake {
       modules = [
         ./configuration.nix
         {
@@ -203,30 +203,30 @@ Disabled sets and excluded skills do not resolve their directories.
 Each enabled set owns its key, and each skill name belongs to one enabled set.
 Evaluation rejects ownership conflicts before applying exclusions.
 
-Restored defaults can conflict with custom sets from earlier Nacre versions.
+Restored defaults can conflict with custom sets from earlier Forma versions.
 Remove redundant custom sets and their machine-owned source inputs.
 Alternatively, disable the corresponding built-in bundles before retaining custom replacements.
 Conflicts include equal set keys and duplicate skill names under different keys.
 Exclusions do not resolve these conflicts.
 
 Review upstream changes before updating sources.
-Update Nacre's built-in sources in the Nacre checkout:
+Update Forma's built-in sources in the Forma checkout:
 
 ```bash
 nix flake update matt-pocock-skills obsidian-skills vercel-skills abnertu-skills
 ```
 
-Machine flakes adopt those versions through their locked Nacre input.
+Machine flakes adopt those versions through their locked Forma input.
 Update machine-owned custom sources in the machine flake:
 
 ```bash
 nix flake update personal-skills
-nacre plan
+forma plan
 ```
 
 Review and commit lock changes before deployment.
 Revert the lock change to restore earlier sources.
-`nacre upgrade system` does not advance skill inputs.
+`forma upgrade system` does not advance skill inputs.
 Managed links are read-only and use no Skills CLI lockfile.
 Do not run a skill updater against managed links.
 
@@ -241,7 +241,7 @@ users.users.alice.development.skillsPath = "/home/alice/src/skills";
 - Each selected skill of the `abnertu` bundle links to its directory in the checkout, in `~/.agents/skills` and `~/.claude/skills`. Other bundles keep their locked sources.
 - An edit in the checkout takes effect at once.
 - Activation stops when a linked skill has no `SKILL.md` in the checkout.
-- A new or renamed skill still needs an inventory entry and a lock update in Nacre.
+- A new or renamed skill still needs an inventory entry and a lock update in Forma.
 - These links are the exception to the updater rule above. An updater writes into the checkout. Review and commit its changes there.
 - The option links nothing when AI, skills or the `abnertu` bundle is off.
 - It links no excluded skill.
@@ -275,26 +275,26 @@ Specify stop tokens for the selected model. When the prefix is ambiguous, add a 
 
 ## Benchmarks
 
-[The benchmark record](ai-benchmarks.md) holds the measured results of the default model and of earlier experiments. Nacre ships no benchmark tool.
+[The benchmark record](ai-benchmarks.md) holds the measured results of the default model and of earlier experiments. Forma ships no benchmark tool.
 
 ## Preparation
 
 ```bash
-nacre ai prepare          # build and verify every declared artifact
-nacre ai prepare build    # only the pinned llama.cpp
-nacre ai prepare model    # only download and fully verify the declared models
+forma ai prepare          # build and verify every declared artifact
+forma ai prepare build    # only the pinned llama.cpp
+forma ai prepare model    # only download and fully verify the declared models
 ```
 
 - `build` builds the declared runtime and patches with native C++, ROCm and Vulkan tools. It installs them into a versioned directory and atomically selects that directory through `current`.
 - `model` stages models by identity. It fully verifies SHA-256 before atomic publication and records a root-owned receipt.
 - Routine deployment compares that identity and metadata. It does not hash the GGUF again.
 - Resolve an unknown staging state, a selector mismatch or a checksum mismatch manually.
-- Downloads use `hf download --local-dir`. To resume matching staged downloads, run `nacre ai prepare model` again. It verifies them before publication.
+- Downloads use `hf download --local-dir`. To resume matching staged downloads, run `forma ai prepare model` again. It verifies them before publication.
 
 ## Deploying and checking
 
 ```bash
-nacre switch
+forma switch
 curl --fail http://127.0.0.1:11434/v1/models
 curl --fail http://127.0.0.1:11435/v1/models
 sudo tailscale serve status --json
@@ -306,27 +306,27 @@ Before a build selector exists, deployment reports AI as unprepared and does not
 After preparation, these conditions stop a deployment:
 
 - A missing or changed build or model, or an invalid receipt.
-- A Caddyfile that is not empty and that neither Nacre nor the `caddy` package wrote.
+- A Caddyfile that is not empty and that neither Forma nor the `caddy` package wrote.
 - Another Tailscale Serve configuration.
 - A service that fails or that does not answer.
 
-Nacre owns `llama-swap.service` and, while the proxy is on, `caddy.service`. To change Caddy, declare a drop-in for `caddy.service`.
+Forma owns `llama-swap.service` and, while the proxy is on, `caddy.service`. To change Caddy, declare a drop-in for `caddy.service`.
 
 ### Withdrawal
 
-When you disable AI, or only its proxy, the next deployment withdraws what Nacre set:
+When you disable AI, or only its proxy, the next deployment withdraws what Forma set:
 
 - The Tailscale Serve route and the Caddy site go away.
-- The Caddyfile returns to its content before Nacre.
-- Caddy stops when Nacre started it.
+- The Caddyfile returns to its content before Forma.
+- Caddy stops when Forma started it.
 - Without AI, llama-swap stops, and its unit and configuration go away.
 
 Uninstall withdraws the same way. Prepared binaries, models and their receipts stay.
 
-The receipt `/var/lib/nix-config/arch/receipts/group-ai.json` records these resources. To leave one unmanaged, run `nacre forget` with its record:
+The receipt `/var/lib/nix-config/arch/receipts/group-ai.json` records these resources. To leave one unmanaged, run `forma forget` with its record:
 
 ```bash
-nacre forget ai:file:caddy/Caddyfile
-nacre forget ai:unit:caddy.service
-nacre forget ai:serve:443
+forma forget ai:file:caddy/Caddyfile
+forma forget ai:unit:caddy.service
+forma forget ai:serve:443
 ```

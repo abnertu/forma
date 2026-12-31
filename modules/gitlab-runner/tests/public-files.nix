@@ -20,11 +20,11 @@ let
 
           print(json.dumps({
               "argv": sys.argv[1:],
-              "environment": os.environ.get("NACRE_RUNNER_TEST"),
+              "environment": os.environ.get("FORMA_RUNNER_TEST"),
               "cwd": os.getcwd(),
           }))
           print("synthetic controller stderr", file=sys.stderr)
-          sys.exit(int(os.environ["NACRE_RUNNER_TEST_EXIT"]))
+          sys.exit(int(os.environ["FORMA_RUNNER_TEST_EXIT"]))
         '';
         passAsFile = [ "script" ];
       }

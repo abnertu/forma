@@ -60,8 +60,8 @@ class IsoGuardTests(unittest.TestCase):
         self.inventory = [device("sr0", "11:0", "rom"), device("vda", "254:0")]
         self.env = {
             "PATH": str(self.bin),
-            "NACRE_YES": "1",
-            "NACRE_FIXTURE_ROOT": str(self.root),
+            "FORMA_YES": "1",
+            "FORMA_FIXTURE_ROOT": str(self.root),
         }
         shell = shutil.which("bash")
         assert shell is not None
@@ -72,7 +72,7 @@ class IsoGuardTests(unittest.TestCase):
 from pathlib import Path
 sys.path[:0] = [str(Path(sys.argv[1]).parent), {str(MODULES)!r}]
 from install_iso import Live, main
-root = Path(os.environ['NACRE_FIXTURE_ROOT'])
+root = Path(os.environ['FORMA_FIXTURE_ROOT'])
 live = Live(root=root, bin_dir=root / 'bin', uid=0)
 raise SystemExit(main(sys.argv[2:], live=live, terminal=os.environ.get('TTY') == '1'))
 """,
@@ -81,7 +81,7 @@ raise SystemExit(main(sys.argv[2:], live=live, terminal=os.environ.get('TTY') ==
             "native",
             """import os, sys
 from pathlib import Path
-root = Path(os.environ['NACRE_FIXTURE_ROOT'])
+root = Path(os.environ['FORMA_FIXTURE_ROOT'])
 name = Path(sys.argv[0]).name
 with (root / 'commands').open('a') as log:
     print(name, *sys.argv[1:], file=log)
@@ -207,11 +207,11 @@ class ContinueTests(unittest.TestCase):
             self.assertEqual(install_iso.main(["--continue"]), 1)
 
         self.assertIn("returned non-zero exit status 1", stderr.getvalue())
-        self.assertIn("Run nacre-continue again", stderr.getvalue())
+        self.assertIn("Run forma-continue again", stderr.getvalue())
 
 
 class RestoreCheckTests(unittest.TestCase):
-    """nacre-continue moves only the date of a restored checkout."""
+    """forma-continue moves only the date of a restored checkout."""
 
     def check(self, committed: bytes, expected: bytes) -> None:
         sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(MODULES)]
@@ -279,7 +279,7 @@ class RestoreCheckTests(unittest.TestCase):
 
 
 class NewMachineTests(unittest.TestCase):
-    """nacre-continue locks the AUR packages of a new machine before its plan."""
+    """forma-continue locks the AUR packages of a new machine before its plan."""
 
     def create(self, lock_status: int) -> tuple[Path, list[str]]:
         sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(MODULES)]
@@ -291,7 +291,7 @@ class NewMachineTests(unittest.TestCase):
         fake = root / "bin"
         fake.mkdir()
         log = root / "calls"
-        launcher = fake / "nacre"
+        launcher = fake / "forma"
         launcher.write_text(
             f"#!{sys.executable}\n"
             "import subprocess, sys\n"
@@ -320,11 +320,11 @@ class NewMachineTests(unittest.TestCase):
             revision="",
             snapshot="2026-12-06",
         )
-        machine = root / "home/.config/nacre"
+        machine = root / "home/.config/forma"
         path = os.environ["PATH"]
         os.environ["PATH"] = f"{fake}:{path}"
         try:
-            new_machine(machine, request, [str(launcher)], "github:abnertu/nacre")
+            new_machine(machine, request, [str(launcher)], "github:abnertu/forma")
         finally:
             os.environ["PATH"] = path
             calls = log.read_text().splitlines() if log.exists() else []
@@ -343,7 +343,7 @@ class NewMachineTests(unittest.TestCase):
         self.assertIn("aur.lock", tracked)
 
     def test_a_failed_lock_stops_before_the_machine_exists(self):
-        with self.assertRaisesRegex(Exception, "run nacre-continue") as raised:
+        with self.assertRaisesRegex(Exception, "run forma-continue") as raised:
             self.create(1)
 
         self.assertEqual(type(raised.exception).__name__, "BootstrapError")
@@ -358,7 +358,7 @@ RESTORED_FILES = {
 
 
 class RestoreTests(unittest.TestCase):
-    """nacre-continue restores a machine repository to its first deployment."""
+    """forma-continue restores a machine repository to its first deployment."""
 
     def root(self) -> Path:
         directory = tempfile.TemporaryDirectory()
@@ -367,7 +367,7 @@ class RestoreTests(unittest.TestCase):
         return Path(directory.name)
 
     def restore(self, root: Path, environment: dict[str, str]) -> dict[str, Path]:
-        """Run nacre-continue for a synthetic machine revision under `root`.
+        """Run forma-continue for a synthetic machine revision under `root`.
 
         Each key of `environment` with an empty value is removed.
         """
@@ -384,7 +384,7 @@ class RestoreTests(unittest.TestCase):
             archive.writestr(
                 "release.json",
                 json.dumps(
-                    {"flake": "path:/synthetic/nacre", "machineInput": "path:/x"}
+                    {"flake": "path:/synthetic/forma", "machineInput": "path:/x"}
                 ),
             )
 
@@ -411,7 +411,7 @@ class RestoreTests(unittest.TestCase):
             "if args[0] == 'run':\n"
             "    rest = args[args.index('--') + 1 :]\n"
             f"    with open({str(log)!r}, 'a') as launches:\n"
-            "        keep = os.environ.get('NACRE_KEEP_SNAPSHOT', '')\n"
+            "        keep = os.environ.get('FORMA_KEEP_SNAPSHOT', '')\n"
             "        print(keep, *rest[2:], file=launches)\n"
             f"    with open({str(dirs)!r}, 'a') as selected:\n"
             "        print(rest[1], file=selected)\n"
@@ -454,7 +454,7 @@ class RestoreTests(unittest.TestCase):
         paths = self.restore(self.root(), {"XDG_CONFIG_HOME": ""})
         home, state, log = paths["home"], paths["state"], paths["launches"]
         files = RESTORED_FILES
-        machine = home / ".config/nacre"
+        machine = home / ".config/forma"
         self.assertEqual(log.read_text().splitlines(), ["1 plan", "1 upgrade system"])
         self.assertEqual((machine / "aur.lock").read_bytes(), files["aur.lock"])
         changed = subprocess.run(
@@ -474,13 +474,13 @@ class RestoreTests(unittest.TestCase):
         root = self.root()
         config = root / "home/config"
         paths = self.restore(root, {"XDG_CONFIG_HOME": str(config)})
-        machine = config / "nacre"
+        machine = config / "forma"
         dirs = paths["dirs"].read_text().splitlines()
         self.assertEqual(dirs, [str(machine), str(machine)])
         self.assertEqual(
             (machine / "aur.lock").read_bytes(), RESTORED_FILES["aur.lock"]
         )
-        self.assertFalse((paths["home"] / ".config/nacre").exists())
+        self.assertFalse((paths["home"] / ".config/forma").exists())
 
     def test_restore_refuses_a_relative_xdg_config_home(self):
         from iso_bootstrap import BootstrapError
@@ -509,8 +509,8 @@ class SnapshotTests(unittest.TestCase):
             mock.patch("rules.datetime.datetime", Clock),
             mock.patch.dict(os.environ, environment),
         ):
-            if "NACRE_TEST_SNAPSHOT" not in environment:
-                os.environ.pop("NACRE_TEST_SNAPSHOT", None)
+            if "FORMA_TEST_SNAPSHOT" not in environment:
+                os.environ.pop("FORMA_TEST_SNAPSHOT", None)
 
             return installation_snapshot()
 
@@ -520,14 +520,14 @@ class SnapshotTests(unittest.TestCase):
     def test_the_vm_test_names_a_completed_date(self):
         for date in ("2026-12-06", "2026-11-30"):
             with self.subTest(date):
-                self.assertEqual(self.snapshot({"NACRE_TEST_SNAPSHOT": date}), date)
+                self.assertEqual(self.snapshot({"FORMA_TEST_SNAPSHOT": date}), date)
 
     def test_refuses_a_date_that_the_archive_cannot_have(self):
         from iso_bootstrap import BootstrapError
 
         for date in ("", "2026-12-07", "2026-02-30", "yesterday"):
             with self.subTest(date), self.assertRaises(BootstrapError):
-                self.snapshot({"NACRE_TEST_SNAPSHOT": date})
+                self.snapshot({"FORMA_TEST_SNAPSHOT": date})
 
 
 if __name__ == "__main__":

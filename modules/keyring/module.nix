@@ -62,7 +62,7 @@ in
       default = true;
     };
     patch = lib.mkEnableOption null // {
-      description = "Whether the keyring has the client registration patch of Nacre. Without it, the daemon can abort on the first call of an application or of Git. The keyring then stays locked until the next unlock of the session. On Arch, `nacre upgrade system` compiles the patched package. It gets a new Arch release after the daily update of Nacre.";
+      description = "Whether the keyring has the client registration patch of Forma. Without it, the daemon can abort on the first call of an application or of Git. The keyring then stays locked until the next unlock of the session. On Arch, `forma upgrade system` compiles the patched package. It gets a new Arch release after the daily update of Forma.";
     };
     active = lib.mkOption {
       type = lib.types.bool;
@@ -84,12 +84,12 @@ in
 
   config = lib.mkIf cfg.active {
     # On Arch, the package enables its user socket for all users, and its removal
-    # disables it. So Nacre declares no unit.
+    # disables it. So Forma declares no unit.
     packageInventory.keyring = {
       enable = true;
       required = [ "gnome-keyring" ];
     };
-    # On Arch, `nacre upgrade system` builds the patched package.
+    # On Arch, `forma upgrade system` builds the patched package.
     packageInventory.keyring-build = {
       enable = archPatch;
       required = [

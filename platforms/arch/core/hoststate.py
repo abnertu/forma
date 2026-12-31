@@ -13,15 +13,15 @@ from store import CoreStore
 
 
 # Runtime state: groups, capabilities, sysctl keys, modules and the
-# repository, recorded when Nacre changes them.
+# repository, recorded when Forma changes them.
 class HostState(CoreStore):
     def check_runtime(self, purge: bool = False) -> None:
-        """Raise `Conflict` if withdrawn runtime state changed since Nacre set it."""
+        """Raise `Conflict` if withdrawn runtime state changed since Forma set it."""
         d = self.desired
         for key in self.state_withdrawn("sysctl", set(d["sysctl"]), purge):
             record = self.state_records[key]
             query = self.run("sysctl", "-n", record["name"], check=False)
-            # A missing key, the value before Nacre or the boot value is no edit.
+            # A missing key, the value before Forma or the boot value is no edit.
             expected = {
                 record["applied"],
                 record["previous"],
@@ -29,8 +29,8 @@ class HostState(CoreStore):
             }
             if query.returncode == 0 and query.stdout.strip() not in expected:
                 raise Conflict(
-                    f"sysctl {record['name']} changed since Nacre set it; restore it, "
-                    f"or run `nacre forget {key}` to leave it unmanaged"
+                    f"sysctl {record['name']} changed since Forma set it; restore it, "
+                    f"or run `forma forget {key}` to leave it unmanaged"
                 )
 
         declared = {entry["path"] for entry in d["fileCapabilities"]}
@@ -39,8 +39,8 @@ class HostState(CoreStore):
             current = self.run("getcap", record["target"]).stdout.strip()
             if current and current != f"{record['target']} {record['capability']}":
                 raise Conflict(
-                    f"the capability of {record['target']} changed since Nacre set "
-                    f"it; run `nacre forget {key}` to leave it unmanaged"
+                    f"the capability of {record['target']} changed since Forma set "
+                    f"it; run `forma forget {key}` to leave it unmanaged"
                 )
 
     def boot_value(self, key: str) -> str | None:
@@ -88,7 +88,7 @@ class HostState(CoreStore):
             self.drop_state(key)
 
     def withdraw_runtime(self, purge: bool = False) -> None:
-        """Withdraw capabilities, sysctl keys and modules that Nacre set."""
+        """Withdraw capabilities, sysctl keys and modules that Forma set."""
         d = self.desired
         declared = {entry["path"] for entry in d["fileCapabilities"]}
         for key in self.state_withdrawn("capability", declared, purge):
@@ -113,7 +113,7 @@ class HostState(CoreStore):
             self.withdraw_module(key)
 
     def withdraw_module(self, key: str) -> None:
-        """Unload a module that Nacre loaded, unless something still uses it."""
+        """Unload a module that Forma loaded, unless something still uses it."""
         module = self.state_records[key]["name"]
         directory = self.root / "sys/module" / module
         refcnt = directory / "refcnt"

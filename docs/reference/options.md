@@ -7,8 +7,8 @@ Set these options in the machine's `configuration.nix`.
 
 ### `arch.aurLock`
 
-The lock file of the AUR packages, which `nacre upgrade aur` writes: the AUR commit
-that `nacre upgrade system` builds for each package. A path that does not exist reads
+The lock file of the AUR packages, which `forma upgrade aur` writes: the AUR commit
+that `forma upgrade system` builds for each package. A path that does not exist reads
 as an empty lock. An AUR package without an entry is not installed or upgraded.
 
 - Type: `null or absolute path`
@@ -54,7 +54,7 @@ Skip reason while the adapter reports not ready.
 
 ### `arch.extensions.<name>.purge`
 
-Whether the adapter has a purge phase. `nacre uninstall` runs it before it withdraws the built-in resources.
+Whether the adapter has a purge phase. `forma uninstall` runs it before it withdraws the built-in resources.
 The next deployment after the extension goes away also runs it. A failure stops the run.
 
 - Type: `boolean`
@@ -103,7 +103,7 @@ It makes `pacman-contrib` a required package. NixOS ignores it.
 
 ### `arch.paccache.keep`
 
-How many versions of each package `paccache.timer` keeps. Nacre then manages
+How many versions of each package `paccache.timer` keeps. Forma then manages
 `/etc/conf.d/pacman-contrib`. Null leaves that file alone, and three versions stay.
 NixOS ignores it.
 
@@ -113,8 +113,8 @@ NixOS ignores it.
 
 ### `arch.snapshot`
 
-Arch Linux Archive date whose repository packages `nacre upgrade system` installs,
-downgrades included. `nacre upgrade system` moves it to yesterday first.
+Arch Linux Archive date whose repository packages `forma upgrade system` installs,
+downgrades included. `forma upgrade system` moves it to yesterday first.
 Null follows the configured mirrors. `arch.aurLock` locks AUR packages; LizardByte
 packages are never locked.
 
@@ -275,7 +275,7 @@ Whether to enable the Hyprland Polkit authentication agent.
 
 ### `desktop.noctalia.patch`
 
-Whether to enable the Nacre patches of the Noctalia taskbar and workspaces.
+Whether to enable the Forma patches of the Noctalia taskbar and workspaces.
 
 - Type: `boolean`
 - Default: `true`
@@ -395,7 +395,7 @@ Image behind the lock screen. `null` shows the background color.
 
 ### `desktop.sessionLock.configFile`
 
-hyprlock configuration that replaces the generated look. Nacre still sets the PAM service. The options under `appearance` then have no effect.
+hyprlock configuration that replaces the generated look. Forma still sets the PAM service. The options under `appearance` then have no effect.
 
 - Type: `null or absolute path`
 - Default: `null`
@@ -449,15 +449,15 @@ Files and symlinks under /etc. Each name is a path relative to /etc.
 
 ### `environment.etc.<name>.adopt`
 
-Whether Nacre replaces an existing file that differs and that it does not record.
-Nacre saves the original and restores it when the entry goes away.
+Whether Forma replaces an existing file that differs and that it does not record.
+Forma saves the original and restores it when the entry goes away.
 
 - Type: `boolean`
 - Default: `false`
 
 ### `environment.etc.<name>.enable`
 
-Whether Nacre writes this file. A disabled entry is withdrawn like a removed one.
+Whether Forma writes this file. A disabled entry is withdrawn like a removed one.
 
 - Type: `boolean`
 - Default: `true`
@@ -478,7 +478,7 @@ Octal file mode.
 
 ### `environment.etc.<name>.source`
 
-Store file whose bytes Nacre copies, in place of `text`. It may be binary.
+Store file whose bytes Forma copies, in place of `text`. It may be binary.
 
 - Type: `null or absolute path or string`
 - Default: `null`
@@ -881,7 +881,7 @@ Null keeps every generation and removes only unused store paths.
 
 Settings of the managed block in /etc/nix/nix.conf. Each key overrides its baseline alone:
 `experimental-features` (`nix-command`, `flakes`), `max-jobs = "auto"`, `cores = 0`,
-`max-substitution-jobs = 64`, `http-connections = 50` and `http2 = false`. Nacre sets `trusted-users` to
+`max-substitution-jobs = 64`, `http-connections = 50` and `http2 = false`. Forma sets `trusted-users` to
 root, `@wheel` and the deployment user.
 
 - Type: `attribute set of (boolean or signed integer or string or list of string)`
@@ -900,7 +900,7 @@ Platform that Nix builds for, such as `x86_64-linux`.
 
 ### `packages`
 
-Packages by logical name. An entry adds a package or changes a Nacre default.
+Packages by logical name. An entry adds a package or changes a Forma default.
 The platform installs each package: pacman, LizardByte or the AUR on Arch, the system on NixOS.
 
 - Type: `attribute set of (submodule)`
@@ -943,14 +943,14 @@ Whether to install the package. False withdraws a default package.
 
 ### `packages.<name>.hold`
 
-Whether `nacre upgrade system` leaves the installed package at its version, as with pacman's --ignore.
+Whether `forma upgrade system` leaves the installed package at its version, as with pacman's --ignore.
 
 - Type: `boolean`
 - Default: `false`
 
 ### `packages.<name>.manage`
 
-Whether Nacre installs the package. False keeps only `hold`.
+Whether Forma installs the package. False keeps only `hold`.
 
 - Type: `boolean`
 - Default: `true`
@@ -991,7 +991,7 @@ Whether to enable Codex.
 
 ### `programs.ai.codex.localProfile.enable`
 
-Whether Nacre manages a Codex profile for the selected local llama.cpp model.
+Whether Forma manages a Codex profile for the selected local llama.cpp model.
 
 - Type: `boolean`
 - Default: `true`
@@ -1006,7 +1006,7 @@ Whether to enable the AI tools.
 
 ### `programs.ai.llama.artifacts`
 
-Models of this machine, in addition to the inventory of Nacre. Preparation stores the files in
+Models of this machine, in addition to the inventory of Forma. Preparation stores the files in
 `/var/lib/llama/models/<name>/`. Select a model with `llama.model.name` or `llama.models.<name>`,
 which also hold its runtime settings.
 
@@ -1633,7 +1633,7 @@ Whether to enable managed agent skills.
 
 ### `programs.ai.skills.exclude`
 
-Skill names omitted from both targets. Nacre ignores unmatched names, including names from disabled bundles.
+Skill names omitted from both targets. Forma ignores unmatched names, including names from disabled bundles.
 
 - Type: `list of string`
 - Default: `[ ]`
@@ -1733,7 +1733,7 @@ Whether to enable the Sunshine game-streaming host.
 
 ### `programs.sunshine.port`
 
-Base port of Sunshine's own settings. Nacre only reads it, to show a connected client on the lock screen. Set it when you change the port in Sunshine.
+Base port of Sunshine's own settings. Forma only reads it, to show a connected client on the lock screen. Set it when you change the port in Sunshine.
 
 - Type: `16 bit unsigned integer; between 0 and 65535 (both inclusive)`
 - Default: `47989`
@@ -1874,7 +1874,7 @@ Whether to enable Wine and Winetricks.
 
 ### `programs.zenBrowser.policies`
 
-[Policies](https://mozilla.github.io/policy-templates/) of Zen Browser, for each account. Nacre adds the policies of the Zen package, because this file replaces them. Applies with the package `zen-browser`, on Arch.
+[Policies](https://mozilla.github.io/policy-templates/) of Zen Browser, for each account. Forma adds the policies of the Zen package, because this file replaces them. Applies with the package `zen-browser`, on Arch.
 
 - Type: `JSON value`
 - Default: `{ }`
@@ -1962,7 +1962,7 @@ Whether to enable gnome-keyring as the Secret Service of the desktop session.
 
 ### `services.gnomeKeyring.patch`
 
-Whether the keyring has the client registration patch of Nacre. Without it, the daemon can abort on the first call of an application or of Git. The keyring then stays locked until the next unlock of the session. On Arch, `nacre upgrade system` compiles the patched package. It gets a new Arch release after the daily update of Nacre.
+Whether the keyring has the client registration patch of Forma. Without it, the daemon can abort on the first call of an application or of Git. The keyring then stays locked until the next unlock of the session. On Arch, `forma upgrade system` compiles the patched package. It gets a new Arch release after the daily update of Forma.
 
 - Type: `boolean`
 - Default: `false`
@@ -2206,7 +2206,7 @@ Interval, in seconds, between retries while the daemon finds no UPS.
 ### `services.ssh.remote.authorizedKeys`
 
 Public keys that may log in, by login account. Each key is one
-`authorized_keys` line. Nacre writes them to `/etc/ssh/authorized_keys.d/<account>`.
+`authorized_keys` line. Forma writes them to `/etc/ssh/authorized_keys.d/<account>`.
 Keys in `~/.ssh/authorized_keys` work too.
 
 - Type: `attribute set of list of string matching the pattern [^\n]*[^\n[:space:]][^\n]*`
@@ -2254,7 +2254,7 @@ Whether to enable Tailscale.
 
 ### `services.tailscale.openFirewall`
 
-Whether the Nacre firewall allows the Tailscale listener port on every interface.
+Whether the Forma firewall allows the Tailscale listener port on every interface.
 
 - Type: `boolean`
 - Default: `true`
@@ -2299,7 +2299,7 @@ System path units by name without the `.path` suffix. They render into `systemd.
 
 ### `systemd.paths.<name>.adopt`
 
-Whether Nacre replaces an existing unit file that differs and that it does not record. Nacre saves the original.
+Whether Forma replaces an existing unit file that differs and that it does not record. Forma saves the original.
 
 - Type: `boolean`
 - Default: `false`
@@ -2327,7 +2327,7 @@ The unit description.
 
 ### `systemd.paths.<name>.enable`
 
-Whether Nacre manages this unit. A disabled unit is withdrawn like a removed one.
+Whether Forma manages this unit. A disabled unit is withdrawn like a removed one.
 
 - Type: `boolean`
 - Default: `true`
@@ -2423,7 +2423,7 @@ More `[Unit]` keys. A list repeats its key.
 
 ### `systemd.paths.<name>.wantedBy`
 
-Targets that want an authored unit. Nacre enables and starts an authored unit only when this is set.
+Targets that want an authored unit. Forma enables and starts an authored unit only when this is set.
 
 - Type: `list of string`
 - Default: `[ ]`
@@ -2444,7 +2444,7 @@ System service units by name without the `.service` suffix. They render into `sy
 
 ### `systemd.services.<name>.adopt`
 
-Whether Nacre replaces an existing unit file that differs and that it does not record. Nacre saves the original.
+Whether Forma replaces an existing unit file that differs and that it does not record. Forma saves the original.
 
 - Type: `boolean`
 - Default: `false`
@@ -2472,7 +2472,7 @@ The unit description.
 
 ### `systemd.services.<name>.enable`
 
-Whether Nacre manages this unit. A disabled unit is withdrawn like a removed one.
+Whether Forma manages this unit. A disabled unit is withdrawn like a removed one.
 
 - Type: `boolean`
 - Default: `true`
@@ -2575,7 +2575,7 @@ More `[Unit]` keys. A list repeats its key.
 
 ### `systemd.services.<name>.wantedBy`
 
-Targets that want an authored unit. Nacre enables and starts an authored unit only when this is set.
+Targets that want an authored unit. Forma enables and starts an authored unit only when this is set.
 
 - Type: `list of string`
 - Default: `[ ]`
@@ -2596,7 +2596,7 @@ System socket units by name without the `.socket` suffix. They render into `syst
 
 ### `systemd.sockets.<name>.adopt`
 
-Whether Nacre replaces an existing unit file that differs and that it does not record. Nacre saves the original.
+Whether Forma replaces an existing unit file that differs and that it does not record. Forma saves the original.
 
 - Type: `boolean`
 - Default: `false`
@@ -2624,7 +2624,7 @@ The unit description.
 
 ### `systemd.sockets.<name>.enable`
 
-Whether Nacre manages this unit. A disabled unit is withdrawn like a removed one.
+Whether Forma manages this unit. A disabled unit is withdrawn like a removed one.
 
 - Type: `boolean`
 - Default: `true`
@@ -2720,7 +2720,7 @@ More `[Unit]` keys. A list repeats its key.
 
 ### `systemd.sockets.<name>.wantedBy`
 
-Targets that want an authored unit. Nacre enables and starts an authored unit only when this is set.
+Targets that want an authored unit. Forma enables and starts an authored unit only when this is set.
 
 - Type: `list of string`
 - Default: `[ ]`
@@ -2741,7 +2741,7 @@ System timer units by name without the `.timer` suffix. They render into `system
 
 ### `systemd.timers.<name>.adopt`
 
-Whether Nacre replaces an existing unit file that differs and that it does not record. Nacre saves the original.
+Whether Forma replaces an existing unit file that differs and that it does not record. Forma saves the original.
 
 - Type: `boolean`
 - Default: `false`
@@ -2769,7 +2769,7 @@ The unit description.
 
 ### `systemd.timers.<name>.enable`
 
-Whether Nacre manages this unit. A disabled unit is withdrawn like a removed one.
+Whether Forma manages this unit. A disabled unit is withdrawn like a removed one.
 
 - Type: `boolean`
 - Default: `true`
@@ -2865,7 +2865,7 @@ More `[Unit]` keys. A list repeats its key.
 
 ### `systemd.timers.<name>.wantedBy`
 
-Targets that want an authored unit. Nacre enables and starts an authored unit only when this is set.
+Targets that want an authored unit. Forma enables and starts an authored unit only when this is set.
 
 - Type: `list of string`
 - Default: `[ ]`
@@ -2886,14 +2886,14 @@ System units by full name, such as `demo.service` or `libvirtd.socket`.
 
 ### `systemd.units.<name>.adopt`
 
-Whether Nacre replaces an existing unit file that differs and that it does not record. Nacre saves the original.
+Whether Forma replaces an existing unit file that differs and that it does not record. Forma saves the original.
 
 - Type: `boolean`
 - Default: `false`
 
 ### `systemd.units.<name>.enable`
 
-Whether Nacre manages this unit. A disabled unit is withdrawn like a removed one.
+Whether Forma manages this unit. A disabled unit is withdrawn like a removed one.
 
 - Type: `boolean`
 - Default: `true`
@@ -2968,14 +2968,14 @@ Values whose change restarts the running unit, such as the text of its configura
 
 ### `systemd.units.<name>.text`
 
-Unit file content. Without it, Nacre enables and starts the packaged unit.
+Unit file content. Without it, Forma enables and starts the packaged unit.
 
 - Type: `null or string`
 - Default: `null`
 
 ### `systemd.units.<name>.wantedBy`
 
-Targets that want an authored unit. Nacre enables and starts an authored unit only when this is set.
+Targets that want an authored unit. Forma enables and starts an authored unit only when this is set.
 
 - Type: `list of string`
 - Default: `[ ]`
@@ -3078,7 +3078,7 @@ Local worktrees that the account develops in place.
 
 ### `users.users.<name>.development.hyprlandPath`
 
-Absolute path to a writable Hyprland checkout with Nacre's bundled configuration layout.
+Absolute path to a writable Hyprland checkout with Forma's bundled configuration layout.
 
 - Type: `null or string matching the pattern /.*`
 - Default: `null`
@@ -3094,7 +3094,7 @@ Home files linked to local paths, keyed by their path relative to the home direc
   ```nix
   {
     ".config/ghostty" = "/home/alice/src/dotfiles/ghostty";
-    ".p10k.zsh" = "/home/alice/src/nacre/files/home/.p10k.zsh";
+    ".p10k.zsh" = "/home/alice/src/forma/files/home/.p10k.zsh";
   }
   ```
 
@@ -3206,21 +3206,21 @@ Whether to enable extra workstation apps for image editing, recording, calculati
 
 ### `users.users.<name>.sources`
 
-Configuration sources that replace Nacre's defaults for this account.
+Configuration sources that replace Forma's defaults for this account.
 
 - Type: `submodule`
 - Default: `{ }`
 
 ### `users.users.<name>.sources.hyprland`
 
-Hyprland configuration source projected into ~/.config. Null uses Nacre's bundled configuration.
+Hyprland configuration source projected into ~/.config. Null uses Forma's bundled configuration.
 
 - Type: `null or absolute path`
 - Default: `null`
 
 ### `users.users.<name>.sources.neovim`
 
-Neovim configuration source projected into ~/.config. Null uses Nacre's pinned input.
+Neovim configuration source projected into ~/.config. Null uses Forma's pinned input.
 
 - Type: `null or absolute path`
 - Default: `null`
@@ -3303,7 +3303,7 @@ Input methods of the default group, starting with the keyboard layout used while
 
 ### `users.users.<name>.home.workstation.noctalia.preferencesFile`
 
-Reviewed Noctalia preferences that override Nacre's public defaults. Null uses the defaults alone.
+Reviewed Noctalia preferences that override Forma's public defaults. Null uses the defaults alone.
 
 - Type: `null or absolute path`
 - Default: `null`

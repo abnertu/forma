@@ -37,7 +37,7 @@ System = runtime.System
 
 def load_program(variable: str, name: str, root: Path):
     """Load the program file that the check passes in `variable`, on `root`."""
-    with patch.dict(os.environ, {"NACRE_ROOT": str(root)}):
+    with patch.dict(os.environ, {"FORMA_ROOT": str(root)}):
         spec = importlib.util.spec_from_file_location(name, os.environ[variable])
         assert spec is not None and spec.loader is not None
         module = importlib.util.module_from_spec(spec)
@@ -242,7 +242,7 @@ class SystemTests(unittest.TestCase):
             self.d, Files(self.root, (os.getuid(), os.getgid())), self.native
         )
         system.files.mark("probe")
-        common = load_program("COMMON_SOURCE", "nacre_common", self.root)
+        common = load_program("COMMON_SOURCE", "forma_common", self.root)
         self.assertIn("system-probe", common.pending_work())
 
     def write(self, path, text):
@@ -392,7 +392,7 @@ class SystemTests(unittest.TestCase):
         self.assertEqual(self.native.host["--static"], "old")
         self.assertEqual(self.receipt(), {})
 
-    def test_withdrawn_locale_removes_a_locale_conf_that_nacre_created(self):
+    def test_withdrawn_locale_removes_a_locale_conf_that_forma_created(self):
         self.locale()
         self.files.path("/etc/locale.conf").unlink()
         self.converge()
@@ -425,7 +425,7 @@ class SystemTests(unittest.TestCase):
         self.converge()
         self.native.host["--static"] = "renamed"
         self.d["hostname"] = None
-        with self.assertRaisesRegex(Conflict, "nacre forget hostname:static"):
+        with self.assertRaisesRegex(Conflict, "forma forget hostname:static"):
             System(self.d, self.files, self.native).preflight()
 
         System(dict(self.d, forget="hostname:static"), self.files, self.native).forget()
@@ -644,7 +644,7 @@ class SystemTests(unittest.TestCase):
         self.assertNotIn(self.native.uuid, self.native.up)
         self.assertEqual(self.receipt(), {})
 
-    def test_hotspot_that_was_up_before_nacre_stays_up(self):
+    def test_hotspot_that_was_up_before_forma_stays_up(self):
         self.hotspot()
         self.native.up.add(self.native.uuid)
         self.converge()
@@ -671,7 +671,7 @@ class SystemTests(unittest.TestCase):
         self.converge()
         self.native.connection["802-11-wireless.ssid"] = "renamed"
         self.d["hotspot"] = None
-        with self.assertRaisesRegex(Conflict, "nacre forget hotspot:hotspot"):
+        with self.assertRaisesRegex(Conflict, "forma forget hotspot:hotspot"):
             self.converge()
 
         self.assertEqual(self.native.connection["802-11-wireless.ssid"], "renamed")
@@ -715,7 +715,7 @@ class SystemTests(unittest.TestCase):
     def test_missing_hotspot_connection_names_the_prepare_command(self):
         self.hotspot()
         self.native.listed = False
-        with self.assertRaisesRegex(Conflict, "run `nacre hotspot prepare`"):
+        with self.assertRaisesRegex(Conflict, "run `forma hotspot prepare`"):
             self.system.converge()
 
         self.assertEqual(self.nmcli_writes(), [])
@@ -756,7 +756,7 @@ class SystemTests(unittest.TestCase):
         self.converge()
         path = self.root / "var/lib/nix-config/arch/receipts/system.json"
         records = json.loads(path.read_text())
-        # Nacre 0.35 wrote both kinds; core owns these settings now.
+        # Forma 0.35 wrote both kinds; core owns these settings now.
         for key in ("dropin:journald", "timezone:zone"):
             with self.subTest(key):
                 kind, _, name = key.partition(":")

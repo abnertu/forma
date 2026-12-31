@@ -57,7 +57,7 @@ class Extensions(CoreStore):
                 if self.run("env", *hook, check=False).returncode != 0:
                     raise Conflict(
                         f"the purge phase of extension {name} failed; fix its cause, "
-                        f"or run `nacre forget {key}` to drop it without its purge phase"
+                        f"or run `forma forget {key}` to drop it without its purge phase"
                     )
 
                 self.actions += 1

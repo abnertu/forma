@@ -2,7 +2,7 @@
 # Deploy the container-test configuration into a rootless systemd Arch
 # container: install.sh, update, routine, quiet repeat, uninstall, store integrity.
 # Package caches persist in podman volumes so later runs skip most downloads:
-# nacre-container-pacman holds the pacman cache, nacre-container-aur-sources
+# forma-container-pacman holds the pacman cache, forma-container-aur-sources
 # the AUR sources. The sources volume mounts outside the home, because a
 # mount below it would make the home before useradd -m.
 set -euo pipefail
@@ -24,7 +24,7 @@ for argument in "$@"; do
 done
 
 source_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-readonly name=nacre-container-test
+readonly name=forma-container-test
 # checks/arch.json locks the image and the archive date of its packages.
 image=$(python3 "$source_root/scripts/arch_pin.py" image)
 snapshot=$(python3 "$source_root/scripts/arch_pin.py" snapshot)
@@ -141,8 +141,8 @@ podman image exists "$image" || retry "${limit[@]}" podman pull --quiet "$image"
 # Podman bind-mounts /etc/hostname, so the deployment can only confirm it.
 # Each Podman version has its own default network; pasta is the same everywhere.
 podman run -d --name "$name" --hostname "$hostname" --systemd=always --privileged --network pasta \
-  -v nacre-container-pacman:/var/cache/pacman/pkg \
-  -v nacre-container-aur-sources:/var/cache/nacre-aur-sources \
+  -v forma-container-pacman:/var/cache/pacman/pkg \
+  -v forma-container-aur-sources:/var/cache/forma-aur-sources \
   "$image" /usr/lib/systemd/systemd >/dev/null
 for _ in $(seq 60); do
   state=$(podman exec "$name" systemctl is-system-running 2>/dev/null || true)
@@ -176,21 +176,21 @@ user=$1 home=$2
 mkdir -p "/usr/lib/modules/$3"
 useradd -m -d "$home" -u 1000 -G wheel "$user"
 printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\n' >/etc/sudoers.d/wheel
-install -d -o "$user" -g "$user" "$home/.cache" "$home/.cache/nacre" "$home/.cache/nacre/aur"
+install -d -o "$user" -g "$user" "$home/.cache" "$home/.cache/forma" "$home/.cache/forma/aur"
 # The AUR source cache of earlier runs, linked where arch-switch keeps it.
-chown -R "$user:$user" /var/cache/nacre-aur-sources
-ln -s /var/cache/nacre-aur-sources "$home/.cache/nacre/aur/sources"
-chown -h "$user:$user" "$home/.cache/nacre/aur/sources"
+chown -R "$user:$user" /var/cache/forma-aur-sources
+ln -s /var/cache/forma-aur-sources "$home/.cache/forma/aur/sources"
+chown -h "$user:$user" "$home/.cache/forma/aur/sources"
 loginctl enable-linger "$user"
-# An active UFW from before Nacre, which the first deployment disables.
+# An active UFW from before Forma, which the first deployment disables.
 ufw --force enable >/dev/null
-# A stock sshd from before Nacre, which keeps running after withdrawal.
+# A stock sshd from before Forma, which keeps running after withdrawal.
 systemctl enable --now sshd.service
 # An operator link that the deployment adopts and withdrawal restores.
-ln -s /usr/share/zoneinfo/UTC /etc/nacre-container-adopted
-chown -h "$user:wheel" /etc/nacre-container-adopted
+ln -s /usr/share/zoneinfo/UTC /etc/forma-container-adopted
+chown -h "$user:wheel" /etc/forma-container-adopted
 EOF
-owners=$(podman exec "$name" stat -c %U "$home" "$home/.cache/nacre/aur" /var/cache/nacre-aur-sources) ||
+owners=$(podman exec "$name" stat -c %U "$home" "$home/.cache/forma/aur" /var/cache/forma-aur-sources) ||
   fail 'query failed: the owners of the home and the AUR source cache'
 [[ $owners == "$user"$'\n'"$user"$'\n'"$user" ]] ||
   fail "the home, the AUR cache or the AUR source volume is not owned by $user: $owners"
@@ -249,7 +249,7 @@ step 'Import the deployment closure'
 mapfile -t closure < <(nix-store --query --requisites "$deployment" "$withdrawn")
 nix-store --export "${closure[@]}" | podman exec -i "$name" nix-store --import >/dev/null
 
-# The value before Nacre, which the withdrawal generation must restore.
+# The value before Forma, which the withdrawal generation must restore.
 forward_before=$(podman exec "$name" sysctl -n net.ipv4.ip_forward)
 # The download agents of the login user's makepkg runs, as makepkg loads them.
 makepkg_agents() {
@@ -275,18 +275,18 @@ EOF
 
 step 'Seed the AUR clone of the fixture base'
 # The fixture base exists on no AUR server: the update builds it from the
-# clone that it keeps below ~/.cache/nacre/aur/clones. Fixed identities make
+# clone that it keeps below ~/.cache/forma/aur/clones. Fixed identities make
 # the commit ids depend only on the files. The head is one commit ahead of
 # the lock, so a build of the head instead of the locked commit fails.
 fixture_git() {
   env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
-    GIT_AUTHOR_NAME=Nacre GIT_AUTHOR_EMAIL=nacre@example.invalid \
+    GIT_AUTHOR_NAME=Forma GIT_AUTHOR_EMAIL=forma@example.invalid \
     GIT_AUTHOR_DATE='2026-01-01T00:00:00Z' \
-    GIT_COMMITTER_NAME=Nacre GIT_COMMITTER_EMAIL=nacre@example.invalid \
+    GIT_COMMITTER_NAME=Forma GIT_COMMITTER_EMAIL=forma@example.invalid \
     GIT_COMMITTER_DATE='2026-01-01T00:00:00Z' git "$@"
 }
 fixture_tree=$work/aur-fixture fixture_bare=$work/aur-fixture.git
-seed=$home/.cache/nacre/aur/clones/nacre-aur-fixture
+seed=$home/.cache/forma/aur/clones/forma-aur-fixture
 mkdir -p "$fixture_tree"
 cp "$source_root/checks/container/aur-fixture/PKGBUILD" \
   "$source_root/checks/container/aur-fixture/.SRCINFO" "$fixture_tree/"
@@ -296,7 +296,7 @@ fixture_git -C "$fixture_tree" commit -q -m 'Lock 0.0.1-1'
 fixture_commit=$(fixture_git -C "$fixture_tree" rev-parse HEAD)
 # Before the head commit: a fixture edit can leave it with nothing to commit.
 locked_commit=$(python3 -c 'import json, sys
-print(json.load(open(sys.argv[1]))["aurLock"]["nacre-aur-fixture-a"]["commit"])' \
+print(json.load(open(sys.argv[1]))["aurLock"]["forma-aur-fixture-a"]["commit"])' \
   "${switch%/bin/arch-switch}/share/arch-switch/config.json")
 [[ $fixture_commit == "$locked_commit" ]] ||
   fail "the fixture AUR commit is $fixture_commit; set it in checks/container/package.nix"
@@ -320,9 +320,9 @@ step 'Update installs packages and converges'
 deploy update.log --update || {
   show update.log
   # A clone in another directory means that arch-switch did not read the seed.
-  clones=$(as_user find "$home/.cache/nacre" -type d -name nacre-aur-fixture \
+  clones=$(as_user find "$home/.cache/forma" -type d -name forma-aur-fixture \
     -exec test -e '{}/HEAD' ';' -exec test -d '{}/objects' ';' -print) ||
-    fail 'query failed: find the AUR clones of nacre-aur-fixture'
+    fail 'query failed: find the AUR clones of forma-aur-fixture'
   while IFS= read -r clone; do
     [[ -z $clone || $clone == "$seed" ]] ||
       fail "arch-switch keeps the AUR clone in $clone, not in the seed $seed"
@@ -334,24 +334,24 @@ for package in "${locked[@]}"; do
     fail "AUR package ${package% *} is not installed at its locked version ${package#* }"
 done
 blob=$(sha256sum "$source_root/checks/container/blob.bin" | cut -d' ' -f1)
-[[ $(podman exec "$name" sha256sum /etc/nacre-container-blob.bin | cut -d' ' -f1) == "$blob" ]] ||
+[[ $(podman exec "$name" sha256sum /etc/forma-container-blob.bin | cut -d' ' -f1) == "$blob" ]] ||
   fail 'the declared binary /etc file differs from its source'
-[[ $(podman exec "$name" readlink /etc/nacre-container-link) == /usr/share/zoneinfo/UTC ]] ||
+[[ $(podman exec "$name" readlink /etc/forma-container-link) == /usr/share/zoneinfo/UTC ]] ||
   fail 'the declared /etc link is missing or wrong'
-[[ $(podman exec "$name" readlink /etc/nacre-container-adopted) == /usr/share/zoneinfo/Asia/Taipei ]] ||
+[[ $(podman exec "$name" readlink /etc/forma-container-adopted) == /usr/share/zoneinfo/Asia/Taipei ]] ||
   fail 'the adopted /etc link was not replaced'
-[[ $(podman exec "$name" stat -c %U:%G /etc/nacre-container-link /etc/nacre-container-blob.bin) == $'root:root\nroot:root' ]] ||
+[[ $(podman exec "$name" stat -c %U:%G /etc/forma-container-link /etc/forma-container-blob.bin) == $'root:root\nroot:root' ]] ||
   fail 'a declared /etc file or link is not owned by root'
-svc=$(podman exec "$name" getent passwd nacre-svc) || fail 'systemd-sysusers did not create nacre-svc'
-(($(cut -d: -f3 <<<"$svc") < 1000)) || fail 'nacre-svc has no system UID'
-[[ $(podman exec "$name" stat -c %G /etc/nacre-container-svc.conf) == nacre-svc ]] ||
+svc=$(podman exec "$name" getent passwd forma-svc) || fail 'systemd-sysusers did not create forma-svc'
+(($(cut -d: -f3 <<<"$svc") < 1000)) || fail 'forma-svc has no system UID'
+[[ $(podman exec "$name" stat -c %G /etc/forma-container-svc.conf) == forma-svc ]] ||
   fail 'the /etc file of the system group has another group'
 # The update builds the declared patched fdupes in place of the repository one.
 [[ $(podman exec "$name" pacman -Q fdupes) == 'fdupes 1:0.0.1-1' ]] ||
   fail 'the update did not install the patched fdupes build'
-[[ $(podman exec "$name" cat /usr/share/fdupes/nix-config-source) == nacre-fixture-1 ]] ||
+[[ $(podman exec "$name" cat /usr/share/fdupes/nix-config-source) == forma-fixture-1 ]] ||
   fail 'the patched fdupes build has no declared source marker'
-podman exec "$name" nacre-fdupes --version >/dev/null || fail 'the patched fdupes build does not run'
+podman exec "$name" forma-fdupes --version >/dev/null || fail 'the patched fdupes build does not run'
 # A debug package is no declaration: the update must not install one.
 packages=$(podman exec "$name" pacman -Qq) || fail 'query failed: pacman -Qq'
 debug=$(grep -- '-debug$' <<<"$packages" || true)
@@ -385,18 +385,18 @@ podman exec "$name" chmod 600 /tmp/id_ecdsa
   -o BatchMode=yes -p 2222 "$user@127.0.0.1" id -un) == "$user" ]] ||
   fail 'the declared SSH key does not log in'
 
-# Nacre's table loads before UFW goes away, and UFW stays disabled.
-nacre_table() { probe '0 1' podman exec "$name" nft list table inet nix-config; }
+# Forma's table loads before UFW goes away, and UFW stays disabled.
+forma_table() { probe '0 1' podman exec "$name" nft list table inet nix-config; }
 ufw_active() {
   local status
   status=$(podman exec "$name" ufw status) || fail 'query failed: ufw status'
   grep -qx 'Status: active' <<<"$status"
 }
-nacre_table || fail 'the Nacre firewall table is not loaded'
+forma_table || fail 'the Forma firewall table is not loaded'
 ! ufw_active || fail 'UFW is still active after the first deployment'
 loaded=$(podman exec "$name" systemctl show -P ExecMainExitTimestampMonotonic nix-config-firewall.service)
 disabled=$(podman exec "$name" systemctl show -P ExecMainStartTimestampMonotonic nix-config-ufw-disable.service)
-((loaded > 0 && loaded <= disabled)) || fail 'UFW was disabled before the Nacre table loaded'
+((loaded > 0 && loaded <= disabled)) || fail 'UFW was disabled before the Forma table loaded'
 
 step 'Other makepkg runs wrap the http and https agents'
 podman exec "$name" test -f /etc/makepkg.conf.d/60-nix-config.conf ||
@@ -440,7 +440,7 @@ cp "$source_root/checks/container/slow_server.py" "$slow/"
 head -c 8388608 /dev/urandom >"$slow/serve/blob.bin"
 slow_sum=$(sha256sum "$slow/serve/blob.bin" | cut -d' ' -f1)
 cat >"$slow/build/PKGBUILD" <<EOF
-pkgname=nacre-slow-source
+pkgname=forma-slow-source
 pkgver=1
 pkgrel=1
 pkgdesc='A source on a slow local host'
@@ -565,29 +565,29 @@ deploy_from "$withdrawn" withdrawn.log || {
   fail 'withdrawal deployment failed'
 }
 last_log=withdrawn.log
-if probe '0 1' podman exec "$name" test -e /etc/systemd/system/nacre-demo.service ||
+if probe '0 1' podman exec "$name" test -e /etc/systemd/system/forma-demo.service ||
   probe '0 1' podman exec "$name" test -e /etc/systemd/journald.conf.d/60-nix-config.conf ||
-  probe '0 1' podman exec "$name" test -e /etc/nacre-container-blob.bin ||
-  probe '0 1' podman exec "$name" test -L /etc/nacre-container-link; then
+  probe '0 1' podman exec "$name" test -e /etc/forma-container-blob.bin ||
+  probe '0 1' podman exec "$name" test -L /etc/forma-container-link; then
   fail 'a withdrawn file stayed'
 fi
-grep -Fq 'restarted systemd-journald.service, as before Nacre' "$work/withdrawn.log" ||
+grep -Fq 'restarted systemd-journald.service, as before Forma' "$work/withdrawn.log" ||
   fail 'journald kept its withdrawn configuration'
-if [[ $(podman exec "$name" readlink /etc/nacre-container-adopted) != /usr/share/zoneinfo/UTC ]] ||
-  [[ $(podman exec "$name" stat -c %U:%G /etc/nacre-container-adopted) != "$user:wheel" ]]; then
+if [[ $(podman exec "$name" readlink /etc/forma-container-adopted) != /usr/share/zoneinfo/UTC ]] ||
+  [[ $(podman exec "$name" stat -c %U:%G /etc/forma-container-adopted) != "$user:wheel" ]]; then
   fail 'the adopted /etc link did not come back with its owner'
 fi
-if ! probe '0 2' podman exec "$name" getent passwd nacre-svc ||
+if ! probe '0 2' podman exec "$name" getent passwd forma-svc ||
   probe '0 1' podman exec "$name" test -e /etc/sysusers.d/60-nix-config.conf; then
   fail 'a withdrawn system account went away, or its sysusers file stayed'
 fi
-[[ $(podman exec "$name" getent shadow nacre-svc | cut -d: -f8) == 1 ]] ||
-  fail 'the withdrawn system account nacre-svc is not disabled'
-if probe '0 3 4' podman exec "$name" systemctl is-active --quiet nacre-demo.service; then
-  fail 'the withdrawn nacre-demo.service still runs'
+[[ $(podman exec "$name" getent shadow forma-svc | cut -d: -f8) == 1 ]] ||
+  fail 'the withdrawn system account forma-svc is not disabled'
+if probe '0 3 4' podman exec "$name" systemctl is-active --quiet forma-demo.service; then
+  fail 'the withdrawn forma-demo.service still runs'
 fi
 [[ $(podman exec "$name" sysctl -n net.ipv4.ip_forward) == "$forward_before" ]] ||
-  fail 'net.ipv4.ip_forward did not return to its value before Nacre'
+  fail 'net.ipv4.ip_forward did not return to its value before Forma'
 parity second
 # Whether a process listens on TCP port $1; a failed query fails the test.
 listens() {
@@ -597,7 +597,7 @@ listens() {
 }
 stock_sshd() {
   podman exec "$name" systemctl is-active --quiet sshd.service ||
-    fail "the sshd from before Nacre stopped after $1"
+    fail "the sshd from before Forma stopped after $1"
   local config
   config=$(podman exec "$name" sshd -T) || fail 'query failed: sshd -T'
   if ! grep -qix 'port 22' <<<"$config" || grep -qix 'port 2222' <<<"$config" ||
@@ -606,7 +606,7 @@ stock_sshd() {
   fi
 }
 stock_sshd withdrawal
-if nacre_table || probe '0 3 4' podman exec "$name" systemctl is-active --quiet nix-config-firewall.service; then
+if forma_table || probe '0 3 4' podman exec "$name" systemctl is-active --quiet nix-config-firewall.service; then
   fail 'the withdrawn firewall still runs'
 fi
 ! ufw_active || fail 'UFW came back after the firewall withdrawal'
@@ -618,7 +618,7 @@ previous=$(podman exec "$name" readlink "$profile" | sed -E 's/-([0-9]+)-link$/ 
 [[ $(podman exec "$name" readlink -f "$profile-$previous-link") == "$deployment" ]] ||
   fail 'the previous system generation is not the full deployment'
 
-step 'An update withdraws the package that Nacre installed'
+step 'An update withdraws the package that Forma installed'
 podman exec "$name" pacman -Q fdupes >/dev/null || fail 'the declared package fdupes is missing'
 deploy_from "$withdrawn" withdrawn-update.log --update || {
   show withdrawn-update.log
@@ -628,9 +628,9 @@ if probe '0 1' podman exec "$name" pacman -Q fdupes; then
   last_log="withdrawn-update.log"
   fail 'the withdrawn package fdupes stayed'
 fi
-if probe '0 1' podman exec "$name" pacman -Q nacre-aur-fixture-a; then
+if probe '0 1' podman exec "$name" pacman -Q forma-aur-fixture-a; then
   last_log="withdrawn-update.log"
-  fail 'the withdrawn AUR package nacre-aur-fixture-a stayed'
+  fail 'the withdrawn AUR package forma-aur-fixture-a stayed'
 fi
 
 step 'Redeploy the firewall for uninstall'
@@ -638,16 +638,16 @@ deploy redeploy.log --update || {
   show redeploy.log
   fail 'redeployment failed'
 }
-nacre_table || fail 'the redeployed firewall table is not loaded'
+forma_table || fail 'the redeployed firewall table is not loaded'
 listens 2222 || fail 'the redeployed sshd does not listen on 2222'
 
-step 'Uninstall withdraws Nacre and keeps pacman usable'
+step 'Uninstall withdraws Forma and keeps pacman usable'
 deploy uninstall.log --uninstall || {
   show uninstall.log
   fail 'uninstall failed'
 }
-if nacre_table || probe '0 1' podman exec "$name" test -e /etc/systemd/system/nix-config-firewall.service; then
-  fail 'uninstall kept the Nacre firewall'
+if forma_table || probe '0 1' podman exec "$name" test -e /etc/systemd/system/nix-config-firewall.service; then
+  fail 'uninstall kept the Forma firewall'
 fi
 ! ufw_active || fail 'UFW came back after uninstall'
 stock_sshd uninstall
@@ -662,13 +662,13 @@ if probe '0 1' podman exec "$name" sh -c 'set -- /nix/var/nix/profiles/nix-confi
   fail 'uninstall kept the system generations'
 fi
 podman exec "$name" pacman -Q >/dev/null || fail 'pacman is unusable after uninstall'
-# The mirrorlist from before Nacre equals its declaration. Uninstall must
-# restore it, not remove it as a file that Nacre created.
+# The mirrorlist from before Forma equals its declaration. Uninstall must
+# restore it, not remove it as a file that Forma created.
 podman exec "$name" cat /etc/pacman.d/mirrorlist 2>&1 |
   cmp -s - <(python3 "$source_root/scripts/arch_pin.py" mirrorlist) ||
-  fail 'uninstall did not restore the mirrorlist from before Nacre'
+  fail 'uninstall did not restore the mirrorlist from before Forma'
 if probe '0 1' podman exec "$name" pacman -Q fdupes; then
-  fail 'uninstall kept the package fdupes that Nacre installed'
+  fail 'uninstall kept the package fdupes that Forma installed'
 fi
 if probe '0 1' podman exec "$name" test -e /var/lib/nix-config/arch; then fail 'uninstall kept pending state'; fi
 if probe '0 1' podman exec "$name" grep -q 'BEGIN nix-config' /etc/nix/nix.conf /etc/pacman.conf; then
@@ -682,17 +682,17 @@ if grep -E '^(updated|removed|restored|withdrew|overwrote) ' "$work/uninstall-ag
   last_log=uninstall-again.log
   fail 'a second uninstall changed the host'
 fi
-if probe '0 1' podman exec "$name" test -e /etc/systemd/system/nacre-demo.service ||
-  probe '0 3 4' podman exec "$name" systemctl is-active --quiet nacre-demo.service; then
-  fail 'uninstall kept the declared nacre-demo.service'
+if probe '0 1' podman exec "$name" test -e /etc/systemd/system/forma-demo.service ||
+  probe '0 3 4' podman exec "$name" systemctl is-active --quiet forma-demo.service; then
+  fail 'uninstall kept the declared forma-demo.service'
 fi
 
-step 'Copy the source and the prerequisites of nacre install'
-# The files Nix sees in this checkout, as the machine flake's nacre input.
-podman exec "$name" mkdir -p /tmp/nacre-src
+step 'Copy the source and the prerequisites of forma install'
+# The files Nix sees in this checkout, as the machine flake's forma input.
+podman exec "$name" mkdir -p /tmp/forma-src
 git -C "$source_root" ls-files -z --cached |
   tar -C "$source_root" --null -T - -c |
-  podman exec -i "$name" tar -C /tmp/nacre-src -x
+  podman exec -i "$name" tar -C /tmp/forma-src -x
 # The flake inputs that this host has fetched. Nix in the container then
 # fetches no input source.
 archive=$(retry "${limit[@]}" nix flake archive --json "$source_root")
@@ -705,11 +705,11 @@ print(*paths(json.load(sys.stdin)), sep="\n")' <<<"$archive")
 ((${#inputs[@]})) || fail 'nix flake archive listed no input'
 mapfile -t inputs < <(nix-store --query --requisites "${inputs[@]}")
 nix-store --export "${inputs[@]}" | podman exec -i "$name" nix-store --import >/dev/null
-machine=$home/.config/nacre
+machine=$home/.config/forma
 # A user flake from the template, pointed at that source, plus the overrides
 # a rootless container needs; install then renders configuration.nix itself.
 as_user mkdir -p "$machine"
-sed 's#@url@#path:/tmp/nacre-src#' "$source_root/templates/machine/flake.nix" |
+sed 's#@url@#path:/tmp/forma-src#' "$source_root/templates/machine/flake.nix" |
   sed 's#\./configuration\.nix#./configuration.nix ./container.nix#' |
   as_user_in tee "$machine/flake.nix" >/dev/null
 as_user_in tee "$machine/container.nix" <"$source_root/checks/container/configuration.nix" >/dev/null
@@ -726,16 +726,16 @@ install -m 755 /usr/bin/true "$image/init"
 bsdtar --format=newc -C "$image" -cf "$image/archive.img" init
 install -Dm 600 "$image/archive.img" /boot/initramfs-linux.img
 EOF
-nacre() {
+forma() {
   as_user "${limit[@]}" nix --extra-experimental-features 'nix-command flakes' \
-    run path:/tmp/nacre-src#nacre -- "$@"
+    run path:/tmp/forma-src#forma -- "$@"
 }
-step 'nacre install deploys a new minimal machine from the template'
+step 'forma install deploys a new minimal machine from the template'
 # A locale without a suffix and with a modifier.
-logged install.log nacre install --yes --role minimal --timezone UTC --locale sr_RS@latin \
+logged install.log forma install --yes --role minimal --timezone UTC --locale sr_RS@latin \
   --snapshot "$snapshot" || {
   show install.log
-  fail 'nacre install failed'
+  fail 'forma install failed'
 }
 as_user grep -Fq 'role = "minimal";' "$machine/configuration.nix" ||
   fail 'install did not write the minimal role'
@@ -745,19 +745,19 @@ podman exec "$name" grep -qx 'LANG=sr_RS@latin' /etc/locale.conf ||
   fail 'install did not set LANG=sr_RS@latin'
 as_user cat "$machine/aur.lock" | cmp -s - "$source_root/checks/fixtures/aur.lock" ||
   fail 'install changed the AUR lock of the new machine'
-step 'nacre status and nacre changes read the installed machine'
-nacre status >"$work/status.log" 2>&1 || {
+step 'forma status and forma changes read the installed machine'
+forma status >"$work/status.log" 2>&1 || {
   show status.log
-  fail 'nacre status failed'
+  fail 'forma status failed'
 }
 if grep -q 'not recorded' "$work/status.log"; then
   show status.log
   fail 'install did not record its switch'
 fi
 # Exits 2 unless install recorded the start of its update.
-nacre changes >"$work/changes.log" 2>&1 || {
+forma changes >"$work/changes.log" 2>&1 || {
   show changes.log
-  fail 'nacre changes failed'
+  fail 'forma changes failed'
 }
 
 step 'Store paths are unmodified'

@@ -2,7 +2,7 @@
 
 NixOS activation runs this before units restart, so systemd-sysctl and
 systemd-modules-load apply the declared values afterwards. A withdrawn
-sysctl key gets its value before Nacre back; a module that Nacre loaded is
+sysctl key gets its value before Forma back; a module that Forma loaded is
 unloaded when nothing uses it. Usage: runtime.py MANIFEST. Under
 NIXOS_ACTION=dry-activate it changes nothing.
 """
@@ -85,7 +85,7 @@ def module_users(name: str) -> str | None:
 
 
 def withdraw_sysctl(state: State, declared: dict[str, str], dry_run: bool) -> None:
-    """Write the value before Nacre back to each withdrawn key it still holds."""
+    """Write the value before Forma back to each withdrawn key it still holds."""
     for key, record in list(state["sysctl"].items()):
         if key in declared:
             continue
@@ -110,7 +110,7 @@ def record_sysctl(state: State, declared: dict[str, str]) -> None:
 
 
 def withdraw_modules(state: State, declared: list[str], dry_run: bool) -> None:
-    """Unload each withdrawn module that Nacre loaded, unless it is in use."""
+    """Unload each withdrawn module that Forma loaded, unless it is in use."""
     for module in list(state["modules"]):
         if module in declared:
             continue

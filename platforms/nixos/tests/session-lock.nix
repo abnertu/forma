@@ -131,7 +131,7 @@ let
       nodes.machine = {
         imports = [ (desktop module).nixosModules.default ];
         users.users.fixture.initialPassword = "synthetic";
-        # The test VM turns timesyncd off; Nacre's timesyncd settings need it.
+        # The test VM turns timesyncd off; Forma's timesyncd settings need it.
         services.timesyncd.enable = lib.mkForce true;
         # The test VM boots its kernel directly; it has no boot loader to install.
         boot.loader.grub.enable = lib.mkForce false;

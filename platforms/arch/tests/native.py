@@ -181,7 +181,7 @@ if command == "python":
                 (markers / f"aurbuild-{name}.pending").touch()
 
         if phase == "purge":
-            print("Nacre is uninstalled.", flush=True)
+            print("Forma is uninstalled.", flush=True)
 
         if phase == "aurrecord":
             for marker in markers.glob("aurbuild-*.pending"):
@@ -414,7 +414,7 @@ elif command == "makepkg":
         state["makepkg_config"] = Path(args[args.index("--config") + 1]).read_text()
 
     # Records the AUR source cache, then downloads into it.
-    sources = os.environ.get("NACRE_SRCDEST")
+    sources = os.environ.get("FORMA_SRCDEST")
     state["makepkg_sources"] = sorted(os.listdir(sources)) if sources else None
     if sources:
         (Path(sources) / "source.tar").touch()

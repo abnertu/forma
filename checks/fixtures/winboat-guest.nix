@@ -1,32 +1,32 @@
 # Synthetic guest apps and registry values. The provisioner test serves the
-# URLs on localhost and sets NACRE_PROVISION_TEST_ROOT to its temporary root.
+# URLs on localhost and sets FORMA_PROVISION_TEST_ROOT to its temporary root.
 {
   programs.winboat.enable = true;
   programs.winboat.guest = {
     apps = {
-      nacre-fixture-signed = {
-        url = "https://localhost:47613/nacre-fixture-signed.exe";
-        verify.signer = "Nacre Fixture Publisher";
+      forma-fixture-signed = {
+        url = "https://localhost:47613/forma-fixture-signed.exe";
+        verify.signer = "Forma Fixture Publisher";
         arguments = [
-          "--marker=%NACRE_PROVISION_TEST_ROOT%\\markers"
-          "--create=%NACRE_PROVISION_TEST_ROOT%\\apps\\signed\\app.exe"
+          "--marker=%FORMA_PROVISION_TEST_ROOT%\\markers"
+          "--create=%FORMA_PROVISION_TEST_ROOT%\\apps\\signed\\app.exe"
           "--label=a \"quoted\" value"
         ];
-        installed = "%NACRE_PROVISION_TEST_ROOT%\\apps\\signed\\app.exe";
+        installed = "%FORMA_PROVISION_TEST_ROOT%\\apps\\signed\\app.exe";
       };
       # The served file differs from this fixed hash, so verification fails.
-      nacre-fixture-hashed = {
-        url = "https://localhost:47613/nacre-fixture-hashed.exe";
+      forma-fixture-hashed = {
+        url = "https://localhost:47613/forma-fixture-hashed.exe";
         verify.sha256 = "0000000000000000000000000000000000000000000000000000000000000000";
         arguments = [
-          "--marker=%NACRE_PROVISION_TEST_ROOT%\\markers"
-          "--create=%NACRE_PROVISION_TEST_ROOT%\\apps\\hashed\\app.exe"
+          "--marker=%FORMA_PROVISION_TEST_ROOT%\\markers"
+          "--create=%FORMA_PROVISION_TEST_ROOT%\\apps\\hashed\\app.exe"
         ];
-        installed = "%NACRE_PROVISION_TEST_ROOT%\\apps\\hashed\\app.exe";
+        installed = "%FORMA_PROVISION_TEST_ROOT%\\apps\\hashed\\app.exe";
       };
     };
     registry = {
-      "HKCU\\Software\\NacreFixture\\Provision" = {
+      "HKCU\\Software\\FormaFixture\\Provision" = {
         "" = {
           type = "string";
           value = "fixture default";
@@ -37,7 +37,7 @@
         };
         Expand = {
           type = "expandString";
-          value = "%SystemRoot%\\NacreFixture";
+          value = "%SystemRoot%\\FormaFixture";
         };
         Lines = {
           type = "multiString";

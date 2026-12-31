@@ -159,7 +159,7 @@ in
     localProfile.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Whether Nacre manages a Codex profile for the selected local llama.cpp model.";
+      description = "Whether Forma manages a Codex profile for the selected local llama.cpp model.";
     };
   };
   skills = {
@@ -177,7 +177,7 @@ in
       type = lib.types.listOf lib.types.str;
       default = [ ];
       example = [ "loop-me" ];
-      description = "Skill names omitted from both targets. Nacre ignores unmatched names, including names from disabled bundles.";
+      description = "Skill names omitted from both targets. Forma ignores unmatched names, including names from disabled bundles.";
     };
     sets = lib.mkOption {
       type = lib.types.attrsOf (
@@ -323,7 +323,7 @@ in
         );
       default = { };
       description = ''
-        Models of this machine, in addition to the inventory of Nacre. Preparation stores the files in
+        Models of this machine, in addition to the inventory of Forma. Preparation stores the files in
         `/var/lib/llama/models/<name>/`. Select a model with `llama.model.name` or `llama.models.<name>`,
         which also hold its runtime settings.
       '';

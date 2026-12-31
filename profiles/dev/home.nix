@@ -4,15 +4,15 @@
   config,
   lib,
   pkgs,
-  nacreConfig,
+  formaConfig,
   ...
 }:
 let
   baseline = import ../../lib/baseline.nix lib;
-  store = nacreConfig.programs.git.credentialStoreOf config.home.username;
+  store = formaConfig.programs.git.credentialStoreOf config.home.username;
 in
 {
-  programs.password-store = lib.mkIf nacreConfig.programs.pass.enable (
+  programs.password-store = lib.mkIf formaConfig.programs.pass.enable (
     baseline.tree {
       enable = true;
       package = pkgs.pass;
@@ -23,7 +23,7 @@ in
     # The empty value drops the helpers of the system configuration.
     helper = baseline.value [
       ""
-      "${nacreConfig.desktop.paths.bin}/git-credential-manager"
+      "${formaConfig.desktop.paths.bin}/git-credential-manager"
     ];
   };
 }

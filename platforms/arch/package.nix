@@ -34,7 +34,7 @@ let
           ]
         );
   };
-  # The switch program with the nacre module that it imports, in the layout of
+  # The switch program with the forma module that it imports, in the layout of
   # the repository.
   program = "${
     lib.fileset.toSource {
@@ -42,7 +42,7 @@ let
       fileset = lib.fileset.unions [
         ./switch.py
         ./orchestration
-        ../../lib/cli/nacre/nacre/limited.py
+        ../../lib/cli/forma/forma/limited.py
       ];
     }
   }/platforms/arch/switch.py";
@@ -107,7 +107,7 @@ in
           name = "ai";
           label = "AI";
           declared = ai.llama;
-          notReady = "llama.cpp build/model is not prepared; run 'nacre ai prepare'";
+          notReady = "llama.cpp build/model is not prepared; run 'forma ai prepare'";
         }
       ];
       # Feature and machine adapters converge after built-in optional modules.

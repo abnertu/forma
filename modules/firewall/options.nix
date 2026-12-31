@@ -1,4 +1,4 @@
-# Options of the firewall: Nacre's own nftables table on both platforms.
+# Options of the firewall: Forma's own nftables table on both platforms.
 { lib }:
 let
   inherit (lib) mkOption types;

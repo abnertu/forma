@@ -3,7 +3,7 @@
 {
   lib,
   pkgs,
-  nacreConfig,
+  formaConfig,
   ...
 }:
 let
@@ -14,10 +14,10 @@ let
     cp -r ${./config} "$out/overview"
     chmod -R u+w "$out"
     substituteInPlace "$out/overview/services/HyprlandQuery.qml" \
-      --replace-fail /usr/bin/hyprctl ${nacreConfig.desktop.paths.bin}/hyprctl
+      --replace-fail /usr/bin/hyprctl ${formaConfig.desktop.paths.bin}/hyprctl
   '';
 in
-lib.mkIf nacreConfig.desktop.overview.enable {
+lib.mkIf formaConfig.desktop.overview.enable {
   # The key stays `quickshell`, so a machine's replacement of it keeps working.
   xdg.configFile.quickshell = {
     source = baseline quickshell;

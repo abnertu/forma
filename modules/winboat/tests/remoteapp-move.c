@@ -48,7 +48,7 @@ int main(void)
 	xfc.common.context.update = &update;
 	update.window = &window_update;
 	xfc.remote_app = TRUE;
-	xfc.log = WLog_Get("com.freerdp.client.x11.test.nacre-remoteapp-move");
+	xfc.log = WLog_Get("com.freerdp.client.x11.test.forma-remoteapp-move");
 	xfc.screen = DefaultScreenOfDisplay(xfc.display);
 	xfc.depth = DefaultDepthOfScreen(xfc.screen);
 	xfc.visual = DefaultVisualOfScreen(xfc.screen);

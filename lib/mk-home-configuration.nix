@@ -1,6 +1,6 @@
 # The Home Manager configuration of one login account: the registry's home
 # parts by their gates, profiles and the account's own modules. Home modules
-# receive `nacreConfig`, the checked configuration, and `user`, the account.
+# receive `formaConfig`, the checked configuration, and `user`, the account.
 { inputs }:
 {
   # The checked configuration.
@@ -47,7 +47,7 @@ inputs.home-manager.lib.homeManagerConfiguration {
 
   extraSpecialArgs = {
     inherit inputs user;
-    nacreConfig = config;
+    formaConfig = config;
   };
 
   modules = [
@@ -61,9 +61,9 @@ inputs.home-manager.lib.homeManagerConfiguration {
 
       programs.home-manager.enable = true;
       home.packages = installedPackages;
-      nacre.installedPackages = installedPackages;
-      nacre.packages =
-        lib.genAttrs (map lib.getName packages) (_: "nacre")
+      forma.installedPackages = installedPackages;
+      forma.packages =
+        lib.genAttrs (map lib.getName packages) (_: "forma")
         // lib.listToAttrs (
           map (
             entry:

@@ -20,7 +20,7 @@
                     },
                     {
                         "kind":  "registry",
-                        "key":  "HKCU\\Software\\NacreFixture\\Share",
+                        "key":  "HKCU\\Software\\FormaFixture\\Share",
                         "name":  "Value",
                         "status":  "applied",
                         "reason":  null

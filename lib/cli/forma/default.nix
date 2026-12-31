@@ -3,14 +3,14 @@
 {
   lib,
   pkgs,
-  # Nacre's own #nacre passes its source revision, so install can tell a
+  # Forma's own #forma passes its source revision, so install can tell a
   # release build. The home package omits it and stays the same across commits.
   revision ? "",
 }:
 let
   python = pkgs.python3;
   version = lib.trim (builtins.readFile ../../../VERSION);
-  runnerPublicFiles = pkgs.writeText "nacre-runner-public-files.nix" ''
+  runnerPublicFiles = pkgs.writeText "forma-runner-public-files.nix" ''
     { root, configFilesJSON }:
     let
       lib = import ${pkgs.path + "/lib"};
@@ -31,12 +31,12 @@ let
     }; }
   '';
 
-  # The nacre package, with the version and the machine template substituted.
+  # The forma package, with the version and the machine template substituted.
   package = python.pkgs.toPythonModule (
-    pkgs.runCommand "nacre-package" { } ''
-      package="$out/${python.sitePackages}/nacre"
+    pkgs.runCommand "forma-package" { } ''
+      package="$out/${python.sitePackages}/forma"
       mkdir -p "$package"
-      cp ${./nacre}/*.py "$package/"
+      cp ${./forma}/*.py "$package/"
       substituteInPlace "$package/cli.py" --subst-var-by version ${lib.escapeShellArg version}
       substituteInPlace "$package/install.py" --subst-var-by templates ${../../../templates/machine}
       substituteInPlace "$package/install.py" --subst-var-by version ${lib.escapeShellArg version}
@@ -46,15 +46,15 @@ let
   );
   environment = python.withPackages (_: [ package ]);
 in
-pkgs.runCommand "nacre"
+pkgs.runCommand "forma"
   {
     nativeBuildInputs = [ pkgs.makeWrapper ];
-    meta.mainProgram = "nacre";
+    meta.mainProgram = "forma";
   }
   ''
-    install -Dm644 ${./completions/_nacre} "$out/share/zsh/site-functions/_nacre"
-    install -Dm644 ${./completions/nacre.bash} "$out/share/bash-completion/completions/nacre"
-    makeWrapper ${environment}/bin/python3 "$out/bin/nacre" \
-      --add-flags "-I -B -m nacre" \
+    install -Dm644 ${./completions/_forma} "$out/share/zsh/site-functions/_forma"
+    install -Dm644 ${./completions/forma.bash} "$out/share/bash-completion/completions/forma"
+    makeWrapper ${environment}/bin/python3 "$out/bin/forma" \
+      --add-flags "-I -B -m forma" \
       --prefix PATH : ${lib.makeBinPath [ pkgs.git ]}
   ''

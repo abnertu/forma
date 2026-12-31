@@ -1,4 +1,4 @@
-# The NixOS module that realizes the checked Nacre configuration.
+# The NixOS module that realizes the checked Forma configuration.
 {
   checked,
   homeConfigurations,
@@ -38,12 +38,12 @@ in
     (import ./grub.nix { inherit checked; })
   ]
   ++ checked.nixos.modules;
-  # Nacre's own nftables table is the firewall, as on Arch.
+  # Forma's own nftables table is the firewall, as on Arch.
   networking.firewall.enable = false;
   assertions = [
     {
       assertion = !config.networking.nftables.enable;
-      message = "networking.nftables.enable flushes the Nacre firewall table; set the Nacre networking.firewall options instead";
+      message = "networking.nftables.enable flushes the Forma firewall table; set the Forma networking.firewall options instead";
     }
   ];
   nixpkgs.hostPlatform = checked.nixpkgs.hostPlatform;
@@ -55,14 +55,14 @@ in
   # Arch. A changed font set is a new store path, so no stale cache hides it.
   fonts.packages = [
     (pkgs.buildEnv {
-      name = "nacre-system-fonts";
+      name = "forma-system-fonts";
       paths = systemPackages;
       pathsToLink = [ "/share/fonts" ];
       ignoreCollisions = true;
     })
   ];
   # The logical names of the system packages, as each home records its own,
-  # so `nacre packages` compares names, never store paths.
+  # so `forma packages` compares names, never store paths.
   system.systemBuilderCommands = ''
     cp ${
       builtins.toFile "nix-config-packages.json" (

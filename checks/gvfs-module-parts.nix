@@ -16,7 +16,7 @@ let
       modules = [ ./fixtures/nixos/hardware.nix ] ++ modules;
     };
   stock = system [ { services.gvfs.enable = true; } ];
-  nacre = system [ desktop.nixosModules.default ];
+  forma = system [ desktop.nixosModules.default ];
 
   # A definition's value without its mkIf, mkOverride and mkOrder wrappers.
   unwrap =
@@ -78,12 +78,12 @@ let
     {
       name = lib.showOption loc;
       definitions = values (lib.filter fromGvfs option.definitionsWithLocations);
-      nacre = values (lib.getAttrFromPath loc nacre.options).definitionsWithLocations;
+      forma = values (lib.getAttrFromPath loc forma.options).definitionsWithLocations;
     }
   ) (paths [ ] gvfsConfig);
   missing = map (option: option.name) (
     lib.filter (
-      option: !lib.all (definition: contained definition option.nacre) option.definitions
+      option: !lib.all (definition: contained definition option.forma) option.definitions
     ) options
   );
 in

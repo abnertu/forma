@@ -5,18 +5,18 @@
   config,
   lib,
   pkgs,
-  nacreConfig,
+  formaConfig,
   ...
 }:
 let
   baseline = (import ../../lib/baseline.nix lib).tree;
-  inherit (nacreConfig.desktop) sessionLock paths;
+  inherit (formaConfig.desktop) sessionLock paths;
   enable = active && sessionLock.idleTimeout != null;
-  active = sessionLock.active && config.home.username == nacreConfig.deployment.username;
+  active = sessionLock.active && config.home.username == formaConfig.deployment.username;
   waitingUnits =
     lib.optional (
-      nacreConfig.programs.vesktop.enable
-      && (nacreConfig.users.users.${config.home.username}.modules.graphical-session.enable or false)
+      formaConfig.programs.vesktop.enable
+      && (formaConfig.users.users.${config.home.username}.modules.graphical-session.enable or false)
     ) "vesktop.service"
     ++ sessionLock.waitingUnits;
   configuration = pkgs.writeText "hypridle.conf" ''

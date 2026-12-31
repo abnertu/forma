@@ -1,4 +1,4 @@
-# Applies the guest apps and registry values of a Nacre manifest, for Windows
+# Applies the guest apps and registry values of a Forma manifest, for Windows
 # PowerShell 5.1. WinBoat's install.bat runs it once during a new Windows
 # installation, in the elevated session of the installed user, before the
 # guest server starts. Run it again by hand to repeat the entries that are

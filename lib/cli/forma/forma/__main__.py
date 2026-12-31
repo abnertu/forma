@@ -1,4 +1,4 @@
-"""Run nacre as `python -m nacre`."""
+"""Run forma as `python -m forma`."""
 
 import sys
 

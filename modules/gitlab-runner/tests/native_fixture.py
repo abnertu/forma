@@ -10,7 +10,7 @@ import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-STATE = Path("/run/nacre-native")
+STATE = Path("/run/forma-native")
 RUNNER = "gitlab-runner-"
 
 
@@ -24,8 +24,8 @@ def configure(file, executable):
     path = Path(file)
     config = json.loads(path.read_text())
     config.update(
-        fsRoot="/run/nacre-native/root",
-        nativeBin="/run/nacre-native/bin",
+        fsRoot="/run/forma-native/root",
+        nativeBin="/run/forma-native/bin",
         pacman=[],
         aur=[],
         hold=[],

@@ -1,9 +1,9 @@
-# The options that Nacre documents: visible machine options outside
+# The options that Forma documents: visible machine options outside
 # `_module`, and the `workstation.*` options of a home. Children of an
 # internal option stay in the doc list with `internal = false`; drop them too.
 {
   lib,
-  nacreOptions,
+  formaOptions,
   homeOptions,
 }:
 let
@@ -22,7 +22,7 @@ in
   inherit isPrefix;
   machine = documented (
     builtins.filter (entry: builtins.head entry.loc != "_module") (
-      lib.optionAttrSetToDocList nacreOptions
+      lib.optionAttrSetToDocList formaOptions
     )
   );
   home = documented (

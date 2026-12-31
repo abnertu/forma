@@ -1,6 +1,6 @@
-# Machine inputs and configuration modules composed through Nacre.
+# Machine inputs and configuration modules composed through Forma.
 {
-  description = "A machine managed by Nacre";
-  inputs.nacre.url = "@url@";
-  outputs = { nacre, ... }: nacre.lib.mkFlake { modules = [ ./configuration.nix ]; };
+  description = "A machine managed by Forma";
+  inputs.forma.url = "@url@";
+  outputs = { forma, ... }: forma.lib.mkFlake { modules = [ ./configuration.nix ]; };
 }

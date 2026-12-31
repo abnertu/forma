@@ -1,4 +1,4 @@
-"""Record, mark and withdraw the packages that Nacre installs."""
+"""Record, mark and withdraw the packages that Forma installs."""
 
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ def aur_action(name: str) -> str:
     return f"{AUR_ACTION}{name}"
 
 
-# Packages: `nacre upgrade system` records each declared package before
-# its transaction, and withdraws the packages that Nacre installed after it.
+# Packages: `forma upgrade system` records each declared package before
+# its transaction, and withdraws the packages that Forma installed after it.
 class Packages(CoreStore):
     def package_dependency(self, name: str) -> bool:
         """Whether `name` is installed as a dependency of another package."""
@@ -108,7 +108,7 @@ class Packages(CoreStore):
     def withdrawn_packages(
         self, purge: bool, report: bool = True
     ) -> tuple[list[str], set[str]]:
-        """The withdrawn package records, and the installed packages that Nacre created."""
+        """The withdrawn package records, and the installed packages that Forma created."""
         declared = set(self.desired["packages"])
         keys = self.state_withdrawn("package", declared, purge)
         shells: set[str] = self.login_shell_packages() if purge else set()
@@ -129,7 +129,7 @@ class Packages(CoreStore):
         return keys, created
 
     def withdraw_packages(self, purge: bool = False) -> None:
-        """Remove withdrawn packages that Nacre installed, in one transaction.
+        """Remove withdrawn packages that Forma installed, in one transaction.
 
         A package that another package needs stays as a dependency. Purge
         withdraws every package, but keeps the owner of a login shell.
@@ -148,7 +148,7 @@ class Packages(CoreStore):
         for key in keys:
             self.drop_state(key)
 
-        # A package that was a dependency before Nacre becomes one again.
+        # A package that was a dependency before Forma becomes one again.
         dependencies = self.withdrawn_dependencies(purge)
         restore = sorted(
             {self.state_records[key]["name"] for key in dependencies}
@@ -238,7 +238,7 @@ class Packages(CoreStore):
             Change(
                 "~",
                 f"build AUR package {name} {lock[name]['version']} "
-                f"({lock[name]['commit'][:12]}) (by nacre upgrade system)",
+                f"({lock[name]['commit'][:12]}) (by forma upgrade system)",
             )
             for name in self.aur_queue()
         ]
@@ -246,7 +246,7 @@ class Packages(CoreStore):
     # Patched packages: arch-switch builds them from a rendered PKGBUILD and
     # installs them over the repository package, which withdrawal restores.
     def record_patched(self) -> None:
-        """Record each declared patched package and its state before Nacre."""
+        """Record each declared patched package and its state before Forma."""
         for name in self.desired["patched"]:
             key = f"patchedpackage:{name}"
             if key not in self.state_records:
@@ -259,8 +259,8 @@ class Packages(CoreStore):
     def patched_restores(self, purge: bool) -> tuple[list[str], list[str]]:
         """The withdrawn patched records, and the packages that go back to the repository.
 
-        A package that stays declared, or existed before Nacre, returns to the
-        repository build; package withdrawal removes one that Nacre created.
+        A package that stays declared, or existed before Forma, returns to the
+        repository build; package withdrawal removes one that Forma created.
         """
         keys = self.state_withdrawn(
             "patchedpackage", set(self.desired["patched"]), purge
@@ -300,25 +300,25 @@ class Packages(CoreStore):
             self.plan_aur()
             + [
                 Change(
-                    "~", f"restore repository package {name} (by nacre upgrade system)"
+                    "~", f"restore repository package {name} (by forma upgrade system)"
                 )
                 for name in restore
             ]
             + [
-                Change("~", f"remove package {name} (by nacre upgrade system)")
+                Change("~", f"remove package {name} (by forma upgrade system)")
                 for name in sorted(remove)
             ]
             + [
                 Change(
                     "~",
-                    f"keep package {name} as a dependency (by nacre upgrade system)",
+                    f"keep package {name} as a dependency (by forma upgrade system)",
                 )
                 for name in sorted(keep)
             ]
             + [
                 Change(
                     "~",
-                    f"mark package {name} as a dependency (by nacre upgrade system)",
+                    f"mark package {name} as a dependency (by forma upgrade system)",
                 )
                 for name in sorted(
                     self.installed_of(self.withdrawn_dependencies(purge=False))

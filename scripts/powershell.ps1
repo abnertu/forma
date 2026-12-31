@@ -1,6 +1,6 @@
 # Formats or checks PowerShell files with PSScriptAnalyzer:
 # powershell.ps1 format|check|lint FILE...
-# NACRE_PSSCRIPTANALYZER names the module, from checks/source-tools.nix.
+# FORMA_PSSCRIPTANALYZER names the module, from checks/source-tools.nix.
 param(
     [Parameter(Mandatory = $true)][ValidateSet('format', 'check', 'lint')][string]$Mode,
     [Parameter(Mandatory = $true, ValueFromRemainingArguments = $true)][string[]]$Files
@@ -8,7 +8,7 @@ param(
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
-Import-Module $env:NACRE_PSSCRIPTANALYZER
+Import-Module $env:FORMA_PSSCRIPTANALYZER
 $settings = Join-Path $PSScriptRoot 'PSScriptAnalyzerSettings.psd1'
 $excluded = (Import-PowerShellDataFile $settings).ExcludeRules
 $rules = (Get-ScriptAnalyzerRule).RuleName | Where-Object { $_ -notin $excluded }

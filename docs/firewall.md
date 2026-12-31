@@ -1,6 +1,6 @@
 # Firewall
 
-Nacre generates one nftables table, `inet nix-config`, and loads it with one unit. Arch and NixOS load the same ruleset. Other tables stay, such as those of Tailscale, Podman, libvirt and NetworkManager.
+Forma generates one nftables table, `inet nix-config`, and loads it with one unit. Arch and NixOS load the same ruleset. Other tables stay, such as those of Tailscale, Podman, libvirt and NetworkManager.
 
 The table denies incoming and forwarded traffic and allows outgoing traffic, except where the options below allow it.
 
@@ -34,7 +34,7 @@ Set `services.tailscale.openFirewall = false` to withdraw the automatic UDP rule
 If you override the native listener, set `services.tailscale.port` to match it or turn off automatic opening.
 tailscaled writes its own rules to nftables.
 
-On Arch, Nacre writes the port and firewall mode to `/etc/default/tailscaled`. A change of this file restarts tailscaled once, as the switch does on NixOS. The restart can cut a session over Tailscale. Rerun `nacre switch` when the session drops.
+On Arch, Forma writes the port and firewall mode to `/etc/default/tailscaled`. A change of this file restarts tailscaled once, as the switch does on NixOS. The restart can cut a session over Tailscale. Rerun `forma switch` when the session drops.
 
 ## Ruleset
 
@@ -57,9 +57,9 @@ When that new unit does not start, the deployment stops:
 
 When the ruleset does not load, `nix-config-firewall-fallback.service` loads a fallback table. It accepts loopback and established traffic and drops all other input and forwarding. The next successful start of `nix-config-firewall.service` replaces it.
 
-On Arch, `nix-config-ufw-disable.service` runs `ufw disable` at each boot after the table loads. Nacre never enables UFW again. The deployment stops while `nftables.service` is enabled or active, because `/etc/nftables.conf` flushes each table.
+On Arch, `nix-config-ufw-disable.service` runs `ufw disable` at each boot after the table loads. Forma never enables UFW again. The deployment stops while `nftables.service` is enabled or active, because `/etc/nftables.conf` flushes each table.
 
-After `nacre uninstall`, or a withdrawal of the firewall, the host has no packet filter. Run `sudo ufw enable` or load another filter at once.
+After `forma uninstall`, or a withdrawal of the firewall, the host has no packet filter. Run `sudo ufw enable` or load another filter at once.
 
 On NixOS, the platform sets `networking.firewall.enable = false`. Evaluation fails when `nixosModules` set `networking.nftables.enable`.
 
@@ -89,4 +89,4 @@ sudo nft monitor trace
 sudo nft delete table inet trace
 ```
 
-A failed unit shows in `nacre checkhealth`. Read its log with `journalctl -u nix-config-firewall.service`.
+A failed unit shows in `forma checkhealth`. Read its log with `journalctl -u nix-config-firewall.service`.

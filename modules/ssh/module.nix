@@ -6,7 +6,7 @@ let
   cfg = config.services.ssh.remote;
   arch = config.deployment.platform == "arch";
   # Both platforms read the same key files: the operator's own file in the
-  # home, then the file that Nacre writes.
+  # home, then the file that Forma writes.
   keyFiles = [
     ".ssh/authorized_keys"
     "/etc/ssh/authorized_keys.d/%u"
@@ -47,7 +47,7 @@ in
       };
       description = ''
         Public keys that may log in, by login account. Each key is one
-        `authorized_keys` line. Nacre writes them to `/etc/ssh/authorized_keys.d/<account>`.
+        `authorized_keys` line. Forma writes them to `/etc/ssh/authorized_keys.d/<account>`.
         Keys in `~/.ssh/authorized_keys` work too.
       '';
     };
@@ -101,7 +101,7 @@ in
     })
     {
       # Package inventory of logical names. modules/packages/catalog.nix maps them
-      # and tells you how to change them. `required` lists the packages that a Nacre
+      # and tells you how to change them. `required` lists the packages that a Forma
       # unit, session, alias or configuration file starts or loads.
       packageInventory.ssh = {
         inherit (cfg) enable;

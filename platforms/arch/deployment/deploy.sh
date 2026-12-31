@@ -97,7 +97,7 @@ heading '[1/2] Arch system'
 heading '[2/2] Home Manager'
 "$home_switch" "${home_switch_args[@]}"
 # Register this deployment as the newest system generation, unless it is the
-# current one; `nacre rollback` switches back to an earlier one.
+# current one; `forma rollback` switches back to an earlier one.
 deployment=$(dirname "$(dirname "$(readlink -f "$0")")")
 if [[ $(readlink -f "$system_profile" || true) != "$deployment" ]]; then
   sudo nix-env --profile "$system_profile" --set "$deployment"

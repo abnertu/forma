@@ -555,7 +555,7 @@ class ArchSwitchTests(unittest.TestCase):
 
         build = self.index(lambda call: call[0] == "makepkg")
         work = Path(self.state["makepkg_cwd"])
-        self.assertEqual(work.parent, self.root / "home/.cache/nacre")
+        self.assertEqual(work.parent, self.root / "home/.cache/forma")
         self.assertEqual(
             calls[build],
             [
@@ -705,9 +705,9 @@ class ArchSwitchTests(unittest.TestCase):
         self.addCleanup(cache.stop)
         self.invoke("--update")
         self.assertEqual(
-            Path(self.state["makepkg_cwd"]).parent, self.root / "xdg/nacre"
+            Path(self.state["makepkg_cwd"]).parent, self.root / "xdg/forma"
         )
-        self.assertFalse((self.root / "home/.cache/nacre").exists())
+        self.assertFalse((self.root / "home/.cache/forma").exists())
 
     def test_routine_switch_and_plan_report_a_pending_patched_build(self):
         self.declare_patched()
@@ -748,7 +748,7 @@ class ArchSwitchTests(unittest.TestCase):
             any(call[:2] == ["pacman", "--upgrade"] for call in self.commands())
         )
         self.assertNotIn([*CORE, "patchedrecord"], self.commands())
-        self.assertEqual(list((self.root / "home/.cache/nacre").iterdir()), [])
+        self.assertEqual(list((self.root / "home/.cache/forma").iterdir()), [])
 
     def test_patched_build_that_does_not_start_gives_the_repository_build_back(self):
         self.declare_patched()
@@ -1243,7 +1243,7 @@ class ArchSwitchTests(unittest.TestCase):
         return Path(environment.get("SRCDEST", configured))
 
     def test_update_keeps_aur_sources_for_a_retry(self):
-        sources = self.root / "home/.cache/nacre/aur/sources/extra" / ("c" * 40)
+        sources = self.root / "home/.cache/forma/aur/sources/extra" / ("c" * 40)
         self.state["build_failure"] = True
         self.queue("extra")
         self.invoke("--update", code=1)
@@ -1255,11 +1255,11 @@ class ArchSwitchTests(unittest.TestCase):
         self.assertEqual(self.state["makepkg_sources"], ["source.tar"])
         self.assertNotIn("SRCDEST", self.state["makepkg_env"])
         self.assertEqual(
-            list((self.root / "home/.cache/nacre/aur").glob("build-*")), []
+            list((self.root / "home/.cache/forma/aur").glob("build-*")), []
         )
 
     def test_update_replaces_aur_sources_of_another_commit(self):
-        base = self.root / "home/.cache/nacre/aur/sources/extra"
+        base = self.root / "home/.cache/forma/aur/sources/extra"
         self.queue("extra")
         self.invoke("--update")
         (base / ("c" * 40) / "partial.part").touch()
@@ -1286,7 +1286,7 @@ class ArchSwitchTests(unittest.TestCase):
         self.assertTrue((operator / "keep.part").exists())
 
     def test_update_stops_when_the_source_directory_fails(self):
-        blocker = self.root / "home/.cache/nacre/aur/sources/extra"
+        blocker = self.root / "home/.cache/forma/aur/sources/extra"
         blocker.parent.mkdir(parents=True)
         blocker.touch()
         self.queue("extra")
@@ -1303,7 +1303,7 @@ class ArchSwitchTests(unittest.TestCase):
 
     def source_dir(self, commit):
         """The source cache directory of `commit` of the base `extra`."""
-        return self.root / "home/.cache/nacre/aur/sources/extra" / commit
+        return self.root / "home/.cache/forma/aur/sources/extra" / commit
 
     def cache_files(self, commit, files):
         """Put `files`, a name-to-content map, into the source cache of `commit`."""
@@ -1781,7 +1781,7 @@ class ArchSwitchTests(unittest.TestCase):
             )
         )
         self.assertEqual(
-            list((self.root / "home/.cache/nacre/aur").glob("build-*")), []
+            list((self.root / "home/.cache/forma/aur").glob("build-*")), []
         )
 
     def test_pkgbuild_that_generates_another_source_stops_the_update(self):
@@ -1859,7 +1859,7 @@ class ArchSwitchTests(unittest.TestCase):
         self.config["aurLock"] = {}
         self.write_config()
         result = self.invoke("--update", code=1)
-        self.assertIn("have no aur.lock entry; run nacre upgrade aur", result.stderr)
+        self.assertIn("have no aur.lock entry; run forma upgrade aur", result.stderr)
         self.assertEqual(self.adapter_phases(CORE), [])
         self.assertFalse(
             any(call[0] == "pacman" and "--sync" in call for call in self.commands())
@@ -1868,7 +1868,7 @@ class ArchSwitchTests(unittest.TestCase):
         self.invoke()
         result = self.invoke("--plan")
         self.assertIn(
-            "! AUR package extra has no aur.lock entry; run nacre upgrade aur",
+            "! AUR package extra has no aur.lock entry; run forma upgrade aur",
             result.stdout,
         )
 
@@ -1932,7 +1932,7 @@ class ArchSwitchTests(unittest.TestCase):
                 self.state.pop(key)
 
     def test_nix_upgrade_restarts_the_daemon_before_the_kernel_check(self):
-        # The old daemon cannot load the replaced libraries, and nacre still
+        # The old daemon cannot load the replaced libraries, and forma still
         # evaluates the checkout after the stop for a reboot.
         restart = ["systemctl", "try-restart", "nix-daemon.service"]
         self.invoke("--update")
@@ -2106,11 +2106,11 @@ class ArchSwitchTests(unittest.TestCase):
         self.save()
         result = self.invoke("--plan")
         self.assertIn(
-            "+ package extra (missing; installed by nacre upgrade system)",
+            "+ package extra (missing; installed by forma upgrade system)",
             result.stdout,
         )
         self.assertIn(
-            "! nacre switch stops until nacre upgrade system installs 1 missing package",
+            "! forma switch stops until forma upgrade system installs 1 missing package",
             result.stdout,
         )
         self.assertIn("~ enable user service openrazer-daemon.service", result.stdout)

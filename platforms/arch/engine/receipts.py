@@ -1,6 +1,6 @@
-"""A receipt: what Nacre wrote, and the originals it replaced.
+"""A receipt: what Forma wrote, and the originals it replaced.
 
-The receipt is the only proof that Nacre owns a native resource. Each change
+The receipt is the only proof that Forma owns a native resource. Each change
 writes an intent first, then the change, then the receipt, then clears the
 intent, so an interrupted run can complete its record.
 """
@@ -19,7 +19,7 @@ VERSION = 1
 
 
 class FileRecord(TypedDict):
-    """A file that Nacre wrote, with the state it left."""
+    """A file that Forma wrote, with the state it left."""
 
     kind: Literal["file"]
     name: str
@@ -31,7 +31,7 @@ class FileRecord(TypedDict):
     # The unit of a unit file or drop-in, which a withdrawal reloads or stops.
     unit: str | None
     dropin: bool
-    # The adopted original to restore on withdrawal; None when Nacre created it.
+    # The adopted original to restore on withdrawal; None when Forma created it.
     original: str | None
 
 
@@ -69,7 +69,7 @@ class Receipt(TypedDict):
     triggers: dict[str, str]
     # The applied reloadTriggers hash of each unit that has them.
     reloads: dict[str, str]
-    # Runtime state that Nacre changed, keyed kind:name: repository, group,
+    # Runtime state that Forma changed, keyed kind:name: repository, group,
     # capability, sysctl, module and grub-password.
     state: dict[str, dict[str, Any]]
 
@@ -90,7 +90,7 @@ def file_key(name: str) -> str:
 def load_json(files: Files, name: str, what: str) -> object | None:
     """The JSON value in `name`, or None if it does not exist.
 
-    Raise `Conflict` if the file is not valid JSON: Nacre never repairs it.
+    Raise `Conflict` if the file is not valid JSON: Forma never repairs it.
     """
     if not files.path(name).exists():
         return None

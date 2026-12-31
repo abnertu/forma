@@ -1,4 +1,4 @@
-# Shared options of every Nacre machine: host identity, native settings,
+# Shared options of every Forma machine: host identity, native settings,
 # packages, boot, initramfs and login accounts. Feature options
 # live in each feature's module.nix; cross-field rules live in
 # configuration-assertions.nix.
@@ -79,18 +79,18 @@ let
               default = null;
               # Normalize sources to strings instead of traversing flake inputs.
               apply = source: if source == null then null else "${source}";
-              description = "Neovim configuration source projected into ~/.config. Null uses Nacre's pinned input.";
+              description = "Neovim configuration source projected into ~/.config. Null uses Forma's pinned input.";
             };
             hyprland = mkOption {
               type = types.nullOr types.path;
               default = null;
               apply = source: if source == null then null else "${source}";
-              description = "Hyprland configuration source projected into ~/.config. Null uses Nacre's bundled configuration.";
+              description = "Hyprland configuration source projected into ~/.config. Null uses Forma's bundled configuration.";
             };
           };
         };
         default = { };
-        description = "Configuration sources that replace Nacre's defaults for this account.";
+        description = "Configuration sources that replace Forma's defaults for this account.";
       };
       development = mkOption {
         type = types.submodule {
@@ -103,7 +103,7 @@ let
             hyprlandPath = mkOption {
               type = types.nullOr absolute;
               default = null;
-              description = "Absolute path to a writable Hyprland checkout with Nacre's bundled configuration layout.";
+              description = "Absolute path to a writable Hyprland checkout with Forma's bundled configuration layout.";
             };
             skillsPath = mkOption {
               type = types.nullOr absolute;
@@ -114,7 +114,7 @@ let
               type = types.attrsOf absolute;
               default = { };
               example = {
-                ".p10k.zsh" = "/home/alice/src/nacre/files/home/.p10k.zsh";
+                ".p10k.zsh" = "/home/alice/src/forma/files/home/.p10k.zsh";
                 ".config/ghostty" = "/home/alice/src/dotfiles/ghostty";
               };
               description = "Home files linked to local paths, keyed by their path relative to the home directory. Each link replaces the declared source of its target, so an edit applies without a deployment.";
@@ -230,7 +230,7 @@ in
     description = ''
       Settings of the managed block in /etc/nix/nix.conf. Each key overrides its baseline alone:
       `experimental-features` (`nix-command`, `flakes`), `max-jobs = "auto"`, `cores = 0`,
-      `max-substitution-jobs = 64`, `http-connections = 50` and `http2 = false`. Nacre sets `trusted-users` to
+      `max-substitution-jobs = 64`, `http-connections = 50` and `http2 = false`. Forma sets `trusted-users` to
       root, `@wheel` and the deployment user.
     '';
   };

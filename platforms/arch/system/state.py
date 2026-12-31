@@ -2,7 +2,7 @@
 
 It mirrors the core receipt (platforms/arch/core/receipts.py). Each adapter
 ships only its own directory, so this small copy keeps the two independent.
-Records are keyed `kind:name`, which `nacre forget` accepts.
+Records are keyed `kind:name`, which `forma forget` accepts.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ STATE = "/var/lib/nix-config/arch"
 RECEIPT = f"{STATE}/receipts/system.json"
 ADOPTED = f"{STATE}/adopted"
 VERSION = 1
-# Record kinds that `nacre forget` routes to this adapter.
+# Record kinds that `forma forget` routes to this adapter.
 KINDS = (
     "locale",
     "console",
@@ -64,7 +64,7 @@ def load_receipt(files: Files) -> Receipt:
         if kind not in KINDS or key.partition(":")[0] != kind:
             raise Conflict(
                 f"receipt {RECEIPT} has a record {key} that this version does not know; "
-                "withdraw its setting with the Nacre version that wrote it first"
+                "withdraw its setting with the Forma version that wrote it first"
             )
 
     return cast(Receipt, data)

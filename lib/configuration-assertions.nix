@@ -81,7 +81,7 @@ let
           }
           {
             assertion = machine.enable || entry.offeredBy != [ ];
-            message = "${label}.enable = false names ${name}, which no Nacre inventory offers";
+            message = "${label}.enable = false names ${name}, which no Forma inventory offers";
           }
         ]
         # Only an inventory installs a Home Manager package, and no native

@@ -1,4 +1,4 @@
-# Nacre's baseline priority, 1100: a machine's plain definition or lib.mkDefault
+# Forma's baseline priority, 1100: a machine's plain definition or lib.mkDefault
 # (1000) replaces each baseline definition. Import order does not set precedence.
 lib:
 let

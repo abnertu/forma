@@ -1,5 +1,5 @@
 # pyright: standard
-"""Complete nacre in real bash and zsh sessions against `nacre --help`."""
+"""Complete forma in real bash and zsh sessions against `forma --help`."""
 
 import os
 import pty
@@ -24,7 +24,7 @@ class CompletionTests(unittest.TestCase):
         self.home = Path(temporary.name)
         self.env = {
             "HOME": str(self.home),
-            "NACRE_ROOT": str(self.home / "root"),
+            "FORMA_ROOT": str(self.home / "root"),
             "PATH": os.environ["PATH"],
             "TERM": "dumb",
         }
@@ -32,12 +32,12 @@ class CompletionTests(unittest.TestCase):
     def bash(self, line):
         words = line.split(" ")
         script = (
-            f"source {PACKAGE}/share/bash-completion/completions/nacre\n"
+            f"source {PACKAGE}/share/bash-completion/completions/forma\n"
             # Readline owns compopt; candidate-only calls have no active completion.
             "compopt() { :; }\n"
             f"COMP_WORDS=({' '.join(repr(w) for w in words)})\n"
             f"COMP_CWORD={len(words) - 1}\n"
-            '_nacre; printf "%s\\n" "${COMPREPLY[@]}"'
+            '_forma; printf "%s\\n" "${COMPREPLY[@]}"'
         )
         result = subprocess.run(
             ["bash", "-c", script],
@@ -53,8 +53,8 @@ class CompletionTests(unittest.TestCase):
     def bash_readline(self, line):
         rc = self.home / "bashrc"
         rc.write_text(
-            f"source {PACKAGE}/share/bash-completion/completions/nacre\n"
-            "nacre() { return 99; }\n"
+            f"source {PACKAGE}/share/bash-completion/completions/forma\n"
+            "forma() { return 99; }\n"
             "PS1='READY> '\n"
             "bind 'set bell-style none'\n"
             'bind -x \'"\\C-x\\C-r":printf "\\nCAPTURE:%s\\n" "$READLINE_LINE"\'\n'
@@ -115,31 +115,31 @@ class CompletionTests(unittest.TestCase):
 
     def test_commands_match_help(self):
         usage = subprocess.run(
-            [PACKAGE / "bin/nacre", "--help"], capture_output=True, text=True
+            [PACKAGE / "bin/forma", "--help"], capture_output=True, text=True
         ).stdout
         commands = set(re.findall(r"(?m)^  ([a-z]+)\b", usage))
         self.assertIn("checkhealth", commands)
         for shell in (self.bash, self.zsh):
             with self.subTest(shell.__name__):
-                self.assertEqual(shell("nacre "), commands)
-                self.assertEqual(shell("nacre --dir /tmp sw"), {"switch"})
+                self.assertEqual(shell("forma "), commands)
+                self.assertEqual(shell("forma --dir /tmp sw"), {"switch"})
 
     def test_shells_agree_on_arguments(self):
         # Both scripts are written by hand; they must offer the same words.
         for line in (
-            "nacre --",
-            "nacre install --",
-            "nacre install --role ",
-            "nacre changes ",
-            "nacre ai ",
-            "nacre ai prepare ",
-            "nacre hotspot ",
-            "nacre upgrade ",
-            "nacre upgrade self --",
-            "nacre upgrade aur --",
-            "nacre noctalia ",
-            "nacre noctalia capture --",
-            "nacre noctalia deploy --",
+            "forma --",
+            "forma install --",
+            "forma install --role ",
+            "forma changes ",
+            "forma ai ",
+            "forma ai prepare ",
+            "forma hotspot ",
+            "forma upgrade ",
+            "forma upgrade self --",
+            "forma upgrade aur --",
+            "forma noctalia ",
+            "forma noctalia capture --",
+            "forma noctalia deploy --",
         ):
             with self.subTest(line):
                 offered = self.bash(line)
@@ -166,21 +166,21 @@ class CompletionTests(unittest.TestCase):
 
             for shell in (self.bash, self.zsh):
                 with self.subTest(platform=platform, shell=shell.__name__):
-                    self.assertEqual(shell("nacre rollback "), offered)
+                    self.assertEqual(shell("forma rollback "), offered)
 
     def test_runner_role_and_repeatable_configuration_files(self):
         (self.home / "frontend.toml").touch()
         (self.home / "dotnet.toml").touch()
         for shell in (self.bash, self.zsh):
             with self.subTest(shell.__name__):
-                self.assertEqual(shell("nacre install --role run"), {"runner"})
+                self.assertEqual(shell("forma install --role run"), {"runner"})
                 self.assertEqual(
-                    shell("nacre install --role runner --runner-config fr"),
+                    shell("forma install --role runner --runner-config fr"),
                     {"frontend.toml"},
                 )
                 self.assertEqual(
                     shell(
-                        "nacre install --role runner --runner-config frontend.toml --runner-config do"
+                        "forma install --role runner --runner-config frontend.toml --runner-config do"
                     ),
                     {"dotnet.toml"},
                 )
@@ -188,7 +188,7 @@ class CompletionTests(unittest.TestCase):
     def test_bash_readline_quotes_runner_files_and_enters_directories(self):
         (self.home / "with space.toml").touch()
         (self.home / "public").mkdir()
-        prefix = ["nacre", "install", "--role", "runner", "--runner-config"]
+        prefix = ["forma", "install", "--role", "runner", "--runner-config"]
         self.assertEqual(
             self.bash_readline(" ".join(prefix) + " with"), [*prefix, "with space.toml"]
         )

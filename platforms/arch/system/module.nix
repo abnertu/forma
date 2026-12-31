@@ -20,7 +20,7 @@ let
 in
 {
   config = lib.mkIf (config.deployment.platform == "arch") {
-    # The file name belongs to Nacre, so a file that differs is an old one.
+    # The file name belongs to Forma, so a file that differs is an old one.
     environment.etc =
       lib.mapAttrs' (
         name: text:
@@ -44,7 +44,7 @@ in
         package = "systemd";
         restartFiles = [ (path "timesyncd") ];
       };
-      # journald and logind always run, so Nacre never starts or stops them.
+      # journald and logind always run, so Forma never starts or stops them.
       systemd-journald = managed settings.journal {
         overrideStrategy = "asDropin";
         restartFiles = [ (path "journald") ];

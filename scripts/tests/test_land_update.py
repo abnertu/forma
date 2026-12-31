@@ -319,9 +319,9 @@ class LandUpdateTest(unittest.TestCase):
 
                 # A person repeats the test, and it gives no result this time.
                 self.restart(missing=["validate.yml"])
-                self.assertIn("Nacre pins", self.issues()[0]["body"])
+                self.assertIn("Forma pins", self.issues()[0]["body"])
                 self.assertEqual(self.offer(event="workflow_dispatch"), issue)
-                self.assertIn("Nacre pins", self.issues()[0]["body"])
+                self.assertIn("Forma pins", self.issues()[0]["body"])
                 self.assertEqual(self.try_branch(issue, deadline=0), 1)
                 self.assertEqual(self.offer(), issue)
                 self.assertEqual(len(self.issues()), 1)

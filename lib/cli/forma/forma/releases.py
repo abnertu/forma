@@ -1,4 +1,4 @@
-"""Nacre's published release tags, read from its Git remote."""
+"""Forma's published release tags, read from its Git remote."""
 
 from __future__ import annotations
 
@@ -8,14 +8,14 @@ import subprocess
 
 from .common import Refusal
 
-# The GitHub repository of Nacre; scripts/install.sh and
+# The GitHub repository of Forma; scripts/install.sh and
 # scripts/build_install_asset.py name it too.
-REPOSITORY = "abnertu/nacre"
+REPOSITORY = "abnertu/forma"
 URL = f"github:{REPOSITORY}"
 # Tests point this at a local repository; the Nix wrapper puts the real git
 # first on PATH, so a fake git cannot stand in for the remote.
 REMOTE = (
-    os.environ.get("NACRE_TEST_RELEASE_REMOTE") or f"https://github.com/{REPOSITORY}"
+    os.environ.get("FORMA_TEST_RELEASE_REMOTE") or f"https://github.com/{REPOSITORY}"
 )
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 
@@ -41,7 +41,7 @@ def tags() -> dict[str, str]:
     )
     if result.returncode != 0:
         raise Refusal(
-            f"cannot read the Nacre releases from {REMOTE}: {result.stderr.strip()}"
+            f"cannot read the Forma releases from {REMOTE}: {result.stderr.strip()}"
         )
 
     found: dict[str, str] = {}
@@ -61,7 +61,7 @@ def tags() -> dict[str, str]:
 def newest(available: dict[str, str]) -> tuple[str, str]:
     """The highest release tag and its commit."""
     if not available:
-        raise Refusal(f"no Nacre release tag found at {REMOTE}")
+        raise Refusal(f"no Forma release tag found at {REMOTE}")
 
     tag = max(available, key=version)
 

@@ -45,7 +45,7 @@ rec {
   powershell = [ pkgs.powershell ];
 
   powershellEnv = {
-    NACRE_PSSCRIPTANALYZER = "${psscriptanalyzer}/PSScriptAnalyzer.psd1";
+    FORMA_PSSCRIPTANALYZER = "${psscriptanalyzer}/PSScriptAnalyzer.psd1";
     POWERSHELL_TELEMETRY_OPTOUT = "1";
   };
 

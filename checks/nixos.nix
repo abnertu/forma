@@ -112,7 +112,7 @@ let
     }).nixosConfigurations.nixfixture.config;
   systemMessages =
     config: map (check: check.message) (lib.filter (check: !check.assertion) config.assertions);
-  # NixOS's own nftables service flushes the Nacre table: the NixOS system refuses it.
+  # NixOS's own nftables service flushes the Forma table: the NixOS system refuses it.
   nftablesMessages = systemMessages (systemWith { } { networking.nftables.enable = true; });
   grubWith =
     loader:
@@ -137,7 +137,7 @@ let
         reloadTriggers = [ "one" ];
       };
     } { }).systemd.services.fixture-dropin;
-  # The desktop fixture's Noctalia with the Nacre patch on or off.
+  # The desktop fixture's Noctalia with the Forma patch on or off.
   desktopNoctalia =
     patch:
     ((import ../lib/mk-flake.nix { inherit inputs; }) {

@@ -3,7 +3,7 @@
   config,
   lib,
   pkgs,
-  nacreConfig,
+  formaConfig,
   user,
   inputs,
   ...
@@ -24,24 +24,24 @@ in
       default = ./defaults.toml;
       readOnly = true;
       internal = true;
-      description = "Public Noctalia baseline that comes with Nacre.";
+      description = "Public Noctalia baseline that comes with Forma.";
     };
     preferencesFile = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
       default = null;
-      description = "Reviewed Noctalia preferences that override Nacre's public defaults. Null uses the defaults alone.";
+      description = "Reviewed Noctalia preferences that override Forma's public defaults. Null uses the defaults alone.";
     };
   };
   config = lib.mkIf (builtins.elem "noctalia-config" user.modules) {
     xdg.configFile."noctalia/config.toml".source = "${preferences}/config.toml";
-    nacre.packages.noctalia-config = "noctalia";
+    forma.packages.noctalia-config = "noctalia";
     home.packages = [
       (import ./package.nix {
         inherit pkgs adapterPython;
         username = config.home.username;
-        homeConfiguration = "${config.home.username}@${nacreConfig.networking.hostname.name}";
-        systemBin = nacreConfig.desktop.paths.bin;
-        inherit (nacreConfig.deployment) platform;
+        homeConfiguration = "${config.home.username}@${formaConfig.networking.hostname.name}";
+        systemBin = formaConfig.desktop.paths.bin;
+        inherit (formaConfig.deployment) platform;
       })
     ];
   };

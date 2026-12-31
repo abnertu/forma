@@ -12,21 +12,21 @@ Preflight checks files, ownership, commands and units before mutations. Missing 
 
 [Firewall](firewall.md) describes the nftables firewall.
 
-When a setting goes away, Nacre returns it to its state before Nacre. The system receipt `/var/lib/nix-config/arch/receipts/system.json` records each change:
+When a setting goes away, Forma returns it to its state before Forma. The system receipt `/var/lib/nix-config/arch/receipts/system.json` records each change:
 
-- The locale, console and hostname get their values before Nacre back. A file that Nacre created goes away.
+- The locale, console and hostname get their values before Forma back. A file that Forma created goes away.
 - The `locale.gen` block goes away, and `locale-gen` runs.
-- The hotspot connection gets its properties back. An AP that Nacre brought up goes down. The connection and its credentials stay.
+- The hotspot connection gets its properties back. An AP that Forma brought up goes down. The connection and its credentials stay.
 
-A value that changed since Nacre set it stops the deployment. Restore it, or run `nacre forget <kind>:<name>` to leave it unmanaged. The kinds are `locale`, `console`, `hostname` and `hotspot`.
+A value that changed since Forma set it stops the deployment. Restore it, or run `forma forget <kind>:<name>` to leave it unmanaged. The kinds are `locale`, `console`, `hostname` and `hotspot`.
 
 The time zone, timesyncd, journald, logind and fstrim are [files under /etc](native-files.md#files-under-etc) and [system units](native-files.md#system-units). These rules apply when one goes away:
 
-- The time zone link returns to the link or the file before Nacre. Without one, it goes away.
+- The time zone link returns to the link or the file before Forma. Without one, it goes away.
 - The drop-in goes away. journald restarts and logind reloads.
-- `systemd-timesyncd.service` and `fstrim.timer` return to their state before Nacre. A timer that ran before Nacre gets its catch-up back, and this can start an overdue TRIM.
+- `systemd-timesyncd.service` and `fstrim.timer` return to their state before Forma. A timer that ran before Forma gets its catch-up back, and this can start an overdue TRIM.
 
-To leave one unmanaged, name its file. Examples are `nacre forget file:systemd/journald.conf.d/60-nix-config.conf` and `nacre forget file:localtime`.
+To leave one unmanaged, name its file. Examples are `forma forget file:systemd/journald.conf.d/60-nix-config.conf` and `forma forget file:localtime`.
 
 ## Locales
 
@@ -36,7 +36,7 @@ Each platform checks the name against glibc's list. On NixOS, the `glibcLocales`
 
 ## Kernel modules and sysctl
 
-Features declare the kernel settings that they need. Nacre loads the declared modules before it starts system units. Bluetooth enables the `bluetooth` module. Virtualization loads `bridge`, `br_netfilter` and `veth` and enables IPv4 and IPv6 forwarding and bridge filtering. The hotspot and Tailscale enable IPv4 forwarding. A service outside Nacre that needs forwarding, such as Docker, needs its own `boot.kernel.sysctl` keys. Change the kernel settings with these options:
+Features declare the kernel settings that they need. Forma loads the declared modules before it starts system units. Bluetooth enables the `bluetooth` module. Virtualization loads `bridge`, `br_netfilter` and `veth` and enables IPv4 and IPv6 forwarding and bridge filtering. The hotspot and Tailscale enable IPv4 forwarding. A service outside Forma that needs forwarding, such as Docker, needs its own `boot.kernel.sysctl` keys. Change the kernel settings with these options:
 
 - Override a sysctl key.
 - Set a key to `null` to withdraw management.
@@ -52,9 +52,9 @@ boot.grub.kernelParams = [ "fbcon=nodefer" ];
 
 This option requires an installed Arch GRUB menu at `/boot/grub/grub.cfg`.
 Declare each argument once as a name or a `name=value` pair without spaces.
-Nacre keeps matching arguments from GRUB defaults and adds missing arguments through a drop-in.
+Forma keeps matching arguments from GRUB defaults and adds missing arguments through a drop-in.
 Fix conflicting values or dynamic kernel assignments in the native GRUB defaults before deployment.
-Nacre checks the generated menu before replacing it. Reboot to apply the new arguments.
+Forma checks the generated menu before replacing it. Reboot to apply the new arguments.
 Removal or uninstall removes the drop-in and regenerates the menu from the native defaults.
 
 If regeneration fails, fix the reported cause and repeat the command. The last valid menu stays in place.
@@ -67,7 +67,7 @@ GRUB then asks for a user name and a password before these actions:
 
 - Edit an entry or open the GRUB command line.
 - Start a recovery entry of this system or the firmware setup.
-- Start an entry that Nacre does not generate.
+- Start an entry that Forma does not generate.
 
 The entries that `os-prober` adds for other systems start without a password. This includes the recovery entries of another Linux system.
 Normal entries, their submenu and the fallback entries start without a password. The machine still boots without a person.
@@ -98,7 +98,7 @@ GRUB reads the keyboard with the US layout.
 
 - Keep the hash file as a regular file of root with mode `0600` or `0400`. Do not declare it in `environment.etc`: the Nix store is readable by all users.
 - To change the password, write a new hash file and deploy.
-- Nacre makes the menu readable by root only. A FAT boot partition needs the mount options `fmask=0077` and `dmask=0077`.
+- Forma makes the menu readable by root only. A FAT boot partition needs the mount options `fmask=0077` and `dmask=0077`.
 - Removal or uninstall removes the password from the menu. The hash file stays.
 
 ### Entries of your own
@@ -112,7 +112,7 @@ menuentry 'Other system' --unrestricted {
 }
 ```
 
-A default entry that asks for the password stops an unattended boot. So Nacre refuses these settings:
+A default entry that asks for the password stops an unattended boot. So Forma refuses these settings:
 
 - `GRUB_DEFAULT=saved`, or a default that is not the index, title or ID of a normal entry. Set `GRUB_DEFAULT=0`.
 - An entry before the first Linux entry that has no `--unrestricted`.
@@ -125,7 +125,7 @@ Do not select a protected entry with `grub-reboot`. The next boot then waits for
 
 - The password does not protect the secrets of the keyring. The login password protects them.
 - The password does not protect the disk. A person can start another medium or remove the disk.
-- Set a firmware password and a fixed boot order to block other media. Nacre cannot set them.
+- Set a firmware password and a fixed boot order to block other media. Forma cannot set them.
 - Only disk encryption protects the data on a removed disk.
 
 ## SSH remote login
@@ -142,16 +142,16 @@ services.ssh.remote = {
 
 - sshd accepts keys only. Set `passwordAuthentication = true` to accept passwords too.
 - Root cannot log in. Keyboard-interactive login stays off.
-- Nacre writes the keys of each account to `/etc/ssh/authorized_keys.d/<account>`. Keys in `~/.ssh/authorized_keys` work too.
+- Forma writes the keys of each account to `/etc/ssh/authorized_keys.d/<account>`. Keys in `~/.ssh/authorized_keys` work too.
 - Each account in `authorizedKeys` must be a login account in `users.users`.
 - The [firewall](firewall.md#feature-rules) accepts the port.
-- sshd makes its host keys at its first start. Nacre does not manage them.
+- sshd makes its host keys at its first start. Forma does not manage them.
 
 Before you change the port or the keys over SSH, keep the current session open. Then test a new login.
 
-On Arch, Nacre writes `/etc/ssh/sshd_config.d/00-nix-config.conf`. sshd keeps the first value that it reads, so this drop-in wins over the other drop-ins. `Port` lines add up: a `Port` line in another file keeps that port open too. Remove such lines. A change reloads `sshd.service`, and open sessions stay. Nacre saves a key file that already exists, and withdrawal restores it.
+On Arch, Forma writes `/etc/ssh/sshd_config.d/00-nix-config.conf`. sshd keeps the first value that it reads, so this drop-in wins over the other drop-ins. `Port` lines add up: a `Port` line in another file keeps that port open too. Remove such lines. A change reloads `sshd.service`, and open sessions stay. Forma saves a key file that already exists, and withdrawal restores it.
 
-Withdrawal removes the drop-in and the key files. On Arch, an sshd that ran before Nacre keeps running and reloads its own configuration. Otherwise, sshd stops.
+Withdrawal removes the drop-in and the key files. On Arch, an sshd that ran before Forma keeps running and reloads its own configuration. Otherwise, sshd stops.
 
 ## PowerPanel (CyberPower UPS)
 
@@ -161,7 +161,7 @@ The deployment user joins `power`. Thus it can run `pwrstat -status` and `pwrsta
 
 ## Wi-Fi hotspot
 
-Nacre adopts a NetworkManager AP connection by unique name and manages its public properties. `nacre hotspot prepare` creates that connection. NetworkManager retains the UUID, WPA credentials and other fields. The adapter does not read or print the password.
+Forma adopts a NetworkManager AP connection by unique name and manages its public properties. `forma hotspot prepare` creates that connection. NetworkManager retains the UUID, WPA credentials and other fields. The adapter does not read or print the password.
 
 ### Preparing the connection
 
@@ -169,13 +169,13 @@ Before you deploy with `networking.hotspot`, do these steps:
 
 1. Start NetworkManager. On a new host, deploy once without `networking.hotspot`.
 2. Declare `networking.hotspot`.
-3. Run `nacre hotspot prepare`. Type the password twice.
+3. Run `forma hotspot prepare`. Type the password twice.
 4. Make sure that the declared wireless and uplink interfaces exist.
 5. Make sure that no other connection holds the wireless interface.
 
 ```bash
-nacre hotspot prepare
-nacre switch
+forma hotspot prepare
+forma switch
 ```
 
 Prepare creates a WPA2 (RSN, CCMP) AP with the declared properties and `autoconnect` off. It writes the password only into a root-only keyfile under `/etc/NetworkManager/system-connections/`. A password has 8 to 63 printable ASCII characters, or 64 hex digits. Prepare stops and writes nothing when the connection or its keyfile exists. When NetworkManager does not load the keyfile, prepare removes it again. You can also create the connection by hand.
@@ -187,12 +187,12 @@ Set `networking.hotspot.interface` and `.uplink` for the hardware. Otherwise, di
 ### Deploying and verifying
 
 ```bash
-nacre switch
+forma switch
 nmcli -f DEVICE,TYPE,STATE device status
 sudo nft list table inet nix-config
 ```
 
-Changed AP properties can activate the connection again and briefly disconnect clients. An unchanged healthy AP keeps running. With the firewall, Nacre accepts IPv4 DHCP, gateway DNS and forwarding for the chosen subnet and uplink. NetworkManager supplies NAT. Other traffic stays default-deny.
+Changed AP properties can activate the connection again and briefly disconnect clients. An unchanged healthy AP keeps running. With the firewall, Forma accepts IPv4 DHCP, gateway DNS and forwarding for the chosen subnet and uplink. NetworkManager supplies NAT. Other traffic stays default-deny.
 
 Check address assignment, DNS and internet access from a client. `iw dev <interface> info` shows radio state.
 

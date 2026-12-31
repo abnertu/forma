@@ -190,7 +190,7 @@ int main(void)
 	xfc.common.context.update = &update;
 	update.window = &window_update;
 	xfc.remote_app = TRUE;
-	xfc.log = WLog_Get("com.freerdp.client.x11.test.nacre-remoteapp-style");
+	xfc.log = WLog_Get("com.freerdp.client.x11.test.forma-remoteapp-style");
 	xfc.screen_number = DefaultScreen(xfc.display);
 	xfc.screen = ScreenOfDisplay(xfc.display, xfc.screen_number);
 	xfc.workArea.x = 0;

@@ -1,5 +1,5 @@
 {
-  nacreConfig,
+  formaConfig,
   config,
   lib,
   pkgs,
@@ -8,7 +8,7 @@
 }:
 let
   baseline = (import ../../lib/baseline.nix lib).tree;
-  inherit (nacreConfig.programs.sunshine) active;
+  inherit (formaConfig.programs.sunshine) active;
   desktopSession = active && builtins.elem "graphical-session" user.modules;
   unit = "app-dev.lizardbyte.app.Sunshine.service";
   dropIn = "systemd/user/${unit}.d/60-nix-config-profile.conf";
@@ -38,7 +38,7 @@ in
       WantedBy=graphical-session.target
     '';
   });
-  xdg.configFile.${dropIn} = lib.mkIf (active && nacreConfig.programs.sunshine.desktopOnly) {
+  xdg.configFile.${dropIn} = lib.mkIf (active && formaConfig.programs.sunshine.desktopOnly) {
     text = ''
       [Service]
       ExecStart=

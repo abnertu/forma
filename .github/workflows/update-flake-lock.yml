@@ -201,6 +201,7 @@ jobs:
         id: release
         run: |
           pinned=$(nix eval --no-update-lock-file --raw .#checks.x86_64-linux.winboat-package.version)
+          # The version suffix in modules/winboat/overlay.nix.
           pinned=${pinned%%-nacre*}
           newest=$(nix eval --no-update-lock-file --raw --inputs-from . nixpkgs-unstable#winboat.version)
           [[ $newest != "$pinned" ]] || exit 0
@@ -236,7 +237,7 @@ jobs:
           source=.#checks.x86_64-linux.winboat-patched-source.entries
           nix build --no-update-lock-file --no-link "$source.app.inputDerivation" "$source.server.inputDerivation"
 
-      - name: Apply the Patches of Nacre
+      - name: Apply the Patches of Forma
         id: patches
         if: steps.copy.outcome == 'success'
         continue-on-error: true
@@ -252,8 +253,8 @@ jobs:
           NEWEST: ${{ steps.release.outputs.newest }}
           COPY: ${{ steps.copy.outcome }}
         run: |
-          reason="The source of WinBoat $NEWEST does not take the patches and edits of Nacre."
-          if [[ $COPY == failure ]]; then reason="The overlay of Nacre does not take the recipe of WinBoat $NEWEST."; fi
+          reason="The source of WinBoat $NEWEST does not take the patches and edits of Forma."
+          if [[ $COPY == failure ]]; then reason="The overlay of Forma does not take the recipe of WinBoat $NEWEST."; fi
           # Nix repeats the last lines after ">". A line of tildes ends the fence.
           log=$(grep -E 'applying patch|FAILED|\*\*\*\*|substitute|WinBoat uses|error:|cannot stat' "$RUNNER_TEMP/error" |
             grep -v -E '^ +>|^ *~~~' | tail -n 40)

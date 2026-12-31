@@ -23,23 +23,23 @@ environment.etc."resolv.conf" = {
 | `text`, `source`, `target` | The content: text, the bytes of a store file, or a symlink to an absolute native path. A definition with a higher priority wins. Equal priorities fail evaluation. |
 | `mode` | A symlink keeps the default. |
 | `group` | The owner is always root. A symlink keeps the default. |
-| `adopt` | Replace an existing file or symlink that differs. Nacre saves the original. |
+| `adopt` | Replace an existing file or symlink that differs. Forma saves the original. |
 | `enable` | Set it to `false` to withdraw the file. |
 
 Never put secrets in an entry. Its content lands in the Nix store and the deployment manifest.
 
-A `source` is a Nix path or a store path with its context, and it may be binary. A `target` never points into `/nix/store`, so a garbage collection cannot break it. Nacre never follows a symlink. It compares the literal target, so a relative native link differs from an absolute declaration and needs `adopt = true`. A `source` or `target` cannot replace a path that an adapter reads as text, such as `sysctl.d` or the journald, logind and timesyncd configuration. Declare those with `text`.
+A `source` is a Nix path or a store path with its context, and it may be binary. A `target` never points into `/nix/store`, so a garbage collection cannot break it. Forma never follows a symlink. It compares the literal target, so a relative native link differs from an absolute declaration and needs `adopt = true`. A `source` or `target` cannot replace a path that an adapter reads as text, such as `sysctl.d` or the journald, logind and timesyncd configuration. Declare those with `text`.
 
 Prefer a drop-in directory, such as `sshd_config.d`, to a whole file. A drop-in needs no adoption.
 
-Nacre records each file that it writes. These rules apply:
+Forma records each file that it writes. These rules apply:
 
-- A file that Nacre created goes away when its declaration goes away.
+- A file that Forma created goes away when its declaration goes away.
 - An adopted file gets its original back when its declaration goes away.
 - An existing file or symlink that differs stops preflight until you set `adopt = true`. An identical one is adopted without it.
 - A directory, FIFO or socket at a declared path stops preflight.
 - A declared file that someone edited is written again.
-- A withdrawn file that someone edited stops the deployment. Restore or delete it, or run `nacre forget file:<name>` to leave it unmanaged.
+- A withdrawn file that someone edited stops the deployment. Restore or delete it, or run `forma forget file:<name>` to leave it unmanaged.
 
 Built-in files use the same option. Override the NetworkManager files with a plain definition or `lib.mkDefault`. The kernel module, sysctl and PowerPanel files come from their typed options. Change `boot.kernelModules`, `boot.kernel.sysctl` or `services.powerpanel` instead.
 
@@ -47,7 +47,7 @@ Evaluation rejects absolute names, `.` and `..` components, nested entries and p
 
 ## System units
 
-`systemd.units.<unit>` declares a system unit by its full name. `systemd.services`, `systemd.timers`, `systemd.sockets` and `systemd.paths` declare typed units by name without the suffix. Nacre renders them into `systemd.units`:
+`systemd.units.<unit>` declares a system unit by its full name. `systemd.services`, `systemd.timers`, `systemd.sockets` and `systemd.paths` declare typed units by name without the suffix. Forma renders them into `systemd.units`:
 
 ```nix
 systemd.services.backup = {
@@ -66,12 +66,12 @@ systemd.timers.backup = {
 systemd.units."libvirtd.socket" = { };
 ```
 
-A unit without content is a packaged unit. Nacre records whether it was enabled and active, then enables it and keeps it running. A unit with `text`, or a typed unit with any rendered option, is an authored unit. Nacre writes it under `/etc/systemd/system`. A typed unit with only common options enables the packaged unit. `wantedBy` needs an authored unit, because a packaged unit or a drop-in keeps its own `[Install]`.
+A unit without content is a packaged unit. Forma records whether it was enabled and active, then enables it and keeps it running. A unit with `text`, or a typed unit with any rendered option, is an authored unit. Forma writes it under `/etc/systemd/system`. A typed unit with only common options enables the packaged unit. `wantedBy` needs an authored unit, because a packaged unit or a drop-in keeps its own `[Install]`.
 
 | Option | Behavior |
 | --- | --- |
-| `wantedBy` | Nacre enables and starts an authored unit only when a target wants it. |
-| `package` | Name the declared Arch package that supplies a packaged unit. The plan can show its unit before installation. `nacre upgrade system` restarts the running unit after this package changes when `restartIfChanged` is `true`. |
+| `wantedBy` | Forma enables and starts an authored unit only when a target wants it. |
+| `package` | Name the declared Arch package that supplies a packaged unit. The plan can show its unit before installation. `forma upgrade system` restarts the running unit after this package changes when `restartIfChanged` is `true`. |
 | `overrideStrategy` | `asDropin` writes `<unit>.d/overrides.conf` over the packaged unit. A drop-in never enables, starts or stops its unit. Its restart and reload options apply while the unit runs. |
 | `restartTriggers` | A change of these values restarts the running unit once. |
 | `restartFiles`, `reloadFiles` | Name the `environment.etc` entries that the unit reads. A change of their content restarts or reloads the running unit once. On Arch, so does the repair of content that drifted. A drift of only the mode or the group does neither. |
@@ -79,15 +79,15 @@ A unit without content is a packaged unit. Nacre records whether it was enabled 
 | `reloadTriggers` | A change of these values reloads the running unit once. A restart takes precedence. With `restartIfChanged = false`, a changed unit file reloads the unit too. |
 | `unitConfig`, `serviceConfig`, `timerConfig`, `socketConfig`, `pathConfig` | Section keys. A list repeats its key. An empty string resets it. |
 
-Nacre reloads systemd after each change of a unit file or of a drop-in, also of one in `environment.etc`. These rules apply when a declaration goes away:
+Forma reloads systemd after each change of a unit file or of a drop-in, also of one in `environment.etc`. These rules apply when a declaration goes away:
 
 - An authored unit stops, is disabled, and its file goes away.
 - A drop-in goes away, and systemd reloads.
-- A packaged unit returns to its state before Nacre. Nacre disables it, stops it, or both, when it was disabled or inactive before. `nacre plan` lists each change.
-- A packaged unit that keeps running drops the withdrawn configuration after the files go away. With restart triggers it restarts. With only reload triggers it reloads. `nacre plan` lists the restart or the reload.
-- `NetworkManager.service` and `tailscaled.service` do not restart, because this can end the session of the deployment. Nacre names the unit. Restart it by hand.
+- A packaged unit returns to its state before Forma. Forma disables it, stops it, or both, when it was disabled or inactive before. `forma plan` lists each change.
+- A packaged unit that keeps running drops the withdrawn configuration after the files go away. With restart triggers it restarts. With only reload triggers it reloads. `forma plan` lists the restart or the reload.
+- `NetworkManager.service` and `tailscaled.service` do not restart, because this can end the session of the deployment. Forma names the unit. Restart it by hand.
 
-A changed socket restarts with its service. Nacre stops the socket and the units that it triggers, then starts the socket and the units that ran. This interrupts the service, even when the service sets `restartIfChanged = false`. An `Accept=yes` socket restarts and keeps its open connections.
+A changed socket restarts with its service. Forma stops the socket and the units that it triggers, then starts the socket and the units that ran. This interrupts the service, even when the service sets `restartIfChanged = false`. An `Accept=yes` socket restarts and keeps its open connections.
 
 The start of the desktop session is the drop-in `systemd.services."getty@tty1"`. It sets `restartIfChanged = false`, so a change never ends the running session.
 
@@ -126,19 +126,19 @@ Declare system units with [`systemd.units` and `systemd.services`](#system-units
 }
 ```
 
-Nacre invokes `adapter MANIFEST PHASE` as root for `preflight`, `plan` and `converge`. In each phase, Nacre can append `--verbose` or `--color`. The adapter must accept both. Exit 20 means preparation has never completed. [nix-adapter](https://github.com/abnertu/nix-adapter) provides the base adapter classes. Extensions converge after built-in optional modules. Declare their units with `systemd.services` and their files with `environment.etc`, so the core adapter withdraws them. List the paths that the adapter writes itself in `reservedPaths`.
+Forma invokes `adapter MANIFEST PHASE` as root for `preflight`, `plan` and `converge`. In each phase, Forma can append `--verbose` or `--color`. The adapter must accept both. Exit 20 means preparation has never completed. [nix-adapter](https://github.com/abnertu/nix-adapter) provides the base adapter classes. Extensions converge after built-in optional modules. Declare their units with `systemd.services` and their files with `environment.etc`, so the core adapter withdraws them. List the paths that the adapter writes itself in `reservedPaths`.
 
 Set `arch.extensions.<name>.purge = true` when the adapter has more withdrawal work. Each deployment records the adapter, manifest and Python of each extension under GC roots in `/nix/var/nix/gcroots/nix-config/`. These rules apply:
 
 - When an extension leaves the declaration, the next deployment runs its recorded purge phase, if it opted in. Then the record and roots go away.
 - This phase runs after all preflights and before the package step. Thus it can use a package that the same deployment removes.
 - Uninstall runs the purge phase of opted-in adapters before it withdraws the built-in resources, in extension-name order. It does not check preparation readiness or dependencies.
-- Every hook failure, including exit 20, stops the run. To drop a broken extension without its purge phase, run `nacre forget extension:<name>`.
+- Every hook failure, including exit 20, stops the run. To drop a broken extension without its purge phase, run `forma forget extension:<name>`.
 
 Pass external inputs into the module from the `flake.nix` of the machine. `extraOutputs` exposes additional packages, apps and checks:
 
 ```nix
-outputs = { nacre, my-service, ... }: nacre.lib.mkFlake {
+outputs = { forma, my-service, ... }: forma.lib.mkFlake {
   modules = [ ./configuration.nix (import ./modules/my-service.nix { inherit my-service; }) ];
   extraOutputs.packages.x86_64-linux.my-service = my-service.packages.x86_64-linux.default;
 };

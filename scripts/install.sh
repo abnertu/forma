@@ -1,39 +1,39 @@
 #!/usr/bin/env bash
-# Install or upgrade Nacre on Arch Linux. Run the newest release's copy:
-#   bash <(curl -fsSL https://github.com/abnertu/nacre/releases/latest/download/install.sh)
+# Install or upgrade Forma on Arch Linux. Run the newest release's copy:
+#   bash <(curl -fsSL https://github.com/abnertu/forma/releases/latest/download/install.sh)
 # Prepares the native prerequisites only when one is missing, then runs the
-# newest release's nacre: `upgrade self` for an existing checkout, else
-# `install` (with `--repo` when NACRE_REPO is set).
+# newest release's forma: `upgrade self` for an existing checkout, else
+# `install` (with `--repo` when FORMA_REPO is set).
 
 set -euo pipefail
 
-# The GitHub repository (lib/cli/nacre/nacre/releases.py REPOSITORY), the ISO
+# The GitHub repository (lib/cli/forma/forma/releases.py REPOSITORY), the ISO
 # bootstrap state and its continuation (scripts/iso_bootstrap.py STATE, which
-# writes request.json, completed and nacre-continue), and the Nix daemon
+# writes request.json, completed and forma-continue), and the Nix daemon
 # configuration.
-readonly repository=abnertu/nacre
+readonly repository=abnertu/forma
 readonly bootstrap_state=/var/lib/nix-config/bootstrap
-readonly continue_command=/usr/local/bin/nacre-continue
+readonly continue_command=/usr/local/bin/forma-continue
 readonly nix_conf=/etc/nix/nix.conf
 
 usage() {
   cat <<'EOF'
 usage: install.sh [--help] [--iso [--plan] [--disk PATH]]
 
-Install or upgrade Nacre on Arch Linux:
+Install or upgrade Forma on Arch Linux:
   1. When a prerequisite is missing: enable [multilib] and install
      base-devel, git, nix and just with pacman -Syu.
   2. Configure /etc/nix/nix.conf, start nix-daemon.service, and add the
      login user to wheel.
-  3. Find the checkout: NACRE_DIR, else $XDG_CONFIG_HOME/nacre
+  3. Find the checkout: FORMA_DIR, else $XDG_CONFIG_HOME/forma
      (XDG_CONFIG_HOME defaults to ~/.config).
-  4. With a flake there: run the newest release's `nacre upgrade self`.
-     Without one: run `nacre install`, or `nacre install --repo $NACRE_REPO`.
+  4. With a flake there: run the newest release's `forma upgrade self`.
+     Without one: run `forma install`, or `forma install --repo $FORMA_REPO`.
 
 Environment:
-  NACRE_REPO  machine repository to clone into a new checkout
-  NACRE_DIR   checkout to use
-  NACRE_YES   1: run without questions on an installed Arch system
+  FORMA_REPO  machine repository to clone into a new checkout
+  FORMA_DIR   checkout to use
+  FORMA_YES   1: run without questions on an installed Arch system
 EOF
 }
 
@@ -54,8 +54,8 @@ if [[ ${1:-} == --iso || -d /run/archiso ]]; then
   else
     launcher=${BASH_SOURCE[0]}
     if [[ $launcher != */* ]]; then launcher=./$launcher; fi
-    # A checkout keeps rules.py in the nacre package; the bundle carries it.
-    PYTHONPATH="${launcher%/*}/../lib/cli/nacre/nacre${PYTHONPATH:+:$PYTHONPATH}" \
+    # A checkout keeps rules.py in the forma package; the bundle carries it.
+    PYTHONPATH="${launcher%/*}/../lib/cli/forma/forma${PYTHONPATH:+:$PYTHONPATH}" \
       exec python3 "${launcher%/*}/install_iso.py" "$@"
   fi
 fi
@@ -85,7 +85,7 @@ if ((!prepare_only)) && [[ -x $continue_command && -f $bootstrap_state/request.j
 fi
 
 login_user=$(id --user --name)
-printf '==> Nacre for user: %s\n' "$login_user"
+printf '==> Forma for user: %s\n' "$login_user"
 
 # 1. Native base dependencies. Declared lib32 packages require [multilib].
 packages=(base-devel git nix just)
@@ -123,7 +123,7 @@ if [[ ! -f $nix_conf ]] || ! grep -Fq experimental-features "$nix_conf"; then
 fi
 # Write the block arch-switch owns, so deployment adopts it instead of adding a
 # second trusted-users entry. The install line (core/receipts.py INSTALL_LINE)
-# marks a host of this Nacre that no deployment has touched yet. http2 = false
+# marks a host of this Forma that no deployment has touched yet. http2 = false
 # matches the nix.settings baseline in modules/system/module.nix.
 if ! grep -Fq trusted-users "$nix_conf"; then
   printf '# BEGIN nix-config settings\n# nix-config install 1\nhttp2 = false\ntrusted-users = root @wheel %s\n# END nix-config settings\n' \
@@ -152,53 +152,53 @@ if ((prepare_only)); then
 fi
 
 # 3. The newest release tag, and the checkout.
-remote=${NACRE_TEST_RELEASE_REMOTE:-https://github.com/$repository}
+remote=${FORMA_TEST_RELEASE_REMOTE:-https://github.com/$repository}
 tag=$(git ls-remote --tags --refs "$remote" 'v*' |
   sed -n 's#.*refs/tags/\(v[0-9]*\.[0-9]*\.[0-9]*\)$#\1#p' | sort -V | tail -n 1)
 [[ -n $tag ]] || {
-  printf 'error: no Nacre release tag found at %s\n' "$remote" >&2
+  printf 'error: no Forma release tag found at %s\n' "$remote" >&2
   exit 1
 }
 
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
-if [[ -n ${NACRE_DIR:-} ]]; then
-  checkout=$NACRE_DIR
+if [[ -n ${FORMA_DIR:-} ]]; then
+  checkout=$FORMA_DIR
   [[ -e $checkout/flake.nix ]] || {
-    printf 'error: NACRE_DIR=%s has no flake.nix\n' "$checkout" >&2
+    printf 'error: FORMA_DIR=%s has no flake.nix\n' "$checkout" >&2
     exit 1
   }
 else
-  checkout=$config_home/nacre
+  checkout=$config_home/forma
 fi
 
 # 4. Upgrade an existing checkout, or install a new one.
-command=(nix run "github:$repository/$tag#nacre" -- --dir "$checkout")
+command=(nix run "github:$repository/$tag#forma" -- --dir "$checkout")
 if [[ -e $checkout/flake.nix ]]; then
   command+=(upgrade self)
-  if [[ -n ${NACRE_REPO:-} ]]; then
+  if [[ -n ${FORMA_REPO:-} ]]; then
     origin=$(git -C "$checkout" remote get-url origin 2>/dev/null || true)
-    [[ $origin == "$NACRE_REPO" ]] ||
-      printf 'warning: %s has origin %s, not NACRE_REPO %s; upgrading it\n' \
-        "$checkout" "${origin:-(none)}" "$NACRE_REPO" >&2
+    [[ $origin == "$FORMA_REPO" ]] ||
+      printf 'warning: %s has origin %s, not FORMA_REPO %s; upgrading it\n' \
+        "$checkout" "${origin:-(none)}" "$FORMA_REPO" >&2
   fi
 else
   command+=(install)
-  [[ -z ${NACRE_REPO:-} ]] || command+=(--repo "$NACRE_REPO")
+  [[ -z ${FORMA_REPO:-} ]] || command+=(--repo "$FORMA_REPO")
 fi
 yes=0
-[[ ${NACRE_YES:-} != 1 ]] || {
+[[ ${FORMA_YES:-} != 1 ]] || {
   yes=1
   command+=(--yes)
 }
 
-printf '\n==> Prerequisites are ready. Nacre %s\n' "$tag"
+printf '\n==> Prerequisites are ready. Forma %s\n' "$tag"
 if ((joined_wheel)); then
   # Deployment needs wheel in this session.
   printf 'You joined wheel. In a new login session, run:\n  %s\n' "${command[*]}"
 elif ((yes)); then
   exec "${command[@]}"
 elif [[ ! -t 0 || ! -t 1 ]]; then
-  printf 'Without a terminal, run:\n  %s\nor rerun with NACRE_YES=1.\n' "${command[*]}"
+  printf 'Without a terminal, run:\n  %s\nor rerun with FORMA_YES=1.\n' "${command[*]}"
 else
   read -rp "Run ${command[*]}? [Y/n] " answer
   if [[ ${answer:-y} == [Yy]* ]]; then

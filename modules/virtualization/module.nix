@@ -10,7 +10,7 @@ in
 {
   options.virtualization = import ./options.nix { inherit lib; };
   # Package inventory of logical names. modules/packages/catalog.nix maps them
-  # and tells you how to change them. `required` lists the packages that a Nacre
+  # and tells you how to change them. `required` lists the packages that a Forma
   # unit, session, alias or configuration file starts or loads.
   config.packageInventory = {
     kvm = {
@@ -33,7 +33,7 @@ in
   config.nixos.modules =
     lib.optional gui {
       virtualisation.libvirtd.enable = true;
-      # The libvirt driver of Cloud Hypervisor. Nacre declares only QEMU, and
+      # The libvirt driver of Cloud Hypervisor. Forma declares only QEMU, and
       # nixpkgs refuses to evaluate this package while it is marked insecure.
       systemd.services.virtchd.enable = false;
       programs.virt-manager.enable = true;

@@ -76,7 +76,7 @@ class Store[R: Resources](BaseAdapter[R]):
     """The records and markers of one owner.
 
     A subclass names its receipt. The prefixes keep the markers and the
-    `nacre forget` records of two owners apart.
+    `forma forget` records of two owners apart.
     """
 
     receipt_name: str

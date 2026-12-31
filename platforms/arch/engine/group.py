@@ -64,7 +64,7 @@ class GroupAdapter(Routes, AssetChecks[Group]):
         elif key in self.state_records:
             self.drop_state(key)
         else:
-            raise Conflict(f"Nacre has no record {record}")
+            raise Conflict(f"Forma has no record {record}")
 
         self.result(
             "-", "forgot", f" {record}; the native state stays as it is, unmanaged"
@@ -78,7 +78,7 @@ class GroupAdapter(Routes, AssetChecks[Group]):
         """Whether the group can converge, or has nothing to prepare.
 
         Return False while preparation never completed. Raise `Conflict` at
-        wrong assets and at native state that is not Nacre's.
+        wrong assets and at native state that is not Forma's.
         """
         assets = self.desired["assets"]
         if assets is not None:

@@ -1,6 +1,6 @@
-# Nacre inputs, public machine-flake API, fixture outputs and repository checks.
+# Forma inputs, public machine-flake API, fixture outputs and repository checks.
 {
-  description = "Nacre: declarative installation and deployment of Arch Linux and NixOS machines from one typed Nix policy";
+  description = "Forma: declarative installation and deployment of Arch Linux and NixOS machines from one typed Nix policy";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     # The NixOS desktop stack, at the versions that the bundled configuration targets.
@@ -65,14 +65,14 @@
       # Checks and the container test use the fixture machine, which enables
       # every feature, so they never depend on any real machine's configuration.
       fixture = ./checks/fixtures/configuration.nix;
-      # The fixture also supplies this flake's machine outputs (#nacre,
+      # The fixture also supplies this flake's machine outputs (#forma,
       # #deployment): the shape every machine flake has, and what CI builds.
       machine = mkFlake { modules = [ fixture ]; };
       machinePackages = machine.packages.${system};
       home = machine.homeConfigurations."fixture@fixture";
-      # Nacre's own nacre embeds its source revision, so install can tell a
+      # Forma's own forma embeds its source revision, so install can tell a
       # release build; machine flakes keep the revision-free home package.
-      nacre = import ./lib/cli/nacre {
+      forma = import ./lib/cli/forma {
         inherit lib pkgs;
         revision = inputs.self.rev or "";
       };
@@ -109,13 +109,13 @@
         ];
       };
       # Generated references; `just docs` copies them under docs/.
-      docs = pkgs.runCommand "nacre-docs" { } ''
+      docs = pkgs.runCommand "forma-docs" { } ''
         mkdir -p "$out/reference"
         cp ${
           pkgs.writeText "options.md" (
             import ./lib/docs/options.nix {
               inherit lib;
-              nacreOptions = machine.lib.options;
+              formaOptions = machine.lib.options;
               homeOptions = home.options;
             }
           )
@@ -123,7 +123,7 @@
         cp ${
           import ./lib/docs/cli.nix {
             inherit pkgs;
-            inherit (machinePackages) nacre;
+            inherit (machinePackages) forma;
           }
         } "$out/reference/cli.md"
         cp ${
@@ -239,7 +239,7 @@
         '';
         option-descriptions = import ./checks/option-descriptions.nix {
           inherit lib pkgs;
-          nacreOptions = machine.lib.options;
+          formaOptions = machine.lib.options;
           homeOptions = home.options;
         };
         python-types = import ./checks/python-types.nix {
@@ -328,10 +328,10 @@
               artifacts
               ;
           in
-          pkgs.linkFarm "nacre-container-test" {
+          pkgs.linkFarm "forma-container-test" {
             deployment = container.packages.${system}.deployment;
             withdrawn = containerWithdrawn.packages.${system}.deployment;
-            "attributes.json" = pkgs.writeText "nacre-container-attributes.json" (
+            "attributes.json" = pkgs.writeText "forma-container-attributes.json" (
               builtins.toJSON {
                 inherit username;
                 inherit (containerConfiguration.users.users.${username}) homeDirectory;
@@ -349,13 +349,13 @@
       };
 
       packages.${system} = {
-        inherit nacre docs;
+        inherit forma docs;
       };
       apps.${system} = {
-        # `nix run github:abnertu/nacre/<tag>#nacre -- install` runs this app.
-        nacre = {
+        # `nix run github:abnertu/forma/<tag>#forma -- install` runs this app.
+        forma = {
           type = "app";
-          program = "${nacre}/bin/nacre";
+          program = "${forma}/bin/forma";
           meta.description = "Install, plan, switch and inspect this machine";
         };
         just = {

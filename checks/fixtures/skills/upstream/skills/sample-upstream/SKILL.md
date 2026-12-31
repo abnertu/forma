@@ -1,6 +1,6 @@
 ---
 name: sample-upstream
-description: Synthetic skill for Nacre checks.
+description: Synthetic skill for Forma checks.
 ---
 
 Fixture only.

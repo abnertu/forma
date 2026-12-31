@@ -1,6 +1,6 @@
 # AGENTS Instructions
 
-Nacre builds typed machine policy into a fixed Arch deployment with an embedded Home Manager generation. Keep real machines in separate flakes. Use `checks/fixtures` for this repository's machine outputs.
+Forma builds typed machine policy into a fixed Arch deployment with an embedded Home Manager generation. Keep real machines in separate flakes. Use `checks/fixtures` for this repository's machine outputs.
 
 ## Secrets
 
@@ -110,7 +110,7 @@ Nacre builds typed machine policy into a fixed Arch deployment with an embedded 
 Assign one owner to each resource. Feature modules state requirements through platform-neutral options, and package inventories through `packageInventory`. The platform consumes the merged result.
 
 - Register each feature once in `modules/default.nix`: its policy module, its per-account switches and its gated home parts.
-- Home modules read the machine through `nacreConfig` and the account through `user`.
+- Home modules read the machine through `formaConfig` and the account through `user`.
 - Keep shared home infrastructure in `lib/home/`.
 - Put shared options in `lib/configuration-options.nix`. Put feature options in the feature's `module.nix`.
 - Express single-value rules as option types.
@@ -125,11 +125,11 @@ Assign one owner to each resource. Feature modules state requirements through pl
 - Validate manifest keys at the adapter entry point. The `adapter-manifests` check validates generated manifests to prevent drift between Nix and Python.
 - Use pyright strict for production Python. Add `# pyright: standard` to each test file.
 - Nix generates static, public policy.
-- Python adapters and orchestration (`arch-switch`, `nacre`, `llama-prepare`, `hotspot-prepare`) do only safe live-state reconciliation, validation and recovery.
+- Python adapters and orchestration (`arch-switch`, `forma`, `llama-prepare`, `hotspot-prepare`) do only safe live-state reconciliation, validation and recovery.
 - Use Bash only for thin entry points: the deployment wrapper, home switch, the start of the desktop session, the install script and the container test.
 - Keep secrets, runtime receipts, registration tokens and mutable data outside derivations.
 - Host state keeps the `nix-config` namespace, so existing machines need no migration. The namespace covers `/var/lib/nix-config`, `60-nix-config.conf` drop-ins, `# BEGIN nix-config` blocks and receipts.
-- New persistent identifiers use the `nix-config` namespace too. `nacre` names only the project, its command and state without history.
+- New persistent identifiers use the `nix-config` namespace too. `forma` names only the project, its command and state without history.
 - On Arch, human accounts exist before deployment. On NixOS, the platform declares them.
 - Modules and machines own service accounts through `users.systemUsers` and `users.groups`. Service accounts get no home composition.
 - Keep the Home Manager `stateVersion` fixed through routine updates.
@@ -138,15 +138,15 @@ Assign one owner to each resource. Feature modules state requirements through pl
 
 One configuration gives the same effect on Arch and NixOS. These rules apply on both platforms:
 
-- Each deployment makes every resource that Nacre manages match the declaration, including removals.
-- Packages converge only in `nacre upgrade system`. A routine switch stops while a declared package is missing. `nacre plan` lists pending removals.
+- Each deployment makes every resource that Forma manages match the declaration, including removals.
+- Packages converge only in `forma upgrade system`. A routine switch stops while a declared package is missing. `forma plan` lists pending removals.
 - An optional module whose preparation never completed skips as `not ready`.
-- A withdrawn resource returns to its state before Nacre.
-- `nacre plan` lists each change before it happens.
+- A withdrawn resource returns to its state before Forma.
+- `forma plan` lists each change before it happens.
 - A withdrawal that would destroy something beyond recovery disables the resource or leaves management instead.
-- Nacre leaves data, credentials and runtime state alone.
-- `nacre uninstall` is the exit from Nacre on Arch. It withdraws everything as an empty declaration would, then drops Nacre's records. Day-to-day changes use declarations, never purge.
-- Uninstall leaves no system generation to roll back to. So it keeps the package of an account's login shell and the `wheel` membership. It leaves the home as NixOS does when a Home Manager declaration goes away: the files stay, and `nacre` can deploy again.
+- Forma leaves data, credentials and runtime state alone.
+- `forma uninstall` is the exit from Forma on Arch. It withdraws everything as an empty declaration would, then drops Forma's records. Day-to-day changes use declarations, never purge.
+- Uninstall leaves no system generation to roll back to. So it keeps the package of an account's login shell and the `wheel` membership. It leaves the home as NixOS does when a Home Manager declaration goes away: the files stay, and `forma` can deploy again.
 - The deployment artifact embeds the exact Home Manager activation package.
 - Complete Arch convergence before activating the embedded home generation. Never evaluate a home again at runtime.
 - The two stages share no rollback transaction.
@@ -161,19 +161,19 @@ One configuration gives the same effect on Arch and NixOS. These rules apply on 
 - Leave unchanged files and healthy services untouched.
 - Failure diagnostics keep stdout, stderr and partial timeout output, with secrets redacted.
 - `--verbose` reaches Nix, Home Manager and privileged adapters.
-- A withdrawn `environment.etc` entry removes the file that Nacre created, or restores the adopted original.
-- A withdrawn authored unit stops, is disabled and goes away. A withdrawn packaged unit returns to its enabled and active state before Nacre.
-- A removed extension runs its recorded purge phase when it opted in with `purge = true`. An extension without a purge phase only leaves management, because Nacre cannot revert machine code.
-- Withdrawn group memberships, file capabilities, sysctl keys, kernel modules, the repository and the AI services return to their state before Nacre. `wheel` stays, because removing it can lock the operator out of sudo.
-- A withdrawn service account is disabled and stays, so its UID is never reused. Withdrawn system groups stay. Nacre drops their records and their sysusers lines.
+- A withdrawn `environment.etc` entry removes the file that Forma created, or restores the adopted original.
+- A withdrawn authored unit stops, is disabled and goes away. A withdrawn packaged unit returns to its enabled and active state before Forma.
+- A removed extension runs its recorded purge phase when it opted in with `purge = true`. An extension without a purge phase only leaves management, because Forma cannot revert machine code.
+- Withdrawn group memberships, file capabilities, sysctl keys, kernel modules, the repository and the AI services return to their state before Forma. `wheel` stays, because removing it can lock the operator out of sudo.
+- A withdrawn service account is disabled and stays, so its UID is never reused. Withdrawn system groups stay. Forma drops their records and their sysusers lines.
 - `--update` builds each AUR package at its `aur.lock` commit. A declared AUR package without an entry stops the update.
 - `aur.lock` moves only after an operator review or `--yes`.
-- `--update` removes a withdrawn package that Nacre installed. A package that existed before Nacre stays. A package that another package needs stays as a dependency.
+- `--update` removes a withdrawn package that Forma installed. A package that existed before Forma stays. A package that another package needs stays as a dependency.
 - A declared package that existed as a dependency is explicit while declared. Its withdrawal marks it as a dependency again.
 - A removed extension purges, then each resource group withdraws. Both run after all preflights and before packages and core change.
 - Record the intent and each receipt record before its native change, and clear the intent after success. A crash in between then leaves a record that withdrawal can revert.
-- A withdrawn file that changed since Nacre wrote it stops the deployment, so an operator edit is never lost. `nacre forget` leaves it unmanaged.
-- `--uninstall` runs the withdrawal path and skips Home Manager. It removes the packages that Nacre installed. It keeps accounts, registrations and mutable data.
+- A withdrawn file that changed since Forma wrote it stops the deployment, so an operator edit is never lost. `forma forget` leaves it unmanaged.
+- `--uninstall` runs the withdrawal path and skips Home Manager. It removes the packages that Forma installed. It keeps accounts, registrations and mutable data.
 - Deployment does no directory backups or garbage collection. It saves only the originals of adopted files.
 - Adopted originals can hold secrets. Never print, log or copy them outside `/var/lib/nix-config/arch/adopted/`.
 - Keep backward compatibility out of the code. A host of an older version uninstalls with that version first.
@@ -188,14 +188,14 @@ One configuration gives the same effect on Arch and NixOS. These rules apply on 
 - On a desktop, the `login` keyring of gnome-keyring owns the credentials of applications and of Git. Pass is an option.
 - Never read the items of a keyring or their labels.
 - Some applications rewrite their settings. Declare settings read-only when changes are rare and deliberate, as with fcitx5.
-- For settings changed through the GUI, such as Noctalia, keep a reviewed snapshot with capture. Let `nacre checkhealth` report drift.
+- For settings changed through the GUI, such as Noctalia, keep a reviewed snapshot with capture. Let `forma checkhealth` report drift.
 - Never capture or commit automatically.
 - Keep the bundled Hyprland source under its feature. Keep Neovim as a pinned flake input. Keep source worktrees outside managed runtime paths.
 - For local worktrees, use `development.hyprlandPath` or `development.neovimPath`.
 
 ## Releases
 
-- Version releases with [Semantic Versioning 2.0.0](https://semver.org/). `VERSION` holds the version that `nacre --version` reports.
+- Version releases with [Semantic Versioning 2.0.0](https://semver.org/). `VERSION` holds the version that `forma --version` reports.
 - Name each release tag `vX.Y.Z`.
 - In 0.x, a change that breaks configuration or CLI compatibility bumps the minor version.
 - Before 1.0.0, write no migration guide and keep no compatibility. Release 1.0.0 when the declarative contracts are stable.
@@ -211,7 +211,7 @@ One configuration gives the same effect on Arch and NixOS. These rules apply on 
 - Format changed files with `just fmt <files>`. It covers each language of the repo except Lua, which `just check-hyprland` checks.
 - `scripts/source_files.py` lists the formatter and the linter of each language. Add a new file type there, or to its list of files without a tool.
 - `scripts/blank-lines.py` is a copy of the file in that skill. Change it there first.
-- Run `just docs` after you change an option declaration, `nacre --help`, the package catalog or an inventory.
+- Run `just docs` after you change an option declaration, `forma --help`, the package catalog or an inventory.
 - An option declaration covers its name, type, default, example and description.
 - `just check-fast` runs the `docs-reference` check, which fails while `docs/reference/` is stale.
 
@@ -224,7 +224,7 @@ just build
 git diff --check
 ```
 
-To verify a change against a real machine, build or plan from its machine flake. Use `nacre --override-input nacre path:<this checkout>`. Never commit that override.
+To verify a change against a real machine, build or plan from its machine flake. Use `forma --override-input forma path:<this checkout>`. Never commit that override.
 
 These commands build without activation.
 

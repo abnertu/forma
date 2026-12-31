@@ -38,7 +38,7 @@ def hotspot_properties(desired: HotspotSettings) -> dict[str, str]:
 
 
 def normalized(field: str, value: str) -> str:
-    """A property value as nmcli prints it, in the form that Nacre writes."""
+    """A property value as nmcli prints it, in the form that Forma writes."""
     value = value.strip()
     if field == "ipv4.shared-dhcp-lease-time":
         value = value.split()[0] if value else value
@@ -64,7 +64,7 @@ def connection_uuid(system: System, name: str) -> str | None:
 
 
 def hotspot_drifted(system: System, record: dict[str, Any]) -> bool:
-    """Whether a withdrawn hotspot changed since Nacre set its properties."""
+    """Whether a withdrawn hotspot changed since Forma set its properties."""
     uuid = connection_uuid(system, record["name"])
 
     return uuid is not None and any(
@@ -74,7 +74,7 @@ def hotspot_drifted(system: System, record: dict[str, Any]) -> bool:
 
 
 def withdraw_hotspot(system: System, record: dict[str, Any]) -> None:
-    """Restore the properties that Nacre changed; take down an AP it raised."""
+    """Restore the properties that Forma changed; take down an AP it raised."""
     uuid = connection_uuid(system, record["name"])
     if uuid is None:
         return
@@ -117,7 +117,7 @@ class Hotspot:
         if not matches:
             raise Conflict(
                 f"hotspot connection {self.desired['connection']} does not exist; "
-                "run `nacre hotspot prepare`, then deploy"
+                "run `forma hotspot prepare`, then deploy"
             )
 
         if len(matches) != 1 or not re.fullmatch(r"[0-9a-fA-F-]{36}", matches[0]):
@@ -245,7 +245,7 @@ class Hotspot:
         key = f"hotspot:{self.desired['connection']}"
         record = dict(self.system.records.get(key) or {})
         if not record:
-            # The connection before Nacre, which a withdrawal returns to.
+            # The connection before Forma, which a withdrawal returns to.
             record = {
                 "kind": "hotspot",
                 "name": self.desired["connection"],

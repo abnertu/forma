@@ -33,8 +33,8 @@ Never run the recorder automatically.
 ## What a run does
 
 1. It stops unless the worktree is clean and `HEAD` is an ancestor of `origin/main`.
-2. It builds the base image `localhost/nacre-demo-base` when that image is absent.
-3. It starts the container `nacre-demo-run` from the base, with this repository mounted read-only.
+2. It builds the base image `localhost/forma-demo-base` when that image is absent.
+3. It starts the container `forma-demo-run` from the base, with this repository mounted read-only.
 4. It runs the hidden setup.
 5. It runs each tape in VHS. ffmpeg reduces `demo.gif` to 8 frames each second and `demo-withdraw.gif` to 5.
    Each GIF keeps the colors of the VHS frames in one palette of 256 colors.
@@ -43,20 +43,20 @@ Never run the recorder automatically.
 
 The base image holds the account `demo`, the prerequisites of [install.sh](../../../scripts/install.sh) and a warm Nix store.
 Its packages come from the Arch Linux Archive of two days ago, so the recorded snapshot never downgrades a package.
-The image and the `nacre-demo-pacman` volume stay after a run. Remove them to start from the stock image again:
+The image and the `forma-demo-pacman` volume stay after a run. Remove them to start from the stock image again:
 
 ```bash
-podman rmi localhost/nacre-demo-base
-podman volume rm nacre-demo-pacman
+podman rmi localhost/forma-demo-base
+podman volume rm forma-demo-pacman
 ```
 
 The hidden setup does these steps as `demo` on host `demo`:
 
-1. It builds the `nacre` of the recorded commit and creates the checkout with `nacre install --checkout-only --role minimal`.
+1. It builds the `forma` of the recorded commit and creates the checkout with `forma install --checkout-only --role minimal`.
 2. It commits [machine/container.nix](machine/container.nix), which turns off the features that a container cannot serve.
-3. It runs `nacre upgrade aur --yes` and commits `aur.lock`, because a deployment stops at an AUR package without an entry.
-4. It runs `nacre upgrade system`, which installs the base packages and deploys the plain machine.
-5. It runs `nacre plan`, which downloads the package databases that a first plan needs.
+3. It runs `forma upgrade aur --yes` and commits `aur.lock`, because a deployment stops at an AUR package without an entry.
+4. It runs `forma upgrade system`, which installs the base packages and deploys the plain machine.
+5. It runs `forma plan`, which downloads the package databases that a first plan needs.
 6. It commits [machine/demo.nix](machine/demo.nix) and its import in one commit.
 
 So the camera sees the build and the deployment of the `demo.nix` generation only. Its dependencies are in the warm store.
@@ -65,11 +65,11 @@ So the camera sees the build and the deployment of the `demo.nix` generation onl
 
 A container has no kernel of its own. These parts stand in for one, as in the [container test](../../development.md):
 
-- A placeholder `/boot/initramfs-linux.img`, which `nacre install` needs to accept the host.
+- A placeholder `/boot/initramfs-linux.img`, which `forma install` needs to accept the host.
 - An empty module directory for the running kernel, which the kernel gate needs.
 
 `container.nix` turns the kernel features off, so no recorded command reports kernel or initramfs state.
-The first `nacre upgrade system` reports the kernel and runs for minutes. So it stays in the hidden setup.
+The first `forma upgrade system` reports the kernel and runs for minutes. So it stays in the hidden setup.
 
 ## Gates
 

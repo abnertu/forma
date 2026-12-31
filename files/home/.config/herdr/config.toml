@@ -1,4 +1,4 @@
-# Nacre's Herdr configuration. nacre-windows holds the same settings in
+# Forma's Herdr configuration. Vitra holds the same settings in
 # files/home/.config/herdr/config.toml; keep the two equal, except the theme and
 # the keys.command entries, which need a POSIX shell.
 onboarding = false
@@ -71,6 +71,6 @@ command = "~/.config/herdr/focus.sh right ctrl+l"
 description = "focus right, through Neovim windows"
 
 [ui.sidebar.agents.rows_by_agent]
-# The default rows of Herdr, plus the pane token "rc". A reporter outside Nacre
+# The default rows of Herdr, plus the pane token "rc". A reporter outside Forma
 # sets it while Remote Control is on. Herdr omits a token without a report.
 claude = [["state_icon", "machine", "workspace", "tab"], ["agent", "$rc"]]

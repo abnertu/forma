@@ -14,23 +14,23 @@ in
     {
       name = "fdupes";
       version = "1:0.0.1-1";
-      marker = "nacre-fixture-1";
+      marker = "forma-fixture-1";
       pkgbuild = "${./patched-fdupes}";
       # The package has no command of its own name.
-      program = "nacre-fdupes";
+      program = "forma-fdupes";
       option = "fixture.patch";
     }
   ];
   # A synthetic AUR split base (aur-fixture), which the script seeds as the
   # clone of the base. The commit is the first one that the script makes.
-  packages.nacre-aur-fixture-a.arch.aur = true;
+  packages.forma-aur-fixture-a.arch.aur = true;
   arch.aurLock = lib.mkForce (
     builtins.toFile "aur.lock" (
       builtins.toJSON (
         lib.recursiveUpdate fixtureLock {
-          packages.nacre-aur-fixture-a = {
-            base = "nacre-aur-fixture";
-            commit = "cc69ed76e56d365e513ad43ddd42c186ef8d68d8";
+          packages.forma-aur-fixture-a = {
+            base = "forma-aur-fixture";
+            commit = "5e274e25e150c8f9a6946118c135cb58740d6965";
             maintainer = null;
             version = "0.0.1-1";
           };

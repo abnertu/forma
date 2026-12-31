@@ -4,7 +4,7 @@
 {
   config,
   lib,
-  nacreConfig,
+  formaConfig,
   ...
 }:
 let
@@ -32,7 +32,7 @@ let
       [ "@configHome@" "[Fonts]\n" ]
       [
         config.xdg.configHome
-        "[Fonts]\ngeneral=\"${nacreConfig.desktop.fonts.toolkit},${qtFontSuffix.${version}}\"\n"
+        "[Fonts]\ngeneral=\"${formaConfig.desktop.fonts.toolkit},${qtFontSuffix.${version}}\"\n"
       ]
       source;
 in

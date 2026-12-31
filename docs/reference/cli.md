@@ -1,9 +1,9 @@
 # CLI reference
 
-Generated from `nacre --help` by `just docs`. Do not edit it.
+Generated from `forma --help` by `just docs`. Do not edit it.
 
 ```text
-usage: nacre [--dir PATH] [--override-input INPUT REF]... [--verbose] <command> [arguments]
+usage: forma [--dir PATH] [--override-input INPUT REF]... [--verbose] <command> [arguments]
 
 Setup
   install [OPTIONS]        write configuration.nix for this machine, then plan and upgrade system
@@ -13,19 +13,19 @@ Setup
                            --yes also locks each AUR package at the AUR head without a review
                            --snapshot DATE locks the Arch Linux Archive date (default: yesterday, UTC)
                            --checkout-only creates the machine checkout without planning or deploying
-                           --nacre-input REF selects the Nacre input with --checkout-only
+                           --forma-input REF selects the Forma input with --checkout-only
   install --repo URL [--yes]
-                           clone the machine repository, pin the newest Nacre, then plan and upgrade system
+                           clone the machine repository, pin the newest Forma, then plan and upgrade system
 
 Deployment
   plan                     show what switch would change; changes nothing
   switch                   converge Arch, then activate the home generation
   upgrade system           review AUR changes, move arch.snapshot to yesterday, then switch and upgrade packages
-                           without a terminal, AUR changes wait for nacre upgrade aur
-  upgrade self [--yes]     pin the newest Nacre on the checkout's channel, plan, then switch
+                           without a terminal, AUR changes wait for forma upgrade aur
+  upgrade self [--yes]     pin the newest Forma on the checkout's channel, plan, then switch
   upgrade aur [--yes]      review each AUR change, then move aur.lock to the accepted heads; installs nothing
                            --yes accepts each change without a question
-  uninstall                stop managing this Arch machine; withdraw what Nacre manages
+  uninstall                stop managing this Arch machine; withdraw what Forma manages
   forget KIND:NAME         leave one drifted record unmanaged; changes no file
 
 Inspection
@@ -46,7 +46,7 @@ Features
   hotspot prepare          create the declared hotspot connection
   noctalia ACTION [ARGS]   ACTION: capture, deploy
 
-The checkout is --dir, else $NACRE_DIR, else ~/.config/nacre.
+The checkout is --dir, else $FORMA_DIR, else ~/.config/forma.
 --override-input reaches every Nix evaluation, for example to try a local
-Nacre checkout: nacre --override-input nacre path:$HOME/codebase/nacre switch
+Forma checkout: forma --override-input forma path:$HOME/codebase/forma switch
 ```

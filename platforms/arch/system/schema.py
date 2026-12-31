@@ -60,7 +60,7 @@ class SystemManifest(TypedDict):
     journal: Journal | None
     power: Power | None
     trim: Trim | None
-    # Whether Nacre's nftables firewall is enabled.
+    # Whether Forma's nftables firewall is enabled.
     firewall: bool
     hotspot: Hotspot | None
     # The text of each drop-in that core writes, which other sources must agree with.

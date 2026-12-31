@@ -14,7 +14,7 @@ let
     command = next((arg for arg in sys.argv[1:] if arg in commands), None)
     if command == "register":
         raise SystemExit("registration is forbidden in the native fixture")
-    audit = Path("/run/nacre-native")
+    audit = Path("/run/forma-native")
     if audit.is_dir():
         with (audit / "controller-calls").open("a") as stream:
             stream.write(str(command) + "\n")

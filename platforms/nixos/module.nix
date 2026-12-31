@@ -73,7 +73,7 @@ in
       }) held
       ++ map (name: {
         assertion = !builtins.elem name reserved;
-        message = "environment.etc.\"${name}\" names a path that NixOS writes; set its Nacre option instead";
+        message = "environment.etc.\"${name}\" names a path that NixOS writes; set its Forma option instead";
       }) etcNames
       ++ [
         {

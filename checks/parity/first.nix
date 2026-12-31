@@ -3,9 +3,9 @@
 # withdraws each item. checks/parity/assertions.py checks both states.
 { config, ... }:
 {
-  environment.etc."nacre-parity.conf".text = "parity\n";
-  systemd.services.nacre-parity = {
-    description = "Nacre parity service";
+  environment.etc."forma-parity.conf".text = "parity\n";
+  systemd.services.forma-parity = {
+    description = "Forma parity service";
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
@@ -20,10 +20,10 @@
     enable = true;
     keepDays = 21;
   };
-  users.groups.nacre-parity = { };
-  users.systemUsers.nacre-parity = {
-    group = "nacre-parity";
-    description = "Nacre parity";
+  users.groups.forma-parity = { };
+  users.systemUsers.forma-parity = {
+    group = "forma-parity";
+    description = "Forma parity";
   };
   # nixpkgs' snakeoil test key (nixos/tests/ssh-keys.nix): a public key, not a secret.
   services.ssh.remote = {

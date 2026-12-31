@@ -55,7 +55,7 @@ in
   A machine can withdraw a `default` entry, but not a `required` one.
   The Arch name is a pacman package unless it names the AUR or LizardByte.
   Home Manager installs a package with `yes` into every home, on Arch and on NixOS.
-  Its Arch name is the pacman package that `nacre packages` reports as a duplicate.
+  Its Arch name is the pacman package that `forma packages` reports as a duplicate.
 
 ''
 + line [

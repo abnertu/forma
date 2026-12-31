@@ -25,7 +25,7 @@ def run(machine: Any, setup: str, fixture: str, image: str, controller: str):
         return machine.succeed(command) if success else machine.fail(command)
 
     def activations():
-        return machine.succeed("wc -l </run/nacre-native/home-activations").strip()
+        return machine.succeed("wc -l </run/forma-native/home-activations").strip()
 
     def snapshot(instances=INSTANCES):
         states = []
@@ -48,11 +48,11 @@ def run(machine: Any, setup: str, fixture: str, image: str, controller: str):
 
     # Preview must not create Runner state before native prerequisites exist.
     machine.succeed(
-        "sha256sum /etc/subuid /etc/subgid >/run/nacre-native/preview.sha256"
+        "sha256sum /etc/subuid /etc/subgid >/run/forma-native/preview.sha256"
     )
     deploy("--plan")
     assert activations() == "0"
-    machine.succeed("sha256sum --check /run/nacre-native/preview.sha256")
+    machine.succeed("sha256sum --check /run/forma-native/preview.sha256")
     for name, uid in INSTANCES:
         machine.fail(f"getent passwd gitlab-runner-{name}")
         machine.succeed(
@@ -224,7 +224,7 @@ def purge(machine, user, deploy, activations):
 
     # Hash only controlled guest config and data, including synthetic registration.
     machine.succeed(
-        "sha256sum /etc/subuid /etc/subgid /home/gitlab-runner-*/gitlab-runner/config/config.toml /home/gitlab-runner-*/gitlab-runner/cache/fixture-data >/run/nacre-native/preserved.sha256"
+        "sha256sum /etc/subuid /etc/subgid /home/gitlab-runner-*/gitlab-runner/config/config.toml /home/gitlab-runner-*/gitlab-runner/cache/fixture-data >/run/forma-native/preserved.sha256"
     )
     preserved = container_states(machine, user)
     activated = activations()
@@ -235,7 +235,7 @@ def purge(machine, user, deploy, activations):
         )
 
     assert activations() == activated
-    machine.succeed("sha256sum --check /run/nacre-native/preserved.sha256")
+    machine.succeed("sha256sum --check /run/forma-native/preserved.sha256")
     for name, uid in INSTANCES:
         machine.succeed(f"getent passwd gitlab-runner-{name}")
         machine.succeed(
@@ -256,7 +256,7 @@ def purge(machine, user, deploy, activations):
         )
         machine.succeed(user(name, uid, f"/usr/bin/podman image exists {IMAGE}"))
 
-    calls = machine.succeed("cat /run/nacre-native/controller-calls").splitlines()
+    calls = machine.succeed("cat /run/forma-native/controller-calls").splitlines()
     assert "register" not in calls and "verify" not in calls
     assert calls.count("reconcile") >= 6 and calls.count("purge") == 5
 

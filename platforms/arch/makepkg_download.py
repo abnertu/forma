@@ -2,7 +2,7 @@
 
 makepkg runs it as the `http` and `https` agent: `<interpreter> -I <this
 file> %o <the system agent>`. `--render <interpreter>` prints the makepkg
-configuration lines that wrap the system agents with that entry. Nacre's
+configuration lines that wrap the system agents with that entry. Forma's
 own builds and the `/etc/makepkg.conf.d` drop-in source those lines.
 """
 
@@ -52,20 +52,20 @@ def render(interpreter: str, program: str) -> str:
 
     return (
         f"if [[ -x {shlex.quote(interpreter)} && -r {shlex.quote(program)} ]]; then\n"
-        f"  _nacre_entry={entry}\n"
-        '  for _nacre_index in "${!DLAGENTS[@]}"; do\n'
-        "    _nacre_agent=${DLAGENTS[_nacre_index]}\n"
-        "    _nacre_protocol=${_nacre_agent%%::*}\n"
-        "    _nacre_command=${_nacre_agent#*::}\n"
-        "    _nacre_program=${_nacre_command%% *}\n"
-        "    if [[ ($_nacre_protocol == http || $_nacre_protocol == https)"
-        " && ${_nacre_program##*/} == curl && $_nacre_command == *%o* ]]; then\n"
-        '      DLAGENTS[_nacre_index]="$_nacre_protocol::$_nacre_entry $_nacre_command"\n'
+        f"  _forma_entry={entry}\n"
+        '  for _forma_index in "${!DLAGENTS[@]}"; do\n'
+        "    _forma_agent=${DLAGENTS[_forma_index]}\n"
+        "    _forma_protocol=${_forma_agent%%::*}\n"
+        "    _forma_command=${_forma_agent#*::}\n"
+        "    _forma_program=${_forma_command%% *}\n"
+        "    if [[ ($_forma_protocol == http || $_forma_protocol == https)"
+        " && ${_forma_program##*/} == curl && $_forma_command == *%o* ]]; then\n"
+        '      DLAGENTS[_forma_index]="$_forma_protocol::$_forma_entry $_forma_command"\n'
         "    fi\n"
         "  done\n"
         "fi\n"
-        "unset _nacre_entry _nacre_index _nacre_agent _nacre_protocol"
-        " _nacre_command _nacre_program\n"
+        "unset _forma_entry _forma_index _forma_agent _forma_protocol"
+        " _forma_command _forma_program\n"
         ":\n"
     )
 

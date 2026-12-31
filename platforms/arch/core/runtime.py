@@ -68,7 +68,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         record = self.desired.get("forget", "")
         kind, _, name = record.partition(":")
         if kind not in KINDS or not name:
-            raise Conflict(f"unknown record {record}; see `nacre forget` in the guide")
+            raise Conflict(f"unknown record {record}; see `forma forget` in the guide")
 
         if kind == "extension" and record in self.receipt["state"]:
             self.drop_extension(record)
@@ -77,7 +77,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         elif kind == "file" and record in self.records:
             self.drop(record)
         else:
-            raise Conflict(f"Nacre has no record {record}")
+            raise Conflict(f"Forma has no record {record}")
 
         self.result(
             "-", "forgot", f" {record}; the native state stays as it is, unmanaged"
@@ -244,7 +244,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         )
 
     def plan_runtime_withdrawals(self) -> list[Change]:
-        """The runtime state that withdrawal returns to its state before Nacre."""
+        """The runtime state that withdrawal returns to its state before Forma."""
         d = self.desired
         changes: list[Change] = []
         for key in self.state_withdrawn("group", set(d["groups"]), purge=False):
@@ -286,14 +286,14 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         return changes
 
     def purge(self) -> None:
-        """Uninstall: withdraw every record, then Nacre's own prerequisite state.
+        """Uninstall: withdraw every record, then Forma's own prerequisite state.
 
         Every record is checked for drift before any change. Units other than
         network units stop first. Recorded files, runtime state
         and the repository are withdrawn, then the nix.conf and initramfs
         blocks, with a rebuild of the images. systemd reloads after unit files
         went away. Network units stop last, so a purge over SSH completes its
-        boot work first. Packages that Nacre installed go last. System accounts
+        boot work first. Packages that Forma installed go last. System accounts
         are disabled. Accounts and mutable data stay.
         """
         self.recover_intent()
@@ -330,7 +330,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
                 "+", "removed", f" {SYSUSERS}; system accounts are disabled and stay"
             )
 
-        # The system generations are Nacre's too; their GC roots go with them.
+        # The system generations are Forma's too; their GC roots go with them.
         profiles = self.root / "nix/var/nix/profiles"
         for link in profiles.glob(f"{SYSTEM_PROFILE}*"):
             if link.is_symlink():
@@ -341,5 +341,5 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             shutil.rmtree(state)
 
         print(
-            "Nacre is uninstalled; packages from before Nacre, accounts and user data stay."
+            "Forma is uninstalled; packages from before Forma, accounts and user data stay."
         )

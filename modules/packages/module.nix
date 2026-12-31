@@ -131,12 +131,12 @@ in
             manage = mkOption {
               type = types.bool;
               default = true;
-              description = "Whether Nacre installs the package. False keeps only `hold`.";
+              description = "Whether Forma installs the package. False keeps only `hold`.";
             };
             hold = mkOption {
               type = types.bool;
               default = false;
-              description = "Whether `nacre upgrade system` leaves the installed package at its version, as with pacman's --ignore.";
+              description = "Whether `forma upgrade system` leaves the installed package at its version, as with pacman's --ignore.";
             };
             arch = mkOption {
               type = types.nullOr (archName { });
@@ -165,7 +165,7 @@ in
         };
       };
       description = ''
-        Packages by logical name. An entry adds a package or changes a Nacre default.
+        Packages by logical name. An entry adds a package or changes a Forma default.
         The platform installs each package: pacman, LizardByte or the AUR on Arch, the system on NixOS.
       '';
     };
@@ -195,7 +195,7 @@ in
       internal = true;
       description = ''
         Package inventories by owner, registered whether or not they are enabled.
-        A required package is one that a Nacre unit, session, alias or configuration file starts or loads.
+        A required package is one that a Forma unit, session, alias or configuration file starts or loads.
       '';
     };
 

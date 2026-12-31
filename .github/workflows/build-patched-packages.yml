@@ -1,5 +1,5 @@
 name: Build Patched Packages
-# Builds each patched package as `nacre upgrade system` does on Arch:
+# Builds each patched package as `forma upgrade system` does on Arch:
 # makepkg --check on the rendered PKGBUILD in an Arch container.
 on:
   workflow_call:

@@ -2,7 +2,7 @@
 
 Public instance files expose a configured `#runnerctl` command even when deployment is disabled.
 
-Nacre pins [gitlab-runnerctl v0.12.0](https://github.com/abnertu/gitlab-runnerctl/releases/tag/v0.12.0) for deployment and configured operator commands.
+Forma pins [gitlab-runnerctl v0.12.0](https://github.com/abnertu/gitlab-runnerctl/releases/tag/v0.12.0) for deployment and configured operator commands.
 
 ## Public configuration
 
@@ -16,7 +16,7 @@ services.gitlabRunner.configFiles = [
 ```
 
 Each filename identifies an instance. The first file's directory bounds all selected files, shared `extends` bases and relative CA certificates.
-Keep dependencies within that directory. Nacre copies only those public files and preserves their relative paths.
+Keep dependencies within that directory. Forma copies only those public files and preserves their relative paths.
 Never declare tokens, registration files or private keys. Read the [controller configuration format](https://github.com/abnertu/gitlab-runnerctl/blob/main/docs/configuration.md) for public TOML fields.
 
 The configured package and app supply every declared file on every invocation. Flake checks validate the complete public configuration independently of deployment enablement.
@@ -40,13 +40,13 @@ virtualization.podman.enable = true;
 
 Enabled deployment requires at least one instance file. The virtualization module owns shared Podman packages. The Runner module adds its remaining requirements.
 
-Review `nacre plan` before deployment. Routine `switch` rejects missing packages. Use `nacre upgrade system` to install them before reconciliation.
+Review `forma plan` before deployment. Routine `switch` rejects missing packages. Use `forma upgrade system` to install them before reconciliation.
 
 Runner preflight inspects public policy without creating accounts, starting services or accessing registration contents.
 Plans report unobserved runtime checks as deferred. Reconciliation rechecks each instance after package convergence and before its mutation.
 
 The controller owns service accounts, subordinate IDs, sockets, units, images, locks and recovery markers.
-Nacre runs declared instances in name order. Controller failures stop deployment before Home Manager activation.
+Forma runs declared instances in name order. Controller failures stop deployment before Home Manager activation.
 An unreachable declared GitLab health endpoint fails reconciliation. Registration absence does not skip deployment.
 
 A declared CA uses the directory `/etc/containers/certs.d/<GitLab host>`.
@@ -54,7 +54,7 @@ If that directory exists with another owner, group or mode, preflight stops the 
 The error names the path, its metadata and the ways to correct it.
 
 After you change the GitLab host or withdraw the CA, the next deployment removes the CA copies of the old host.
-It keeps a copy or directory that the controller cannot prove to be its own. `nacre plan` lists both cases.
+It keeps a copy or directory that the controller cannot prove to be its own. `forma plan` lists both cases.
 Deploy a host change before you run `remove`. `remove` finds only the copies of the declared host.
 
 ## Runner role
@@ -97,14 +97,14 @@ sudo --preserve-env=GITLAB_RUNNER_TOKEN nix run .#runnerctl -- register frontend
 sudo nix run .#runnerctl -- verify frontend
 ```
 
-Supply tokens only through the controller's runtime interface. Nacre never registers instances during deployment.
-Use `nacre --verbose switch` for public controller diagnostics. Keep pending markers when a command fails. Correct the reported cause and rerun deployment.
+Supply tokens only through the controller's runtime interface. Forma never registers instances during deployment.
+Use `forma --verbose switch` for public controller diagnostics. Keep pending markers when a command fails. Correct the reported cause and rerun deployment.
 
 ## Withdrawal
 
 When you remove an instance file from `configFiles`, the next deployment runs `purge` of the controller for that instance.
 When you set `services.gitlabRunner.enable = false`, the next deployment runs `purge` for each recorded instance.
-`nacre uninstall` does the same. `nacre plan` names each instance that goes.
+`forma uninstall` does the same. `forma plan` names each instance that goes.
 A running job of the instance is lost. To prevent this, pause the runner in GitLab and wait for its jobs before you deploy.
 
 For each instance, `purge` does these steps:
@@ -120,7 +120,7 @@ The runner stays registered in GitLab. Declare the instance again to start it wi
 
 A failed purge stops the deployment. Correct the cause that it reports, then deploy again.
 If it reports that the unit restarted or the manager still runs, run the same command again.
-To continue without the purge, run `nacre forget extension:gitlab-runner-<name>`. Nacre then leaves the Runner as it is.
+To continue without the purge, run `forma forget extension:gitlab-runner-<name>`. Forma then leaves the Runner as it is.
 
 After you remove an instance file, `#runnerctl` no longer knows the instance.
 To delete its account and data, use [`remove`](#removal) before you remove its file.
@@ -151,7 +151,7 @@ The [controller guide](https://github.com/abnertu/gitlab-runnerctl/tree/v0.12.0#
 
 Delete the declaration only after `remove` prints `removed` or `unchanged`.
 `#runnerctl` knows only declared instances.
-Delete the declaration before the next `nacre switch` or `nacre upgrade system`.
+Delete the declaration before the next `forma switch` or `forma upgrade system`.
 Otherwise deployment creates the account again.
 A manual `runnerctl reconcile` of a declared instance also creates the account again.
 When you remove the last instance, set `services.gitlabRunner.enable = false`.
@@ -167,4 +167,4 @@ To remove an instance without a declaration, restore the deleted declaration wit
 6. Delete the restored `configFiles` entry.
 
 Keep base files that other instances use.
-`nacre uninstall` keeps its contract and does not remove an instance.
+`forma uninstall` keeps its contract and does not remove an instance.

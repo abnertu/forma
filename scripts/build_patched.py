@@ -1,8 +1,8 @@
-"""Build a patched package as `nacre upgrade system` does, in an Arch container.
+"""Build a patched package as `forma upgrade system` does, in an Arch container.
 
   build_patched.py PACKAGE --ccache DIRECTORY
 
-The container installs the Arch packages that `nacre upgrade system` installs
+The container installs the Arch packages that `forma upgrade system` installs
 before the build: the inventory of the build tools and the repository package,
 which brings the runtime dependencies. makepkg then runs without --syncdeps, so a
 dependency that a machine would lack fails the run. The rendered makepkg.conf
@@ -108,7 +108,7 @@ def build(repo: Path, package: str, ccache: Path) -> None:
         "nix", "build", "--no-link", "--print-out-paths", f"{found['derivation']}^out"
     ).strip()
     packages = inventory(repo, package)
-    name = f"nacre-patched-{package}"
+    name = f"forma-patched-{package}"
     # checks/arch.json locks the image and the archive date of its packages.
     lock = arch_pin.load()
     ccache.mkdir(parents=True, exist_ok=True)

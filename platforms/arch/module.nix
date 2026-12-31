@@ -117,7 +117,7 @@ in
       default = null;
       example = 1;
       description = ''
-        How many versions of each package `paccache.timer` keeps. Nacre then manages
+        How many versions of each package `paccache.timer` keeps. Forma then manages
         `/etc/conf.d/pacman-contrib`. Null leaves that file alone, and three versions stay.
         NixOS ignores it.
       '';
@@ -127,8 +127,8 @@ in
       default = null;
       example = "2026-12-01";
       description = ''
-        Arch Linux Archive date whose repository packages `nacre upgrade system` installs,
-        downgrades included. `nacre upgrade system` moves it to yesterday first.
+        Arch Linux Archive date whose repository packages `forma upgrade system` installs,
+        downgrades included. `forma upgrade system` moves it to yesterday first.
         Null follows the configured mirrors. `arch.aurLock` locks AUR packages; LizardByte
         packages are never locked.
       '';
@@ -138,8 +138,8 @@ in
       default = null;
       example = lib.literalExpression "./aur.lock";
       description = ''
-        The lock file of the AUR packages, which `nacre upgrade aur` writes: the AUR commit
-        that `nacre upgrade system` builds for each package. A path that does not exist reads
+        The lock file of the AUR packages, which `forma upgrade aur` writes: the AUR commit
+        that `forma upgrade system` builds for each package. A path that does not exist reads
         as an empty lock. An AUR package without an entry is not installed or upgraded.
       '';
     };
@@ -208,7 +208,7 @@ in
       );
       default = [ ];
       internal = true;
-      description = "Native packages that Nacre builds from a rendered PKGBUILD: name, version, source marker, PKGBUILD directory, the program whose `--version` proves the build (by default the name), the user unit to restart, and the switch that turns the build off. A feature module adds its own.";
+      description = "Native packages that Forma builds from a rendered PKGBUILD: name, version, source marker, PKGBUILD directory, the program whose `--version` proves the build (by default the name), the user unit to restart, and the switch that turns the build off. A feature module adds its own.";
     };
     units = mkOption {
       type = types.listOf types.attrs;
@@ -296,7 +296,7 @@ in
               type = types.bool;
               default = false;
               description = ''
-                Whether the adapter has a purge phase. `nacre uninstall` runs it before it withdraws the built-in resources.
+                Whether the adapter has a purge phase. `forma uninstall` runs it before it withdraws the built-in resources.
                 The next deployment after the extension goes away also runs it. A failure stops the run.
               '';
             };
@@ -318,7 +318,7 @@ in
   config = lib.mkIf (config.deployment.platform == "arch") {
     systemd.timers.paccache = lib.mkIf config.arch.paccache.enable { package = "pacman-contrib"; };
     # Package inventory of logical names. modules/packages/catalog.nix maps them
-    # and tells you how to change them. `required` lists the packages that a Nacre
+    # and tells you how to change them. `required` lists the packages that a Forma
     # unit, session, alias or configuration file starts or loads.
     packageInventory.paccache = {
       inherit (config.arch.paccache) enable;
@@ -372,7 +372,7 @@ in
       makepkgDownload = {
         program = "${makepkgDownload}/makepkg_download.py";
         agents = "${makepkgDownload}/download-agents.conf";
-        # Nacre's own builds skip it by this name.
+        # Forma's own builds skip it by this name.
         dropin = "60-nix-config.conf";
       };
       inherit (resources) etc units;

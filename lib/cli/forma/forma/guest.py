@@ -163,7 +163,7 @@ def read_file(path: Path) -> tuple[bytes, date] | None:
             # The guest can remove the directory, and Samba then makes an open one.
             if mode & (stat.S_IWGRP | stat.S_IWOTH):
                 raise Refused(
-                    "other accounts can write its directory; run nacre switch"
+                    "other accounts can write its directory; run forma switch"
                 )
 
             status = os.fstat(descriptor)

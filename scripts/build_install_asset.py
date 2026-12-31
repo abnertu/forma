@@ -10,8 +10,8 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
 MARKER = "iso_payload=''"
-# The flake of Nacre (lib/cli/nacre/nacre/releases.py URL).
-SOURCE = "github:abnertu/nacre"
+# The flake of Forma (lib/cli/forma/forma/releases.py URL).
+SOURCE = "github:abnertu/forma"
 
 
 def build(output: Path, ref: str, machine_input: str) -> None:
@@ -24,9 +24,9 @@ def build(output: Path, ref: str, machine_input: str) -> None:
         for name, path in (
             ("__main__.py", SCRIPTS / "install_iso.py"),
             ("iso_bootstrap.py", SCRIPTS / "iso_bootstrap.py"),
-            ("hardware.py", SCRIPTS.parent / "lib/cli/nacre/nacre/hardware.py"),
-            ("mirrors.py", SCRIPTS.parent / "lib/cli/nacre/nacre/mirrors.py"),
-            ("rules.py", SCRIPTS.parent / "lib/cli/nacre/nacre/rules.py"),
+            ("hardware.py", SCRIPTS.parent / "lib/cli/forma/forma/hardware.py"),
+            ("mirrors.py", SCRIPTS.parent / "lib/cli/forma/forma/mirrors.py"),
+            ("rules.py", SCRIPTS.parent / "lib/cli/forma/forma/rules.py"),
             ("installed.sh", SCRIPTS / "install.sh"),
         ):
             archive.writestr(zipfile.ZipInfo(name), path.read_bytes())

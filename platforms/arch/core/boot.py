@@ -14,7 +14,7 @@ from schema import Block, GrubPassword
 from store import CoreStore
 
 DROPINS = (grub.DROPIN, grubpassword.DROPIN)
-# The mode and owner of the menu before Nacre made it private.
+# The mode and owner of the menu before Forma made it private.
 PASSWORD_RECORD = "grub-password:menu"
 # The permissions of group and others.
 SHARED = 0o077
@@ -86,7 +86,7 @@ class Boot(CoreStore):
             self.check_password(password)
 
     def check_dropin(self, name: str) -> None:
-        """Raise `Conflict` if a recorded drop-in changed since Nacre wrote it."""
+        """Raise `Conflict` if a recorded drop-in changed since Forma wrote it."""
         key = file_key(name.removeprefix("/etc/"))
         record = self.records.get(key)
         current = self.state(name)
@@ -96,7 +96,7 @@ class Boot(CoreStore):
             and not self.recorded(record, current)
             and not self.interrupted_write(key, current)
         ):
-            raise Conflict(f"{name} changed since Nacre wrote it; restore it")
+            raise Conflict(f"{name} changed since Forma wrote it; restore it")
 
     def check_password(self, password: GrubPassword) -> None:
         """Refuse a password that would stop an unattended boot, before any change."""

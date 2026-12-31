@@ -66,10 +66,10 @@ def content_text(content: Content) -> str:
     return cast(bytes, value).decode(errors="replace") if kind == "file" else ""
 
 
-# environment.etc: the receipt is the only proof that Nacre owns a file.
+# environment.etc: the receipt is the only proof that Forma owns a file.
 class Etc[R: Resources](Store[R]):
     # What an operator can do about an unmanaged file that stops the deployment.
-    unmanaged_hint = "set adopt = true to replace it (Nacre saves the original)"
+    unmanaged_hint = "set adopt = true to replace it (Forma saves the original)"
 
     def entry_files(self, entry: EtcEntry) -> Files:
         """Files that write `entry` as the adapter's user and the entry's group.
@@ -126,7 +126,7 @@ class Etc[R: Resources](Store[R]):
         return current is not None and current[0] == self.desired_content(entry)
 
     def rewritten(self, entry: EtcEntry) -> bool:
-        """Whether convergence changes a file that Nacre wrote before."""
+        """Whether convergence changes a file that Forma wrote before."""
         return file_key(entry["name"]) in self.records and not self.matches(
             entry, self.entry_files(entry)
         )
@@ -205,7 +205,7 @@ class Etc[R: Resources](Store[R]):
         return package, query[1] if len(query) > 1 else ""
 
     def check_withdrawn(self, record: FileRecord) -> None:
-        """Raise `Conflict` if a withdrawn file changed since Nacre wrote it."""
+        """Raise `Conflict` if a withdrawn file changed since Forma wrote it."""
         key = file_key(record["name"])
         current = self.state(record["path"])
         if (
@@ -214,8 +214,8 @@ class Etc[R: Resources](Store[R]):
             and not self.interrupted_write(key, current)
         ):
             raise Conflict(
-                f"{record['path']} changed since Nacre wrote it; restore or delete it, "
-                f"or run `nacre forget {self.forget_prefix}{key}` to leave it unmanaged"
+                f"{record['path']} changed since Forma wrote it; restore or delete it, "
+                f"or run `forma forget {self.forget_prefix}{key}` to leave it unmanaged"
             )
 
     def interrupted_write(self, key: str, current: FileState) -> bool:
@@ -247,7 +247,7 @@ class Etc[R: Resources](Store[R]):
 
         if not converging:
             raise Conflict(
-                f"{entry['path']} exists, differs from the declaration and Nacre "
+                f"{entry['path']} exists, differs from the declaration and Forma "
                 f"does not manage it; {self.unmanaged_hint}"
             )
 
@@ -347,10 +347,10 @@ class Etc[R: Resources](Store[R]):
         if record["original"] is not None:
             self.remove(record["original"])
 
-    def nacre_created(self, entry: EtcEntry, current: FileState) -> bool:
-        """Whether an unrecorded file is Nacre's own, so withdrawal removes it.
+    def forma_created(self, entry: EtcEntry, current: FileState) -> bool:
+        """Whether an unrecorded file is Forma's own, so withdrawal removes it.
 
-        A nix-config file is Nacre's by name.
+        A nix-config file is Forma's by name.
         """
         return "nix-config" in Path(entry["path"]).name
 
@@ -369,7 +369,7 @@ class Etc[R: Resources](Store[R]):
         )
         if record is not None:
             original = record["original"]
-        elif current is None or self.nacre_created(entry, current):
+        elif current is None or self.forma_created(entry, current):
             original = None
         else:
             original = self.save_original(entry["path"], current)
@@ -551,8 +551,8 @@ class Etc[R: Resources](Store[R]):
 
         if record is None:
             note = (
-                "adopt as Nacre's"
-                if self.nacre_created(entry, current)
+                "adopt as Forma's"
+                if self.forma_created(entry, current)
                 else "adopt, save original"
             )
         elif self.matches(entry, files):

@@ -118,8 +118,8 @@ def lines(*argv: str) -> set[str] | None:
 
 def home_names(file: str = "nix-config-packages.json") -> set[str] | None:
     """The names that a file of the active home generation lists, or None
-    without one: Nacre's Nix packages, or with nix-config-home-packages.json the
-    packages that the home installs outside Nacre's entries."""
+    without one: Forma's Nix packages, or with nix-config-home-packages.json the
+    packages that the home installs outside Forma's entries."""
     try:
         text = (profile().resolve() / file).read_text()
     except OSError:

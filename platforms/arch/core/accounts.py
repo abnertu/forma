@@ -5,7 +5,7 @@ from __future__ import annotations
 from nix_adapter import Change, Conflict
 from store import NOLOGIN, CoreStore
 
-# Nacre's systemd-sysusers file: its nix-config name makes it Nacre's.
+# Forma's systemd-sysusers file: its nix-config name makes it Forma's.
 SYSUSERS = "/etc/sysusers.d/60-nix-config.conf"
 
 
@@ -16,7 +16,7 @@ DISABLED = "1"
 NOBODY = 65534
 
 
-# System accounts and groups: systemd-sysusers creates them from Nacre's
+# System accounts and groups: systemd-sysusers creates them from Forma's
 # own file; withdrawal keeps them.
 class Accounts(CoreStore):
     def system_limits(self) -> tuple[int, int]:
@@ -30,7 +30,7 @@ class Accounts(CoreStore):
         return limits["SYS_UID_MAX"], limits["SYS_GID_MAX"]
 
     def check_accounts(self) -> None:
-        """Raise `Conflict` for a declared name that Nacre may not adopt.
+        """Raise `Conflict` for a declared name that Forma may not adopt.
 
         A name without a record must have a system ID if it exists. Every
         existing declared account must have its declared primary group.
@@ -89,7 +89,7 @@ class Accounts(CoreStore):
                 )
 
     def sysusers_text(self) -> str:
-        """Nacre's sysusers.d file, or an empty string when nothing is declared."""
+        """Forma's sysusers.d file, or an empty string when nothing is declared."""
         d = self.desired
         lines = [f"g {name} -" for name in d["systemGroups"]]
         for user in d["systemUsers"]:

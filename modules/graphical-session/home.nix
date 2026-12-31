@@ -3,17 +3,17 @@
 {
   lib,
 
-  nacreConfig,
+  formaConfig,
   ...
 }:
 let
   baseline = (import ../../lib/baseline.nix lib).tree;
   # Each default at priority 1100: a machine's plain definition replaces it.
   when = condition: body: lib.mkIf condition (baseline body);
-  systemBin = nacreConfig.desktop.paths.bin;
-  openrazerUnit = nacreConfig.hardware.openrazer.unit;
+  systemBin = formaConfig.desktop.paths.bin;
+  openrazerUnit = formaConfig.hardware.openrazer.unit;
   bin = name: "${systemBin}/${name}";
-  hyprpolkitagentExecutable = nacreConfig.desktop.paths.hyprpolkitagent;
+  hyprpolkitagentExecutable = formaConfig.desktop.paths.hyprpolkitagent;
   # Vesktop 1.6.7 on this Hyprland/Electron combination fails to remap a hidden
   # native Wayland window. Keep the workaround app-local, including CLI launches.
   vesktopPlatformFlag = "--ozone-platform=x11";
@@ -52,7 +52,7 @@ in
     startServices = baseline "sd-switch";
 
     services = {
-      hyprpolkitagent = when nacreConfig.desktop.hyprpolkitagent.enable {
+      hyprpolkitagent = when formaConfig.desktop.hyprpolkitagent.enable {
         Unit = graphicalUnit // {
           Description = "Hyprland Polkit authentication agent";
         };
@@ -63,7 +63,7 @@ in
         Install.WantedBy = [ "graphical-session.target" ];
       };
 
-      vicinae = when nacreConfig.programs.vicinae.enable {
+      vicinae = when formaConfig.programs.vicinae.enable {
         Unit = trayConsumerUnit // {
           Description = "Vicinae launcher daemon";
           Documentation = [ "https://docs.vicinae.com" ];
@@ -87,7 +87,7 @@ in
         Install.WantedBy = [ "graphical-session.target" ];
       };
 
-      quickshell-overview = when nacreConfig.desktop.overview.enable {
+      quickshell-overview = when formaConfig.desktop.overview.enable {
         Unit = graphicalUnit // {
           Description = "Quickshell workspace overview";
         };
@@ -98,7 +98,7 @@ in
         Install.WantedBy = [ "graphical-session.target" ];
       };
 
-      polychromatic-tray = when nacreConfig.hardware.openrazer.active {
+      polychromatic-tray = when formaConfig.hardware.openrazer.active {
         Unit = trayConsumerUnit // {
           Description = "Polychromatic tray applet";
           After = trayConsumerUnit.After ++ [ openrazerUnit ];
@@ -112,7 +112,7 @@ in
       };
 
       tailscale-systray =
-        when (nacreConfig.services.tailscale.enable && nacreConfig.desktop.tailscaleTray.enable)
+        when (formaConfig.services.tailscale.enable && formaConfig.desktop.tailscaleTray.enable)
           {
             Unit = trayConsumerUnit // {
               Description = "Tailscale systray";
@@ -124,7 +124,7 @@ in
             Install.WantedBy = [ "graphical-session.target" ];
           };
 
-      vesktop = when nacreConfig.programs.vesktop.enable {
+      vesktop = when formaConfig.programs.vesktop.enable {
         Unit = trayConsumerUnit // {
           Description = "Vesktop communication client";
         };
@@ -143,10 +143,10 @@ in
   xdg.configFile = {
     # The Arch launcher reads this after electron-flags.conf. Do not force all
     # Electron applications onto XWayland or replace the native executable.
-    "vesktop-flags.conf" = when nacreConfig.programs.vesktop.enable {
+    "vesktop-flags.conf" = when formaConfig.programs.vesktop.enable {
       text = "${vesktopPlatformFlag}\n";
     };
-    "vicinae/nix-managed.json" = when nacreConfig.programs.vicinae.enable {
+    "vicinae/nix-managed.json" = when formaConfig.programs.vicinae.enable {
       text = builtins.toJSON {
         providers.applications.entrypoints = {
           "com.mitchellh.ghostty".preferences.defaultAction = "launch";
@@ -154,7 +154,7 @@ in
         };
       };
     };
-    "systemd/user/${openrazerUnit}.d/delay.conf" = when nacreConfig.hardware.openrazer.active {
+    "systemd/user/${openrazerUnit}.d/delay.conf" = when formaConfig.hardware.openrazer.active {
       text = ''
         [Service]
         ExecStartPre=${bin "sleep"} 20

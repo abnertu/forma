@@ -395,8 +395,8 @@ class GroupTests(Harness):
         self.machine.deploy(group())
         self.path("etc/proxy/site").write_text("edited\n")
         record = "demo:file:proxy/site"
-        self.assert_stops(undeclared(), f"nacre forget {record}")
-        with self.assertRaisesRegex(Conflict, f"nacre forget {record}"):
+        self.assert_stops(undeclared(), f"forma forget {record}")
+        with self.assertRaisesRegex(Conflict, f"forma forget {record}"):
             self.machine.adapter(group()).purge_check()
 
         self.machine.adapter({**undeclared(), "forget": record}).forget()
@@ -407,7 +407,7 @@ class GroupTests(Harness):
     def test_unreadable_serve_status_keeps_the_route_and_its_record(self):
         self.machine.deploy(group())
         self.host.tailscale_down = True
-        self.assert_stops(undeclared(), "nacre forget demo:serve:443")
+        self.assert_stops(undeclared(), "forma forget demo:serve:443")
         self.host.tailscale_down = False
         self.machine.deploy(undeclared())
         self.assertEqual(self.host.serve, {})

@@ -36,8 +36,8 @@ AUR_SOURCES = (
 # blocks, takes this long.
 AUR_GIT_LIMIT = 300
 SRCINFO_LIMIT = 60
-# The directory under the XDG cache home that holds Nacre's builds.
-CACHE = "nacre"
+# The directory under the XDG cache home that holds Forma's builds.
+CACHE = "forma"
 # The native package builds: their PATH, package file suffix and architecture.
 NATIVE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/bin"
 PKGEXT = ".pkg.tar.zst"
@@ -145,7 +145,7 @@ class Aur(Packages):
                 raise Failure(
                     f"the AUR package {base} at {commit[:12]} names the source "
                     f'"{named.name}", which is not one file name in its source '
-                    "directory; nacre upgrade system stops"
+                    "directory; forma upgrade system stops"
                 )
 
         cache = aur_cache()
@@ -182,14 +182,14 @@ class Aur(Packages):
             )
             raise Failure(
                 f"makepkg --printsrcinfo failed for the AUR package {base} at "
-                f"{commit[:12]}; nacre upgrade system stops"
+                f"{commit[:12]}; forma upgrade system stops"
             )
 
         fields = srcinfo_differences(srcinfo, generated.stdout)
         if fields:
             raise Failure(
                 f"the PKGBUILD of the AUR package {base} at {commit[:12]} does not "
-                f"generate its .SRCINFO: {', '.join(fields)}; nacre upgrade system stops"
+                f"generate its .SRCINFO: {', '.join(fields)}; forma upgrade system stops"
             )
 
     def build_aur(self, queue: dict[str, str], sources: dict[str, str]) -> None:
@@ -252,7 +252,7 @@ class Aur(Packages):
         sources = self.source_cache(base, commit, srcinfo)
         self.validate_sudo()
         # The configuration applies it unless the system files set SRCDEST.
-        environment = makepkg_environment(work) | {"NACRE_SRCDEST": str(sources)}
+        environment = makepkg_environment(work) | {"FORMA_SRCDEST": str(sources)}
         with self.progress.external_output():
             built = subprocess.run(
                 [
@@ -307,7 +307,7 @@ class Aur(Packages):
         except OSError as error:
             raise Failure(
                 f"cannot prepare the source directory {sources} of the AUR "
-                f"package {base}: {error.strerror}; nacre upgrade system stops"
+                f"package {base}: {error.strerror}; forma upgrade system stops"
             ) from None
 
         return sources
@@ -333,7 +333,7 @@ class Aur(Packages):
     def makepkg_config(self) -> Path:
         """The system makepkg configuration with the debug option off, the
         curl download agents wrapped by this generation's makepkg_download.py,
-        and the source cache of `NACRE_SRCDEST` where the system files set no
+        and the source cache of `FORMA_SRCDEST` where the system files set no
         SRCDEST. The deployed drop-in names the program of the last deployed
         generation, so the build skips it.
 
@@ -351,8 +351,8 @@ class Aur(Packages):
                 "done\n"
                 "OPTIONS+=('!debug')\n"
                 f"source {shlex.quote(self.config['makepkgAgents'])}\n"
-                "[[ -v SRCDEST || ! -v NACRE_SRCDEST ]]"
-                " || SRCDEST=$NACRE_SRCDEST\n"
+                "[[ -v SRCDEST || ! -v FORMA_SRCDEST ]]"
+                " || SRCDEST=$FORMA_SRCDEST\n"
             )
 
         return config
@@ -422,19 +422,19 @@ def makepkg_environment(work: Path) -> dict[str, str]:
 
 
 def cache_home() -> Path:
-    """Nacre's cache directory under the XDG cache home."""
+    """Forma's cache directory under the XDG cache home."""
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
 
     return Path(base) / CACHE
 
 
 def aur_cache() -> Path:
-    """Where the AUR clones and builds live, as `nacre upgrade aur` keeps them."""
+    """Where the AUR clones and builds live, as `forma upgrade aur` keeps them."""
     return cache_home() / "aur"
 
 
 def aur_clones() -> Path:
-    """The bare clone of each AUR base, shared with `nacre upgrade aur`."""
+    """The bare clone of each AUR base, shared with `forma upgrade aur`."""
     return aur_cache() / "clones"
 
 

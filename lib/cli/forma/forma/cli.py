@@ -1,4 +1,4 @@
-"""Command line of nacre: parse global options and dispatch one command."""
+"""Command line of forma: parse global options and dispatch one command."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from .upgrade import upgrade_self, upgrade_system
 VERSION = "@version@"
 
 USAGE = """\
-usage: nacre [--dir PATH] [--override-input INPUT REF]... [--verbose] <command> [arguments]
+usage: forma [--dir PATH] [--override-input INPUT REF]... [--verbose] <command> [arguments]
 
 Setup
   install [OPTIONS]        write configuration.nix for this machine, then plan and upgrade system
@@ -37,19 +37,19 @@ Setup
                            --yes also locks each AUR package at the AUR head without a review
                            --snapshot DATE locks the Arch Linux Archive date (default: yesterday, UTC)
                            --checkout-only creates the machine checkout without planning or deploying
-                           --nacre-input REF selects the Nacre input with --checkout-only
+                           --forma-input REF selects the Forma input with --checkout-only
   install --repo URL [--yes]
-                           clone the machine repository, pin the newest Nacre, then plan and upgrade system
+                           clone the machine repository, pin the newest Forma, then plan and upgrade system
 
 Deployment
   plan                     show what switch would change; changes nothing
   switch                   converge Arch, then activate the home generation
   upgrade system           review AUR changes, move arch.snapshot to yesterday, then switch and upgrade packages
-                           without a terminal, AUR changes wait for nacre upgrade aur
-  upgrade self [--yes]     pin the newest Nacre on the checkout's channel, plan, then switch
+                           without a terminal, AUR changes wait for forma upgrade aur
+  upgrade self [--yes]     pin the newest Forma on the checkout's channel, plan, then switch
   upgrade aur [--yes]      review each AUR change, then move aur.lock to the accepted heads; installs nothing
                            --yes accepts each change without a question
-  uninstall                stop managing this Arch machine; withdraw what Nacre manages
+  uninstall                stop managing this Arch machine; withdraw what Forma manages
   forget KIND:NAME         leave one drifted record unmanaged; changes no file
 
 Inspection
@@ -70,9 +70,9 @@ Features
   hotspot prepare          create the declared hotspot connection
   noctalia ACTION [ARGS]   ACTION: capture, deploy
 
-The checkout is --dir, else $NACRE_DIR, else ~/.config/nacre.
+The checkout is --dir, else $FORMA_DIR, else ~/.config/forma.
 --override-input reaches every Nix evaluation, for example to try a local
-Nacre checkout: nacre --override-input nacre path:$HOME/codebase/nacre switch
+Forma checkout: forma --override-input forma path:$HOME/codebase/forma switch
 """
 
 PREPARE_MODES = {
@@ -110,7 +110,7 @@ class Options:
     """Global options, which precede the command."""
 
     flake: str | None = field(
-        default_factory=lambda: os.environ.get("NACRE_DIR") or None
+        default_factory=lambda: os.environ.get("FORMA_DIR") or None
     )
     verbose: bool = False
     version: bool = False
@@ -154,7 +154,7 @@ def run(argv: list[str]) -> int:
 
     flake = find_flake(options.flake)
     if options.version:
-        version = styled(f"nacre {VERSION}", Style.HEADING, sys.stdout)
+        version = styled(f"forma {VERSION}", Style.HEADING, sys.stdout)
         print(f"{version} ({revision(flake or Path('.'))})")
 
         return 0
@@ -168,13 +168,13 @@ def run(argv: list[str]) -> int:
             raise Refusal("install is not supported on NixOS")
 
         machine = Machine(
-            flake or config_home() / "nacre", options.verbose, options.overrides
+            flake or config_home() / "forma", options.verbose, options.overrides
         )
 
         return Installer(machine, args).run()
 
     if flake is None or not (flake / "flake.nix").is_file():
-        raise Refusal("no checkout found; pass --dir PATH or set NACRE_DIR")
+        raise Refusal("no checkout found; pass --dir PATH or set FORMA_DIR")
 
     machine = Machine(flake, options.verbose, options.overrides)
     handler = COMMANDS.get(command)
@@ -281,9 +281,9 @@ def noctalia_command(machine: Machine, args: list[str]) -> int:
     if args[0] != "deploy" or not on_nixos():
         machine.nix("run", *app, *command)
 
-    # On NixOS, deploy switches the system: record the switch as `nacre
+    # On NixOS, deploy switches the system: record the switch as `forma
     # switch` does, from the tool's report, whatever the tool's status.
-    with tempfile.TemporaryDirectory(prefix="nacre-noctalia-") as directory:
+    with tempfile.TemporaryDirectory(prefix="forma-noctalia-") as directory:
         report = Path(directory) / "switched"
         status = machine.nix_child(
             "run", *app, command[0], "--switch-report", str(report), *command[1:]

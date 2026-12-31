@@ -6,7 +6,7 @@ This guide gives contributor procedures. [AGENTS.md](../AGENTS.md) holds the rul
 
 `docs/reference/` holds the [option](reference/options.md), [CLI](reference/cli.md) and [package](reference/packages.md) references. Do not edit them by hand.
 
-Run `just docs` after a change to an option declaration, `nacre --help`, the package catalog or a package inventory. It copies the references from the `docs` flake package. `just check-fast` runs the `docs-reference` check, which fails while a reference is stale.
+Run `just docs` after a change to an option declaration, `forma --help`, the package catalog or a package inventory. It copies the references from the `docs` flake package. `just check-fast` runs the `docs-reference` check, which fails while a reference is stale.
 
 ## Checks
 
@@ -41,16 +41,16 @@ Validate skips a check that passed before with the same derivation. `scripts/bui
 - Installation of a new minimal machine.
 - Nix store integrity.
 
-The test disables hardware and kernel features that the container cannot use. The script seeds the AUR clone of the fixture base in `~/.cache/nacre/aur/clones`, because no AUR server has that base.
-The container uses the pasta network on every host. It gets the flake inputs from the host store, so `nacre install` fetches no flake input. Each deployment stops after 10 minutes and fails with its log. Each download gets a second try.
+The test disables hardware and kernel features that the container cannot use. The script seeds the AUR clone of the fixture base in `~/.cache/forma/aur/clones`, because no AUR server has that base.
+The container uses the pasta network on every host. It gets the flake inputs from the host store, so `forma install` fetches no flake input. Each deployment stops after 10 minutes and fails with its log. Each download gets a second try.
 
-Each step prints its duration. The installation of a new machine prints three durations: the source copy and prerequisites, `nacre install`, and `nacre status` with `nacre changes`. The pacman cache persists in the `nacre-container-pacman` volume, pruned to one version of each package. The AUR sources persist in the `nacre-container-aur-sources` volume, with the sources of the last built commit of each AUR base. The new machine gets a copy of `checks/fixtures/aur.lock`, so the AUR builds use fixed commits. `--keep` keeps the test container and the logs. A failed test keeps its logs and prints their directory. In Actions, Test Deployment Lifecycle uploads them as the `container-test-logs` artifact, also after a cancellation.
+Each step prints its duration. The installation of a new machine prints three durations: the source copy and prerequisites, `forma install`, and `forma status` with `forma changes`. The pacman cache persists in the `forma-container-pacman` volume, pruned to one version of each package. The AUR sources persist in the `forma-container-aur-sources` volume, with the sources of the last built commit of each AUR base. The new machine gets a copy of `checks/fixtures/aur.lock`, so the AUR builds use fixed commits. `--keep` keeps the test container and the logs. A failed test keeps its logs and prints their directory. In Actions, Test Deployment Lifecycle uploads them as the `container-test-logs` artifact, also after a cancellation.
 
-`just aur-lock` moves `checks/fixtures/aur.lock` to the AUR head with `--yes`, without a review. It sets `NACRE_AUR_LOCK`, which replaces the lock path of `nacre upgrade aur`. Run it when the fixture declares a new AUR package.
+`just aur-lock` moves `checks/fixtures/aur.lock` to the AUR head with `--yes`, without a review. It sets `FORMA_AUR_LOCK`, which replaces the lock path of `forma upgrade aur`. Run it when the fixture declares a new AUR package.
 
-`just check-patched PACKAGE` builds, tests and installs a patched package, `noctalia` or `gnome-keyring`, with makepkg in an Arch container. It keeps a ccache in `~/.cache/nacre/ccache` unless you give another directory.
+`just check-patched PACKAGE` builds, tests and installs a patched package, `noctalia` or `gnome-keyring`, with makepkg in an Arch container. It keeps a ccache in `~/.cache/forma/ccache` unless you give another directory.
 
-[`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just check-patched` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `NACRE_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes yesterday. Update Flake Lock moves the lock to yesterday each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
+[`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just check-patched` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `FORMA_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes yesterday. Update Flake Lock moves the lock to yesterday each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
 
 ## Workflows
 
@@ -101,9 +101,9 @@ Push the correction, then start the workflow again.
 
 ### A new WinBoat
 
-`modules/winboat/recipe/` is an unchanged copy of the recipe of nixpkgs. `modules/winboat/overlay.nix` holds every change of Nacre.
+`modules/winboat/recipe/` is an unchanged copy of the recipe of nixpkgs. `modules/winboat/overlay.nix` holds every change of Forma.
 
-For a new release, the workflow copies the recipe to the branch `automation/update-winboat`. Then it applies the patches and edits of Nacre to the new source. When they fit, it runs the first four workflows on the branch. A comment in the issue gives the result:
+For a new release, the workflow copies the recipe to the branch `automation/update-winboat`. Then it applies the patches and edits of Forma to the new source. When they fit, it runs the first four workflows on the branch. A comment in the issue gives the result:
 
 - The branch is ready.
 - A workflow failed two times. The comment names the run.

@@ -217,7 +217,7 @@ def continue_installation() -> None:
     except subprocess.CalledProcessError as error:
         # Nix does not try each lost download again, so it can end the command.
         raise BootstrapError(
-            f"{error}\nThe installation is not complete. Run nacre-continue again."
+            f"{error}\nThe installation is not complete. Run forma-continue again."
         ) from error
 
 
@@ -237,8 +237,8 @@ def main(
     parser.add_argument("--hostname", help="hostname for the installed system")
     parser.add_argument("--timezone", default="UTC")
     parser.add_argument("--locale", default="en_US.UTF-8")
-    parser.add_argument("--repo", default=os.environ.get("NACRE_REPO", ""))
-    parser.add_argument("--revision", default=os.environ.get("NACRE_REVISION", ""))
+    parser.add_argument("--repo", default=os.environ.get("FORMA_REPO", ""))
+    parser.add_argument("--revision", default=os.environ.get("FORMA_REVISION", ""))
     parser.add_argument(
         "--continue", action="store_true", dest="resume", help=argparse.SUPPRESS
     )

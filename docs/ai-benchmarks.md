@@ -27,11 +27,11 @@ Environment: AMD RX 9060 XT 16 GiB, Ryzen 7 7700, 32 GB RAM, kernel 7.3.9, Mesa 
 
 ### Previous default
 
-Nacre used this model until 2026-12-24. To use it again:
+Forma used this model until 2026-12-24. To use it again:
 
 1. Declare it in `programs.ai.llama.artifacts` with the values below.
 2. Move an existing file from `/var/lib/llama/models/` to `/var/lib/llama/models/<name>/`. Otherwise preparation downloads it again.
-3. Run `nacre ai prepare model`.
+3. Run `forma ai prepare model`.
 
 | Item | Value |
 | --- | --- |

@@ -77,20 +77,20 @@ let
 in
 {
   options.desktop.noctalia = {
-    patch = lib.mkEnableOption "the Nacre patches of the Noctalia taskbar and workspaces" // {
+    patch = lib.mkEnableOption "the Forma patches of the Noctalia taskbar and workspaces" // {
       default = true;
     };
   };
 
   config = {
     # Package inventory of logical names. modules/packages/catalog.nix maps them
-    # and tells you how to change them. `required` lists the packages that a Nacre
+    # and tells you how to change them. `required` lists the packages that a Forma
     # unit, session, alias or configuration file starts or loads.
     packageInventory.noctalia = {
       enable = config.desktop.enable;
       required = [ "noctalia" ];
     };
-    # On Arch, `nacre upgrade system` builds the patched package. makepkg checks
+    # On Arch, `forma upgrade system` builds the patched package. makepkg checks
     # the build tools first.
     packageInventory.noctalia-build = {
       enable = archPatch;

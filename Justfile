@@ -63,12 +63,12 @@ check-hyprland:
     just --justfile {{ quote(justfile_directory() + "/modules/hyprland/justfile") }} check
 
 # Build a patched package, noctalia or gnome-keyring, with makepkg in an Arch container.
-check-patched package ccache=(env("XDG_CACHE_HOME", env("HOME") + "/.cache") + "/nacre/ccache"):
+check-patched package ccache=(env("XDG_CACHE_HOME", env("HOME") + "/.cache") + "/forma/ccache"):
     python3 {{ quote(justfile_directory() + "/scripts/build_patched.py") }} {{ quote(package) }} --repo {{ quote(justfile_directory()) }} --ccache {{ quote(ccache) }}
 
-# Lock the fixture's AUR packages at the AUR head, with the checkout's own nacre.
+# Lock the fixture's AUR packages at the AUR head, with the checkout's own forma.
 aur-lock:
-    NACRE_AUR_LOCK={{ quote(justfile_directory() + "/checks/fixtures/aur.lock") }} nix run {{ quote(justfile_directory()) }}#nacre -- --dir {{ quote(justfile_directory()) }} upgrade aur --yes
+    FORMA_AUR_LOCK={{ quote(justfile_directory() + "/checks/fixtures/aur.lock") }} nix run {{ quote(justfile_directory()) }}#forma -- --dir {{ quote(justfile_directory()) }} upgrade aur --yes
 
 # Regenerate the references under docs/reference.
 docs:
@@ -107,5 +107,5 @@ release version:
     nix fmt -- CHANGELOG.md
     git add VERSION CHANGELOG.md
     git commit -qm "chore(release): v$version"
-    git tag -a "v$version" -m "Nacre $version"
+    git tag -a "v$version" -m "Forma $version"
     printf 'Tagged v%s. Push with: git push --atomic origin main "v%s"\n' "$version" "$version"

@@ -98,18 +98,18 @@ def prepare(fixture, cpu, gpu, image):
     return {
         "HOME": str(home),
         "LANG": "en_US.UTF-8",
-        "NACRE_INSTALL_ROOT": str(root),
-        "NACRE_TEST_REVISION": "@fixture",
+        "FORMA_INSTALL_ROOT": str(root),
+        "FORMA_TEST_REVISION": "@fixture",
         "NO_COLOR": "1",
         "PATH": f"{native}:{os.environ['PATH']}",
         "USER": "fixture",
     }
 
 
-def install(nacre, fixture, *, cpu, gpu, image=True):
+def install(forma, fixture, *, cpu, gpu, image=True):
     machine = fixture / "machine"
     result = subprocess.run(
-        [nacre, "--dir", str(machine), "install", "--hostname", "fixture"],
+        [forma, "--dir", str(machine), "install", "--hostname", "fixture"],
         env=prepare(fixture, cpu, gpu, image),
         stdin=subprocess.DEVNULL,
         capture_output=True,
@@ -123,20 +123,20 @@ def install(nacre, fixture, *, cpu, gpu, image=True):
 def build_installer(repo):
     source = f"git+{repo.as_uri()}"
     store = subprocess.check_output(
-        ["nix", "build", "--no-link", "--print-out-paths", f"{source}#nacre"],
+        ["nix", "build", "--no-link", "--print-out-paths", f"{source}#forma"],
         text=True,
     ).strip()
 
-    return source, str(Path(store) / "bin/nacre")
+    return source, str(Path(store) / "bin/forma")
 
 
-def verify_install(source, nacre, root):
+def verify_install(source, forma, root):
     for cpu, gpu, graphics, microcode in (
         ("GenuineIntel", "0x1002", "amd", "intel-ucode"),
         ("AuthenticAMD", "0xffff", "generic", "amd-ucode"),
         ("Unknown", "0xffff", "generic", None),
     ):
-        machine, result = install(nacre, root / cpu, cpu=cpu, gpu=gpu)
+        machine, result = install(forma, root / cpu, cpu=cpu, gpu=gpu)
         assert result.returncode == 0, result.stderr
         policy = json.loads(
             subprocess.check_output(
@@ -146,7 +146,7 @@ def verify_install(source, nacre, root):
                     "--json",
                     "--no-write-lock-file",
                     "--override-input",
-                    "nacre",
+                    "forma",
                     source,
                     f"{machine}#lib.configuration",
                     "--apply",
@@ -161,7 +161,7 @@ def verify_install(source, nacre, root):
         assert policy["images"] == ["/boot/initramfs-linux.img"], policy["images"]
 
     machine, result = install(
-        nacre, root / "missing", cpu="GenuineIntel", gpu="0x1002", image=False
+        forma, root / "missing", cpu="GenuineIntel", gpu="0x1002", image=False
     )
     assert result.returncode != 0 and "initramfs" in result.stderr, result.stderr
     assert not machine.exists()
@@ -170,6 +170,6 @@ def verify_install(source, nacre, root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True)
-    source, nacre = build_installer(parser.parse_args().repo.resolve())
+    source, forma = build_installer(parser.parse_args().repo.resolve())
     with tempfile.TemporaryDirectory() as temporary:
-        verify_install(source, nacre, Path(temporary))
+        verify_install(source, forma, Path(temporary))

@@ -20,7 +20,7 @@ in
     openFirewall = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Whether the Nacre firewall allows the Tailscale listener port on every interface.";
+      description = "Whether the Forma firewall allows the Tailscale listener port on every interface.";
     };
   };
   config = {
@@ -60,7 +60,7 @@ in
       systemd.services.tailscaled.environment.TS_DEBUG_FIREWALL_MODE = "nftables";
     };
     # Package inventory of logical names. modules/packages/catalog.nix maps them
-    # and tells you how to change them. `required` lists the packages that a Nacre
+    # and tells you how to change them. `required` lists the packages that a Forma
     # unit, session, alias or configuration file starts or loads.
     packageInventory.tailscale = {
       inherit enable;

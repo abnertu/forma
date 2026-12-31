@@ -26,7 +26,7 @@ GROUP, OTHER, ROUTER_ONLY, EMPTY = (
 )
 SITE = "caddy/conf.d/nix-config-llama.caddy"
 ROUTE = {443: "http://127.0.0.1:11435"}
-# What `nacre plan` lists for each change of the declaration.
+# What `forma plan` lists for each change of the declaration.
 INSTALL = [
     "+ /etc/llama-swap/config.yaml",
     "+ /etc/systemd/system/llama-swap.service",
@@ -39,8 +39,8 @@ INSTALL = [
 ]
 PROXY_WITHDRAWAL = [
     "~ withdraw the Tailscale Serve route on port 443",
-    "~ disable caddy.service, as before Nacre",
-    "~ stop caddy.service, as before Nacre",
+    "~ disable caddy.service, as before Forma",
+    "~ stop caddy.service, as before Forma",
     f"~ /etc/{SITE} (withdrawn, remove)",
     "~ /etc/caddy/Caddyfile (restore original)",
 ]
@@ -118,7 +118,7 @@ class AITests(unittest.TestCase):
         # The prepared assets stay, so the group can come back.
         self.assertTrue(self.machine.adapter(GROUP).preflight())
 
-    def test_uninstall_returns_the_host_to_its_state_before_nacre(self):
+    def test_uninstall_returns_the_host_to_its_state_before_forma(self):
         before = self.machine.native_state()
         self.machine.deploy(GROUP)
         self.host.calls.clear()
@@ -136,7 +136,7 @@ class AITests(unittest.TestCase):
         self.assertEqual(state["files"]["caddy/Caddyfile"], PACKAGE.read_text())
         self.assertNotIn(SITE, state["files"])
 
-    def test_caddy_that_ran_before_nacre_keeps_running_without_the_site(self):
+    def test_caddy_that_ran_before_forma_keeps_running_without_the_site(self):
         self.host.systemctl("enable", "caddy.service")
         self.host.systemctl("start", "caddy.service")
         before = self.machine.native_state()

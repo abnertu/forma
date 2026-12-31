@@ -9,7 +9,7 @@ from pathlib import Path
 from .config import Patched
 from .terminal import Failure, Runner
 
-# `nacre switch` offers `nacre upgrade system` on this status (lib/cli upgrade.py).
+# `forma switch` offers `forma upgrade system` on this status (lib/cli upgrade.py).
 MISSING_PACKAGES = 3
 # The archive-alone download runs after a mirror failure, and the runs of a
 # database refresh from the archive. A stall of the archive ends every
@@ -86,7 +86,7 @@ class Packages(Runner):
         Naming a target overrides --ignore, so installed held packages are left
         out of the targets; missing ones still install.
         """
-        # Nacre's own builds of patched packages stay out of the repository upgrade.
+        # Forma's own builds of patched packages stay out of the repository upgrade.
         hold = [*self.config["hold"], *(p["name"] for p in self.config["patched"])]
         if not hold:
             return ["--", *names]
@@ -213,26 +213,26 @@ class Packages(Runner):
         for package in missing:
             self.plan_line(
                 "+",
-                f"package {package} (missing; installed by nacre upgrade system)",
+                f"package {package} (missing; installed by forma upgrade system)",
             )
 
         for name in self.unlocked():
             self.plan_line(
                 "!",
-                f"AUR package {name} has no aur.lock entry; run nacre upgrade aur",
+                f"AUR package {name} has no aur.lock entry; run forma upgrade aur",
             )
 
         for base in self.split_bases():
             self.plan_line(
                 "!",
-                f"aur.lock gives AUR base {base} more than one commit; nacre upgrade system stops",
+                f"aur.lock gives AUR base {base} more than one commit; forma upgrade system stops",
             )
 
         if missing:
             noun = "package" if len(missing) == 1 else "packages"
             self.plan_line(
                 "!",
-                f"nacre switch stops until nacre upgrade system installs {len(missing)} missing {noun}",
+                f"forma switch stops until forma upgrade system installs {len(missing)} missing {noun}",
             )
 
     def unlocked(self) -> list[str]:
@@ -264,7 +264,7 @@ class Packages(Runner):
         unlocked = self.unlocked()
         if unlocked:
             raise Failure(
-                "declared AUR packages have no aur.lock entry; run nacre upgrade aur, "
+                "declared AUR packages have no aur.lock entry; run forma upgrade aur, "
                 "and declare arch.aurLock = ./aur.lock with the file in Git:\n"
                 + "\n".join(f"  {name}" for name in unlocked)
             )
@@ -275,7 +275,7 @@ class Packages(Runner):
         missing = self.missing_packages()
         if missing and not update:
             raise Failure(
-                "declared Arch packages are missing; run nacre upgrade system to install them safely:\n"
+                "declared Arch packages are missing; run forma upgrade system to install them safely:\n"
                 + "\n".join(f"  {package}" for package in missing),
                 MISSING_PACKAGES,
             )

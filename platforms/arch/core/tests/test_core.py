@@ -35,7 +35,7 @@ GRUB_POLICY = json.loads(Path(sys.argv.pop()).read_text())
 
 def load_program(variable: str, name: str, root: Path):
     """Load the program file that the check passes in `variable`, on `root`."""
-    with patch.dict(os.environ, {"NACRE_ROOT": str(root)}):
+    with patch.dict(os.environ, {"FORMA_ROOT": str(root)}):
         spec = importlib.util.spec_from_file_location(name, os.environ[variable])
         assert spec is not None and spec.loader is not None
         module = importlib.util.module_from_spec(spec)
@@ -1075,7 +1075,7 @@ class CoreTests(Harness):
         nix = (self.root / "etc/nix/nix.conf").read_text()
         self.native.calls.clear()
         with self.assertRaisesRegex(
-            Conflict, "nacre forget sysctl:net.ipv4.ip_forward"
+            Conflict, "forma forget sysctl:net.ipv4.ip_forward"
         ):
             self.core().purge()
 
@@ -1164,7 +1164,7 @@ class EtcTests(EtcHarness):
 
     def test_differing_unmanaged_file_needs_adopt(self):
         self.existing("hosts", "operator\n")
-        self.manifest["etc"] = [entry("hosts", "nacre\n", adopt=False)]
+        self.manifest["etc"] = [entry("hosts", "forma\n", adopt=False)]
         with self.assertRaisesRegex(Conflict, "/etc/hosts .*adopt"):
             self.core().preflight()
 
@@ -1173,9 +1173,9 @@ class EtcTests(EtcHarness):
     def test_adoption_saves_the_original_and_withdrawal_restores_it(self):
         self.existing("hosts", "operator\n")
         self.path("hosts").chmod(0o600)
-        self.manifest["etc"] = [entry("hosts", "nacre\n", adopt=True)]
+        self.manifest["etc"] = [entry("hosts", "forma\n", adopt=True)]
         self.deploy()
-        self.assertEqual(self.path("hosts").read_text(), "nacre\n")
+        self.assertEqual(self.path("hosts").read_text(), "forma\n")
         self.assertIn("operator", self.original("hosts").read_text())
         self.assertEqual(self.original("hosts").stat().st_mode & 0o777, 0o600)
         self.manifest["etc"] = []
@@ -1221,18 +1221,18 @@ class EtcTests(EtcHarness):
         self.assertEqual(self.receipt()["records"], {})
 
     def test_package_file_created_after_preflight_is_adopted(self):
-        self.manifest["etc"] = [entry("pwrstatd.conf", "nacre\n", adopt=False)]
+        self.manifest["etc"] = [entry("pwrstatd.conf", "forma\n", adopt=False)]
         core = self.core()
         core.preflight()
         self.existing("pwrstatd.conf", "package default\n")
         self.native.owners["/etc/pwrstatd.conf"] = ("powerpanel", "1.4")
         core.repositories()
         core.converge()
-        self.assertEqual(self.path("pwrstatd.conf").read_text(), "nacre\n")
+        self.assertEqual(self.path("pwrstatd.conf").read_text(), "forma\n")
         self.assertIn("package default", self.original("pwrstatd.conf").read_text())
 
     def test_other_file_created_after_preflight_is_runtime_drift(self):
-        self.manifest["etc"] = [entry("hosts", "nacre\n", adopt=False)]
+        self.manifest["etc"] = [entry("hosts", "forma\n", adopt=False)]
         core = self.core()
         core.preflight()
         self.existing("hosts", "operator\n")
@@ -1246,7 +1246,7 @@ class EtcTests(EtcHarness):
         self.deploy()
         self.path("new.conf").write_text("edited\n")
         self.manifest["etc"] = []
-        with self.assertRaisesRegex(Conflict, "nacre forget file:new.conf"):
+        with self.assertRaisesRegex(Conflict, "forma forget file:new.conf"):
             self.core().preflight()
 
         self.assertEqual(self.path("new.conf").read_text(), "edited\n")
@@ -1262,7 +1262,7 @@ class EtcTests(EtcHarness):
     def test_restore_warns_when_the_package_changed_since_adoption(self):
         self.existing("pwrstatd.conf", "package default\n")
         self.native.owners["/etc/pwrstatd.conf"] = ("powerpanel", "1.4")
-        self.manifest["etc"] = [entry("pwrstatd.conf", "nacre\n")]
+        self.manifest["etc"] = [entry("pwrstatd.conf", "forma\n")]
         self.deploy()
         self.native.owners["/etc/pwrstatd.conf"] = ("powerpanel", "1.5")
         self.manifest["etc"] = []
@@ -1280,7 +1280,10 @@ class EtcTests(EtcHarness):
 
     def test_plan_names_adoptions_restores_and_removals_without_content(self):
         self.existing("hosts", "operator\n")
-        self.manifest["etc"] = [entry("hosts", "nacre\n"), entry("new.conf", "x\n")]
+        self.manifest["etc"] = [
+            entry("hosts", "declared-text\n"),
+            entry("new.conf", "x\n"),
+        ]
         self.assertIn("~ /etc/hosts (adopt, save original)", self.plan())
         self.deploy()
         self.manifest["etc"] = []
@@ -1293,12 +1296,14 @@ class EtcTests(EtcHarness):
             lines,
         )
         self.assertIn("~ /etc/new.conf (withdrawn, remove)", lines)
-        self.assertFalse(any("operator" in line or "nacre" in line for line in lines))
+        self.assertFalse(
+            any("operator" in line or "declared-text" in line for line in lines)
+        )
 
-    def test_interrupted_write_keeps_the_pre_nacre_original(self):
+    def test_interrupted_write_keeps_the_pre_forma_original(self):
         self.deploy()
         self.existing("hosts", "operator\n")
-        self.manifest["etc"] = [entry("hosts", "nacre\n")]
+        self.manifest["etc"] = [entry("hosts", "forma\n")]
         save = runtime.Core.save_receipt
         calls = []
 
@@ -1315,14 +1320,14 @@ class EtcTests(EtcHarness):
         ):
             self.deploy()
 
-        self.assertEqual(self.path("hosts").read_text(), "nacre\n")
+        self.assertEqual(self.path("hosts").read_text(), "forma\n")
         self.deploy()
         self.assertIn("operator", self.original("hosts").read_text())
         self.manifest["etc"] = []
         self.deploy()
         self.assertEqual(self.path("hosts").read_text(), "operator\n")
 
-    def test_lost_receipt_records_namespaced_files_as_nacre_created(self):
+    def test_lost_receipt_records_namespaced_files_as_forma_created(self):
         self.manifest["etc"] = [entry("sysctl.d/99-nix-config.conf", "a = 1\n")]
         self.deploy()
         (self.root / STATE / "receipts/core.json").unlink()
@@ -1332,7 +1337,7 @@ class EtcTests(EtcHarness):
         self.deploy()
         self.assertFalse(self.path("sysctl.d/99-nix-config.conf").exists())
 
-    def test_lost_receipt_records_an_identical_file_as_nacre_created(self):
+    def test_lost_receipt_records_an_identical_file_as_forma_created(self):
         name = "systemd/system/getty@tty1.service.d/overrides.conf"
         self.manifest["etc"] = [
             entry(name, "[Service]\n", unit="getty@tty1.service", dropin=True)
@@ -1344,34 +1349,34 @@ class EtcTests(EtcHarness):
         self.deploy()
         self.assertFalse(self.path(name).exists())
 
-    def test_lost_receipt_plan_names_identical_text_as_nacre_created(self):
+    def test_lost_receipt_plan_names_identical_text_as_forma_created(self):
         self.deploy()
         (self.root / STATE / "receipts/core.json").unlink()
-        self.existing("hosts", "nacre\n")
+        self.existing("hosts", "forma\n")
         self.path("hosts").chmod(0o600)
         self.existing("motd", "operator\n")
-        self.manifest["etc"] = [entry("hosts", "nacre\n"), entry("motd", "nacre\n")]
+        self.manifest["etc"] = [entry("hosts", "forma\n"), entry("motd", "forma\n")]
         lines = self.plan()
-        self.assertIn("~ /etc/hosts (adopt as Nacre's)", lines)
+        self.assertIn("~ /etc/hosts (adopt as Forma's)", lines)
         self.assertIn("~ /etc/motd (adopt, save original)", lines)
 
     def test_host_of_an_older_version_stops_preflight(self):
         (self.root / "etc/nix/nix.conf").write_text(OLD_BLOCK)
-        with self.assertRaisesRegex(Conflict, "older Nacre.*nacre uninstall"):
+        with self.assertRaisesRegex(Conflict, "older Forma.*forma uninstall"):
             self.core().preflight()
 
-    def test_installed_host_keeps_an_identical_file_from_before_nacre(self):
+    def test_installed_host_keeps_an_identical_file_from_before_forma(self):
         (self.root / "etc/nix/nix.conf").write_text(INSTALL_BLOCK)
-        self.existing("hosts", "nacre\n")
-        self.manifest["etc"] = [entry("hosts", "nacre\n")]
+        self.existing("hosts", "forma\n")
+        self.manifest["etc"] = [entry("hosts", "forma\n")]
         self.deploy()
         self.manifest["etc"] = []
         self.deploy()
-        self.assertEqual(self.path("hosts").read_text(), "nacre\n")
+        self.assertEqual(self.path("hosts").read_text(), "forma\n")
 
     def test_purge_restores_originals_and_removes_created_files(self):
         self.existing("hosts", "operator\n")
-        self.manifest["etc"] = [entry("hosts", "nacre\n"), entry("new.conf", "x\n")]
+        self.manifest["etc"] = [entry("hosts", "forma\n"), entry("new.conf", "x\n")]
         self.deploy()
         self.core().purge()
         self.assertEqual(self.path("hosts").read_text(), "operator\n")
@@ -1622,7 +1627,7 @@ class EtcTests(EtcHarness):
         self.assertFalse(self.marker("restart-demo.socket").exists())
 
     def test_withdrawn_socket_after_an_interrupted_restart(self):
-        """The saved service starts again only beside a socket from before Nacre."""
+        """The saved service starts again only beside a socket from before Forma."""
         marker = self.marker("restart-demo.socket")
         for before in (True, False):
             with self.subTest(before=before):
@@ -1636,7 +1641,7 @@ class EtcTests(EtcHarness):
                 socket["active"] = service["active"] = False
                 marker.write_text('["demo.service"]\n')
                 self.manifest["units"] = []
-                planned = "~ restart demo.socket, as before Nacre" in self.plan()
+                planned = "~ restart demo.socket, as before Forma" in self.plan()
                 self.assertEqual(planned, before)
                 self.deploy()
                 self.assertEqual(socket, {"enabled": before, "active": before})
@@ -1880,7 +1885,7 @@ class EtcTests(EtcHarness):
         self.assertIn("+ enable and start demo.service", lines)
         self.assertFalse(any(line.startswith("!") for line in lines), lines)
 
-    def test_withdrawn_packaged_unit_returns_to_its_state_before_nacre(self):
+    def test_withdrawn_packaged_unit_returns_to_its_state_before_forma(self):
         self.native.unit("before.service").update(enabled=True, active=True)
         self.manifest["units"] = [
             unit("NetworkManager.service"),
@@ -1892,14 +1897,14 @@ class EtcTests(EtcHarness):
             {"enabled": True, "active": True},
         )
         self.manifest["units"] = []
-        self.assertIn("~ disable NetworkManager.service, as before Nacre", self.plan())
-        self.assertIn("~ stop NetworkManager.service, as before Nacre", self.plan())
+        self.assertIn("~ disable NetworkManager.service, as before Forma", self.plan())
+        self.assertIn("~ stop NetworkManager.service, as before Forma", self.plan())
         self.deploy()
         self.assertEqual(
             self.native.unit("NetworkManager.service"),
             {"enabled": False, "active": False},
         )
-        # A unit that ran before Nacre keeps running.
+        # A unit that ran before Forma keeps running.
         self.assertEqual(
             self.native.unit("before.service"), {"enabled": True, "active": True}
         )
@@ -1931,7 +1936,7 @@ class EtcTests(EtcHarness):
                 self.manifest["etc"] = []
                 self.manifest["units"] = []
                 if withdrawal == "deploy":
-                    self.assertIn("~ reload sshd.service, as before Nacre", self.plan())
+                    self.assertIn("~ reload sshd.service, as before Forma", self.plan())
                     self.deploy()
                 else:
                     self.core().purge()
@@ -1972,7 +1977,7 @@ class EtcTests(EtcHarness):
                 self.manifest["units"] = []
                 if withdrawal == "deploy":
                     self.assertIn(
-                        "~ restart before.service, as before Nacre", self.plan()
+                        "~ restart before.service, as before Forma", self.plan()
                     )
                     self.deploy()
                 else:
@@ -2062,7 +2067,7 @@ class EtcTests(EtcHarness):
     def test_withdrawn_unit_that_stops_is_never_reloaded_or_restarted(self):
         authored = "systemd/system/demo.service"
         self.manifest["etc"] = [entry(authored, "[Service]\n", unit="demo.service")]
-        # demo.service is authored; started.service did not run before Nacre.
+        # demo.service is authored; started.service did not run before Forma.
         self.manifest["units"] = [
             unit("demo.service", triggers="t-1", reloads="r-1"),
             unit("started.service", triggers="t-1", reloads="r-1"),
@@ -2135,7 +2140,7 @@ class EtcTests(EtcHarness):
         self.deploy()
         self.assertEqual(self.runtime_state(), {})
 
-    def test_withdrawn_group_that_nacre_added_goes_and_wheel_stays(self):
+    def test_withdrawn_group_that_forma_added_goes_and_wheel_stays(self):
         self.bare()
         self.native.groups = {"audio"}
         self.manifest["groups"] = ["wheel", "i2c", "audio"]
@@ -2173,7 +2178,7 @@ class EtcTests(EtcHarness):
         self.native.capabilities["/usr/bin/sunshine"] = "cap_net_admin=p"
         self.manifest["fileCapabilities"] = []
         with self.assertRaisesRegex(
-            Conflict, "nacre forget capability:/usr/bin/sunshine"
+            Conflict, "forma forget capability:/usr/bin/sunshine"
         ):
             self.core().preflight()
 
@@ -2196,7 +2201,7 @@ class EtcTests(EtcHarness):
         self.native.sysctl["net.ipv4.ip_forward"] = "5"
         self.manifest["sysctl"] = {}
         with self.assertRaisesRegex(
-            Conflict, "nacre forget sysctl:net.ipv4.ip_forward"
+            Conflict, "forma forget sysctl:net.ipv4.ip_forward"
         ):
             self.core().preflight()
 
@@ -2278,11 +2283,11 @@ class EtcTests(EtcHarness):
         self.deploy()
         self.manifest["extensions"] = []
         self.native.fail_extension = True
-        with self.assertRaisesRegex(Conflict, "nacre forget extension:babu"):
+        with self.assertRaisesRegex(Conflict, "forma forget extension:babu"):
             self.deploy()
 
         self.assertIn("extension:babu", self.runtime_state())
-        with self.assertRaisesRegex(Conflict, "nacre forget extension:babu"):
+        with self.assertRaisesRegex(Conflict, "forma forget extension:babu"):
             self.deploy()
 
         self.manifest["forget"] = "extension:babu"
@@ -2296,7 +2301,7 @@ class EtcTests(EtcHarness):
         self.core().purge()
         self.assertIsNone(self.root_link("python"))
 
-    def test_plan_reverts_a_key_that_nacre_s_own_sysctl_file_still_sets(self):
+    def test_plan_reverts_a_key_that_forma_s_own_sysctl_file_still_sets(self):
         self.bare()
         self.manifest["sysctl"] = {"net.ipv4.ip_forward": "1"}
         self.manifest["etc"] = [
@@ -2315,7 +2320,7 @@ class EtcTests(EtcHarness):
 
     def test_forget_drops_only_the_record_and_its_original(self):
         self.existing("hosts", "operator\n")
-        self.manifest["etc"] = [entry("hosts", "nacre\n")]
+        self.manifest["etc"] = [entry("hosts", "forma\n")]
         self.deploy()
         self.path("hosts").write_text("edited\n")
         self.manifest["etc"] = []
@@ -2345,7 +2350,7 @@ class EtcTests(EtcHarness):
         self.deploy()
         self.path("new.conf").write_text("edited\n")
         nix = (self.root / "etc/nix/nix.conf").read_text()
-        with self.assertRaisesRegex(Conflict, "nacre forget file:new.conf"):
+        with self.assertRaisesRegex(Conflict, "forma forget file:new.conf"):
             self.core().purge()
 
         self.assertEqual((self.root / "etc/nix/nix.conf").read_text(), nix)
@@ -2356,7 +2361,7 @@ BLOB = b"\x00binary\xff\xfe\n"
 
 
 class BinaryAndLinkTests(EtcHarness):
-    """source entries copy bytes; target entries are symlinks that Nacre never follows."""
+    """source entries copy bytes; target entries are symlinks that Forma never follows."""
 
     def setUp(self):
         super().setUp()
@@ -2425,7 +2430,7 @@ class BinaryAndLinkTests(EtcHarness):
         self.path("zone").unlink()
         self.path("zone").symlink_to("/elsewhere")
         self.manifest["etc"] = []
-        with self.assertRaisesRegex(Conflict, "nacre forget file:zone"):
+        with self.assertRaisesRegex(Conflict, "forma forget file:zone"):
             self.core().preflight()
 
     def test_existing_links_need_adopt_and_come_back(self):
@@ -2459,7 +2464,7 @@ class BinaryAndLinkTests(EtcHarness):
         self.assertFalse(self.path("hosts").is_symlink())
         self.assertEqual(self.path("hosts").read_text(), "operator\n")
 
-    def test_lost_receipt_identical_source_and_link_are_nacre_s(self):
+    def test_lost_receipt_identical_source_and_link_are_forma_s(self):
         self.manifest["etc"] = [
             self.blob(),
             self.link("zone", "/usr/share/zoneinfo/UTC"),
@@ -2467,8 +2472,8 @@ class BinaryAndLinkTests(EtcHarness):
         self.deploy()
         (self.root / STATE / "receipts/core.json").unlink()
         lines = self.plan()
-        self.assertIn("~ /etc/blob.bin (adopt as Nacre's)", lines)
-        self.assertIn("~ /etc/zone (adopt as Nacre's)", lines)
+        self.assertIn("~ /etc/blob.bin (adopt as Forma's)", lines)
+        self.assertIn("~ /etc/zone (adopt as Forma's)", lines)
         self.deploy()
         self.manifest["etc"] = []
         self.deploy()
@@ -2527,7 +2532,7 @@ class BinaryAndLinkTests(EtcHarness):
 
     def test_saved_original_without_content_stops_withdrawal(self):
         self.existing("hosts", "operator\n")
-        self.manifest["etc"] = [entry("hosts", "nacre\n")]
+        self.manifest["etc"] = [entry("hosts", "forma\n")]
         self.deploy()
         saved = json.loads(self.original("hosts").read_text())
         del saved["text"]
@@ -2538,7 +2543,7 @@ class BinaryAndLinkTests(EtcHarness):
         ):
             self.deploy()
 
-        self.assertEqual(self.path("hosts").read_text(), "nacre\n")
+        self.assertEqual(self.path("hosts").read_text(), "forma\n")
 
 
 class ServiceAccountTests(EtcHarness):
@@ -2577,7 +2582,7 @@ class ServiceAccountTests(EtcHarness):
             if value["kind"] in ("account", "system-group")
         }
 
-    def test_declared_accounts_are_created_with_sysusers_only_from_nacre_s_file(self):
+    def test_declared_accounts_are_created_with_sysusers_only_from_forma_s_file(self):
         self.deploy()
         user, group = self.entry_of("passwd", "svc"), self.entry_of("group", "svc")
         self.assertLess(int(user[2]), 1000)
@@ -2839,7 +2844,7 @@ class ServiceAccountTests(EtcHarness):
 
 
 class PackageTests(EtcHarness):
-    """Package withdrawal around the transaction of nacre upgrade system."""
+    """Package withdrawal around the transaction of forma upgrade system."""
 
     def update(self, *declared):
         """Record, install the declared packages as the transaction does, withdraw."""
@@ -2849,7 +2854,7 @@ class PackageTests(EtcHarness):
         self.native.packages |= set(declared)
         self.core().withdraw_packages()
 
-    def test_withdrawn_package_that_nacre_installed_goes_and_others_stay(self):
+    def test_withdrawn_package_that_forma_installed_goes_and_others_stay(self):
         self.native.packages.add("existing")
         # A package that only another withdrawn package requires goes with it.
         self.native.required_by["libtree"] = ["tree"]
@@ -2866,26 +2871,26 @@ class PackageTests(EtcHarness):
         self.native.required_by["lib"] = ["other"]
         self.manifest["packages"] = []
         lines = self.plan()
-        self.assertIn("~ remove package tree (by nacre upgrade system)", lines)
+        self.assertIn("~ remove package tree (by forma upgrade system)", lines)
         self.assertIn(
-            "~ keep package lib as a dependency (by nacre upgrade system)", lines
+            "~ keep package lib as a dependency (by forma upgrade system)", lines
         )
         self.update()
         self.assertIn("lib", self.native.packages)
         self.assertEqual(self.native.dependencies, {"lib"})
 
     def test_declared_dependency_outlives_its_withdrawn_requirer(self):
-        # ripgrep was a dependency of opencode before Nacre declared it.
+        # ripgrep was a dependency of opencode before Forma declared it.
         self.native.packages.add("ripgrep")
         self.native.dependencies.add("ripgrep")
         self.native.required_by["ripgrep"] = ["opencode"]
         self.update("opencode", "ripgrep")
         self.update("ripgrep")
         self.assertIn("ripgrep", self.native.packages)
-        # Its own withdrawal returns it to a dependency, as before Nacre.
+        # Its own withdrawal returns it to a dependency, as before Forma.
         self.manifest["packages"] = []
         self.assertIn(
-            "~ mark package ripgrep as a dependency (by nacre upgrade system)",
+            "~ mark package ripgrep as a dependency (by forma upgrade system)",
             self.plan(),
         )
         self.update()
@@ -2955,7 +2960,7 @@ class PackageTests(EtcHarness):
         self.assertTrue(self.marker("aurbuild-foo").exists())
         self.assertEqual(
             self.aur_plan(),
-            [f"~ build AUR package foo 1.0-1 ({'b' * 12}) (by nacre upgrade system)"],
+            [f"~ build AUR package foo 1.0-1 ({'b' * 12}) (by forma upgrade system)"],
         )
 
     def test_installed_version_that_differs_from_the_lock_queues_a_build(self):
@@ -2998,7 +3003,7 @@ class PackageTests(EtcHarness):
         self.core().queue_aur()
         load_program("SWITCH_SOURCE", "arch_switch", self.root)
         aur = sys.modules["orchestration.aur"]
-        common = load_program("COMMON_SOURCE", "nacre_common", self.root)
+        common = load_program("COMMON_SOURCE", "forma_common", self.root)
         self.assertTrue(aur.aur_marker(self.root, "foo").exists())
         self.assertIn("aurbuild-foo", common.pending_work())
 
@@ -3033,7 +3038,7 @@ class PackageTests(EtcHarness):
         # The patch goes, the package stays declared: the repository build returns.
         self.manifest["patched"] = []
         self.assertIn(
-            "~ restore repository package noctalia (by nacre upgrade system)",
+            "~ restore repository package noctalia (by forma upgrade system)",
             self.plan(),
         )
         self.patch("noctalia")
@@ -3041,7 +3046,7 @@ class PackageTests(EtcHarness):
         self.assertIn("noctalia", self.native.packages)
         self.assertNotIn("patchedpackage:noctalia", self.receipt()["state"])
 
-    def test_withdrawn_patched_package_goes_or_returns_as_before_nacre(self):
+    def test_withdrawn_patched_package_goes_or_returns_as_before_forma(self):
         for existed in (False, True):
             with self.subTest(existed=existed):
                 self.native.restored.clear()
@@ -3086,14 +3091,14 @@ class PackageTests(EtcHarness):
         # The databases of the locked date name the files that the restore gets.
         self.assertEqual(seen, [archive])
 
-    def test_purge_removes_a_patched_package_that_nacre_created(self):
+    def test_purge_removes_a_patched_package_that_forma_created(self):
         self.patch("noctalia", "tree", patched=["noctalia"])
         self.deploy()
         self.core().purge()
         self.assertEqual(self.native.restored, [])
         self.assertEqual(self.native.packages, set())
 
-    def test_purge_restores_a_patched_package_from_before_nacre(self):
+    def test_purge_restores_a_patched_package_from_before_forma(self):
         self.native.packages.add("noctalia")
         self.patch("noctalia", "tree", patched=["noctalia"])
         self.deploy()
@@ -3173,8 +3178,8 @@ class GrubTests(Harness):
         self.deploy()
         self.assertIn("udev.log_level=info", menu.read_text())
         self.assertFalse(self.marker("grub").exists())
-        dropin.write_text("# Changed outside Nacre\n")
-        with self.assertRaisesRegex(Conflict, "changed since Nacre wrote it"):
+        dropin.write_text("# Changed outside Forma\n")
+        with self.assertRaisesRegex(Conflict, "changed since Forma wrote it"):
             self.core().plan()
 
     def test_grub_keeps_the_last_menu_when_a_normal_entry_is_wrong_or_absent(self):

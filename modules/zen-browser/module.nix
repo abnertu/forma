@@ -21,7 +21,7 @@ in
       example = {
         DisableTelemetry = true;
       };
-      description = "[Policies](https://mozilla.github.io/policy-templates/) of Zen Browser, for each account. Nacre adds the policies of the Zen package, because this file replaces them. Applies with the package `zen-browser`, on Arch.";
+      description = "[Policies](https://mozilla.github.io/policy-templates/) of Zen Browser, for each account. Forma adds the policies of the Zen package, because this file replaces them. Applies with the package `zen-browser`, on Arch.";
     };
     bitwarden = {
       enable =

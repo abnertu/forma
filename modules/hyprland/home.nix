@@ -3,13 +3,13 @@
   config,
   lib,
   pkgs,
-  nacreConfig,
+  formaConfig,
   user,
   ...
 }:
 let
   baseline = (import ../../lib/baseline.nix lib).tree;
-  uwsm = "${nacreConfig.desktop.paths.bin}/uwsm";
+  uwsm = "${formaConfig.desktop.paths.bin}/uwsm";
   hyprlandPath = user.development.hyprlandPath;
   target = "${config.xdg.configHome}/hypr";
   files = [
@@ -98,7 +98,7 @@ in
   home.file.".zprofile" =
     lib.mkIf
       (
-        !(nacreConfig.desktop.sessionLock.active && config.home.username == nacreConfig.deployment.username)
+        !(formaConfig.desktop.sessionLock.active && config.home.username == formaConfig.deployment.username)
       )
       {
         text = ''

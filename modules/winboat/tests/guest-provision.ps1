@@ -18,9 +18,9 @@ $Prefix = "https://localhost:$Port/"
 # A plain HTTP listener for the redirect scenario.
 $PlainPort = 47614
 $PlainPrefix = "http://localhost:$PlainPort/"
-$Signer = 'Nacre Fixture Publisher'
-$OtherSigner = 'Nacre Other Publisher'
-$RegistryRoot = 'Software\NacreFixture'
+$Signer = 'Forma Fixture Publisher'
+$OtherSigner = 'Forma Other Publisher'
+$RegistryRoot = 'Software\FormaFixture'
 $Scenarios = @('fixture', 'sha256', 'rerun', 'reject', 'isolate', 'restart-needed',
     'restart-started', 'timeout', 'late-child', 'stall', 'manifest', 'exception', 'redirect', 'held',
     'survive', 'cleanup-left', 'work-root', 'unsaved', 'empty', 'command-line',
@@ -43,7 +43,7 @@ using System.IO;
 using System.Net;
 using System.Threading;
 
-public class NacreFixtureServer {
+public class FormaFixtureServer {
     private readonly HttpListener listener = new HttpListener();
     private readonly ManualResetEvent stopped = new ManualResetEvent(false);
     private readonly ConcurrentDictionary<string, int> requests = new ConcurrentDictionary<string, int>();
@@ -54,7 +54,7 @@ public class NacreFixtureServer {
 
     // to-http/<file> redirects to the plain listener's to-https/<file>,
     // which redirects to <file> on the TLS listener.
-    public NacreFixtureServer(string prefix, string root, string httpsBase, string httpBase) {
+    public FormaFixtureServer(string prefix, string root, string httpsBase, string httpBase) {
         this.root = root;
         this.httpsBase = httpsBase;
         this.httpBase = httpBase;
@@ -135,8 +135,8 @@ public class NacreFixtureServer {
 '@
 
 # The synthetic installer. It expands %VAR% names in its own arguments.
-# Without --marker or --create, it reads NACRE_FIXTURE_MARKER or
-# NACRE_FIXTURE_CREATE.
+# Without --marker or --create, it reads FORMA_FIXTURE_MARKER or
+# FORMA_FIXTURE_CREATE.
 $InstallerSource = @'
 using System;
 using System.Collections.Generic;
@@ -145,7 +145,7 @@ using System.IO;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-public static class NacreFixtureInstaller {
+public static class FormaFixtureInstaller {
     private static string Quote(string value) { return "\"" + value + "\""; }
 
     private static void Append(string file, string line) {
@@ -162,7 +162,7 @@ public static class NacreFixtureInstaller {
     }
 
     private static Process StartSelf(string arguments) {
-        ProcessStartInfo info = new ProcessStartInfo(typeof(NacreFixtureInstaller).Assembly.Location, arguments);
+        ProcessStartInfo info = new ProcessStartInfo(typeof(FormaFixtureInstaller).Assembly.Location, arguments);
         info.UseShellExecute = false;
         info.CreateNoWindow = true;
         return Process.Start(info);
@@ -182,7 +182,7 @@ public static class NacreFixtureInstaller {
         }
         string value;
         foreach (string name in new string[] { "marker", "create" }) {
-            string fallback = Environment.GetEnvironmentVariable("NACRE_FIXTURE_" + name.ToUpperInvariant());
+            string fallback = Environment.GetEnvironmentVariable("FORMA_FIXTURE_" + name.ToUpperInvariant());
             if (!options.ContainsKey(name) && !String.IsNullOrEmpty(fallback)) { options[name] = fallback; }
         }
         int id = Process.GetCurrentProcess().Id;
@@ -221,7 +221,7 @@ public static class NacreFixtureInstaller {
         if (options.TryGetValue("persist", out value)) {
             // A copy outside the download directory, as an installed app runs.
             Directory.CreateDirectory(Path.GetDirectoryName(value));
-            File.Copy(typeof(NacreFixtureInstaller).Assembly.Location, value, true);
+            File.Copy(typeof(FormaFixtureInstaller).Assembly.Location, value, true);
             ProcessStartInfo info = new ProcessStartInfo(value, "--sleep=600" + inherit);
             info.UseShellExecute = false;
             info.CreateNoWindow = true;
@@ -248,7 +248,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 
-public static class NacreFixturePath {
+public static class FormaFixturePath {
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern uint GetLongPathName(string shortPath, StringBuilder longPath, uint length);
 
@@ -269,7 +269,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-public static class NacreFixtureDebugger {
+public static class FormaFixtureDebugger {
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool DebugActiveProcess(int id);
     [DllImport("kernel32.dll", SetLastError = true)]
@@ -379,10 +379,10 @@ function Assert-PortFree([int]$Port) {
 }
 
 function New-Root {
-    $path = Join-Path ([System.IO.Path]::GetTempPath()) ('nacre-provision-' + [guid]::NewGuid().ToString('N'))
+    $path = Join-Path ([System.IO.Path]::GetTempPath()) ('forma-provision-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $path | Out-Null
     # The command-line scenario compares paths that hold no short names.
-    [NacreFixturePath]::Long($path)
+    [FormaFixturePath]::Long($path)
 }
 
 # A scenario directory: served files, markers, results and the temporary
@@ -416,8 +416,8 @@ function Set-Signature([string]$Path, $Certificate) {
 }
 
 function New-App([string]$Name, [string]$Case, [hashtable]$Verify, [string[]]$Extra, [switch]$NoCreate, [string]$Url) {
-    $installed = "%NACRE_PROVISION_TEST_ROOT%\$(Split-Path $Case -Leaf)\apps\$Name\app.exe"
-    $arguments = @("--marker=%NACRE_PROVISION_TEST_ROOT%\$(Split-Path $Case -Leaf)\markers")
+    $installed = "%FORMA_PROVISION_TEST_ROOT%\$(Split-Path $Case -Leaf)\apps\$Name\app.exe"
+    $arguments = @("--marker=%FORMA_PROVISION_TEST_ROOT%\$(Split-Path $Case -Leaf)\markers")
     if (-not $NoCreate) { $arguments += "--create=$installed" }
     if ($Extra) { $arguments += $Extra }
     if (-not $Url) { $Url = "$Prefix$Name.exe" }
@@ -447,12 +447,12 @@ function Invoke-Provisioner([string]$Case, $Manifest, [hashtable]$Limits = @{}, 
     $parameters = @{ TimeServer = '\\localhost'; SharePath = Join-Path $Case 'no-share' }
     foreach ($key in $Limits.Keys) { $parameters[$key] = $Limits[$key] }
     foreach ($key in $parameters.Keys) { $arguments += @("-$key", [string]$parameters[$key]) }
-    $saved = @{ TEMP = $env:TEMP; TMP = $env:TMP; NACRE_PROVISION_TEST_ROOT = $env:NACRE_PROVISION_TEST_ROOT }
+    $saved = @{ TEMP = $env:TEMP; TMP = $env:TMP; FORMA_PROVISION_TEST_ROOT = $env:FORMA_PROVISION_TEST_ROOT }
     foreach ($key in $Environment.Keys) { $saved[$key] = [System.Environment]::GetEnvironmentVariable($key) }
     foreach ($key in $Environment.Keys) { Set-Item -Path "env:$key" -Value $Environment[$key] }
     $env:TEMP = if ($Temp) { $Temp } else { Join-Path $Case 'temp' }
     $env:TMP = $env:TEMP
-    $env:NACRE_PROVISION_TEST_ROOT = $script:Root
+    $env:FORMA_PROVISION_TEST_ROOT = $script:Root
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         # Wait for the provisioner itself. A pipe on its output would also
@@ -617,7 +617,7 @@ $Tests['fixture'] = {
     Assert-App $run $signed.name 'installed' | Out-Null
     Assert-App $run $hashed.name 'failed' 'hash-mismatch' | Out-Null
     Assert-Exit $run $false
-    $installed = [System.Environment]::ExpandEnvironmentVariables(($signed.installed -replace '%NACRE_PROVISION_TEST_ROOT%', $script:Root))
+    $installed = [System.Environment]::ExpandEnvironmentVariables(($signed.installed -replace '%FORMA_PROVISION_TEST_ROOT%', $script:Root))
     if (-not (Test-Path -LiteralPath $installed)) { Fail "installed path $installed is missing" }
     $markers = @(Get-ChildItem -LiteralPath (Join-Path $script:Root 'markers') -Filter '*.json' | ForEach-Object { Read-Json $_.FullName })
     Assert-Equal $markers.Count 1 'number of installer runs'
@@ -1015,8 +1015,8 @@ $Tests['command-line'] = {
         $installed = Join-Path $run 'apps\app.exe'
         $app = [ordered]@{ name = $name; url = "$Prefix$name.exe"; verify = @{ signer = $Signer }; arguments = @($runs[$name]); installed = $installed }
         $result = Invoke-Provisioner $run (New-Manifest @($app) @()) -Environment @{
-            NACRE_FIXTURE_MARKER = Join-Path $run 'markers'
-            NACRE_FIXTURE_CREATE = $installed
+            FORMA_FIXTURE_MARKER = Join-Path $run 'markers'
+            FORMA_FIXTURE_CREATE = $installed
         }
         $markers = @(Get-Markers $run)
         if ($markers.Count -ne 1) {
@@ -1076,7 +1076,7 @@ $Tests['time-unset'] = {
 }
 
 $Tests['time-server'] = {
-    $run = Test-WrongClock 'time-server' @{ TimeServer = '\\nacre-fixture.invalid' } 'time-sync-failed'
+    $run = Test-WrongClock 'time-server' @{ TimeServer = '\\forma-fixture.invalid' } 'time-sync-failed'
     Assert-Within $run 90
 }
 
@@ -1085,8 +1085,8 @@ $Tests['time-timeout'] = {
     Assert-Within $run 60
 }
 
-# The host reads the result through the share of the guest. The nacre-cli check
-# gives guest-result.json to nacre checkhealth, so a change of the form fails
+# The host reads the result through the share of the guest. The forma-cli check
+# gives guest-result.json to forma checkhealth, so a change of the form fails
 # here first.
 $Tests['share'] = {
     $case = New-Case 'share'
@@ -1155,9 +1155,9 @@ try {
         $caseRoot = Join-Path $Root $name
         New-Item -ItemType Directory -Path (Join-Path $caseRoot 'served') -Force | Out-Null
         $served = Join-Path $caseRoot 'served'
-        $Server = New-Object NacreFixtureServer $Prefix, $served, $Prefix, $PlainPrefix
+        $Server = New-Object FormaFixtureServer $Prefix, $served, $Prefix, $PlainPrefix
         $Server.Start()
-        $PlainServer = New-Object NacreFixtureServer $PlainPrefix, $served, $Prefix, $PlainPrefix
+        $PlainServer = New-Object FormaFixtureServer $PlainPrefix, $served, $Prefix, $PlainPrefix
         $PlainServer.Start()
         try {
             & $Tests[$name]

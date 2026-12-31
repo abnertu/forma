@@ -111,13 +111,13 @@ in
   ) etcEntries;
 
   boot.kernel.sysctl = checked.boot.kernel.sysctl;
-  # As on Arch: a withdrawn sysctl key returns to its value before Nacre, and
-  # a module that Nacre loaded is unloaded when unused. Runs before units restart.
-  system.activationScripts.nacreRuntime = {
+  # As on Arch: a withdrawn sysctl key returns to its value before Forma, and
+  # a module that Forma loaded is unloaded when unused. Runs before units restart.
+  system.activationScripts.formaRuntime = {
     supportsDryActivation = true;
     text =
       let
-        manifest = pkgs.writeText "nacre-runtime.json" (
+        manifest = pkgs.writeText "forma-runtime.json" (
           builtins.toJSON {
             sysctl = lib.mapAttrs (_: toString) checked.boot.kernel.sysctl;
             inherit (checked.boot) kernelModules;

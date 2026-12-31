@@ -1,18 +1,18 @@
-#compdef nacre
-# zsh completion for nacre. Keep the commands in step with `nacre --help`;
+#compdef forma
+# zsh completion for forma. Keep the commands in step with `forma --help`;
 # tests/test_completions.py checks the bash completion against it.
 
-_nacre_generations() {
-  # The profile that `nacre rollback` reads.
+_forma_generations() {
+  # The profile that `forma rollback` reads.
   local profile=nix-config-system
-  [[ -e $NACRE_ROOT/etc/NIXOS ]] && profile=system
+  [[ -e $FORMA_ROOT/etc/NIXOS ]] && profile=system
   local -a numbers
-  numbers=($NACRE_ROOT/nix/var/nix/profiles/$profile-<->-link(N:t))
+  numbers=($FORMA_ROOT/nix/var/nix/profiles/$profile-<->-link(N:t))
   numbers=(${${numbers#$profile-}%-link})
   _describe -t generations 'system generation' numbers
 }
 
-_nacre() {
+_forma() {
   local curcontext=$curcontext state line
   typeset -A opt_args
   local -a commands
@@ -20,8 +20,8 @@ _nacre() {
     'install:write configuration.nix for this machine, then plan and upgrade system'
     'plan:show what switch would change; changes nothing'
     'switch:converge Arch, then activate the home generation'
-    'upgrade:upgrade system packages or Nacre itself'
-    'uninstall:stop managing this Arch machine; withdraw what Nacre manages'
+    'upgrade:upgrade system packages or Forma itself'
+    'uninstall:stop managing this Arch machine; withdraw what Forma manages'
     'forget:leave one drifted record unmanaged; changes no file'
     'status:checkout, last switch, home generation, pending work'
     'checkhealth:report problems that need attention; changes nothing'
@@ -46,7 +46,7 @@ _nacre() {
     '*::argument:->argument' && return
 
   case $state in
-    command) _describe -t commands 'nacre command' commands ;;
+    command) _describe -t commands 'forma command' commands ;;
     argument)
       case $line[1] in
         install)
@@ -62,7 +62,7 @@ _nacre() {
             '--yes[apply without asking]' \
             '--force[overwrite uncommitted configuration.nix]' \
             '--checkout-only[write the checkout without deployment]' \
-            '--nacre-input[select the Nacre input]:flake reference'
+            '--forma-input[select the Forma input]:flake reference'
           ;;
         upgrade)
           _arguments -C '1:target:(system self aur)' '*::option:->option' && return
@@ -73,7 +73,7 @@ _nacre() {
           ;;
         packages) _arguments '--json[print the report as one JSON object]' ;;
         changes) _arguments '--since[ISO date or time]:time:' ;;
-        rollback) _arguments '1:generation:_nacre_generations' ;;
+        rollback) _arguments '1:generation:_forma_generations' ;;
         ai) _arguments '1:action:(prepare)' '2:part:(build model)' ;;
         hotspot) _arguments '1:action:(prepare)' ;;
         noctalia)
@@ -88,4 +88,4 @@ _nacre() {
   esac
 }
 
-_nacre "$@"
+_forma "$@"

@@ -1,6 +1,6 @@
 # Configuration
 
-A machine flake calls `nacre.lib.mkFlake` with its modules. Installation starts with one `configuration.nix`. The [option reference](reference/options.md) lists every option with its type, default and description.
+A machine flake calls `forma.lib.mkFlake` with its modules. Installation starts with one `configuration.nix`. The [option reference](reference/options.md) lists every option with its type, default and description.
 
 Imported machine files can define baselines with `lib.mkDefault`. Ordinary definitions override those baselines regardless of import order. Unknown options, wrong types and invalid combinations fail during evaluation.
 
@@ -24,7 +24,7 @@ nix eval --json .#lib.configuration.networking.firewall
 
 `lib.configuration` fails on an invalid configuration, as each build does. The error lists each failed assertion.
 
-After you edit, run `nacre build`. Then review `nacre plan`.
+After you edit, run `forma build`. Then review `forma plan`.
 
 Files under `/etc`, system units and machine extensions are in [native files](native-files.md).
 
@@ -52,7 +52,7 @@ Optional features include local AI, virtualization, a NetworkManager hotspot and
 | Herdr, `pcw` and services for each Git worktree | [Herdr](herdr.md) |
 | Instances under `services.gitlabRunner` | [GitLab Runner](gitlab-runner.md) |
 
-When you disable a feature, the next `nacre switch` withdraws what the feature declared. Its [files under /etc](native-files.md#files-under-etc), units and native settings return to their state before Nacre. `nacre upgrade system` removes the packages that Nacre installed for it, as [Limits](packages.md#limits) describes. Registrations, credentials and data stay. Home Manager activates the newly declared home.
+When you disable a feature, the next `forma switch` withdraws what the feature declared. Its [files under /etc](native-files.md#files-under-etc), units and native settings return to their state before Forma. `forma upgrade system` removes the packages that Forma installed for it, as [Limits](packages.md#limits) describes. Registrations, credentials and data stay. Home Manager activates the newly declared home.
 
 ## Users and homes
 
@@ -79,13 +79,13 @@ users.users.alice.homeModules = [ ./homes/alice/home.nix ];
 }
 ```
 
-Nacre sets its home defaults at priority 1100, as roles do. A plain home definition or `lib.mkDefault` replaces each one. Lists, such as `home.packages`, and the `.zprofile` text keep merging, so your definitions add to them. To override the bundled Noctalia preferences, select a [reviewed snapshot](desktop.md#noctalia-preferences).
+Forma sets its home defaults at priority 1100, as roles do. A plain home definition or `lib.mkDefault` replaces each one. Lists, such as `home.packages`, and the `.zprofile` text keep merging, so your definitions add to them. To override the bundled Noctalia preferences, select a [reviewed snapshot](desktop.md#noctalia-preferences).
 
 ### Home module arguments
 
-A home module receives two arguments from Nacre besides the Home Manager arguments:
+A home module receives two arguments from Forma besides the Home Manager arguments:
 
-- `nacreConfig` is the checked machine configuration, such as `nacreConfig.desktop.enable` or `nacreConfig.hardware.openrazer.active`.
+- `formaConfig` is the checked machine configuration, such as `formaConfig.desktop.enable` or `formaConfig.hardware.openrazer.active`.
 - `user` is the login account. `user.profiles` lists its enabled profiles. `user.modules` lists its enabled home switches while the desktop is enabled.
 
 ## System accounts
@@ -105,13 +105,13 @@ environment.etc."backup/key.conf" = {
 };
 ```
 
-Nacre writes `/etc/sysusers.d/60-nix-config.conf` and runs `systemd-sysusers` on that file only, before it writes `/etc` entries. An entry can then name the group. The shell is always `/usr/bin/nologin`. These rules apply:
+Forma writes `/etc/sysusers.d/60-nix-config.conf` and runs `systemd-sysusers` on that file only, before it writes `/etc` entries. An entry can then name the group. The shell is always `/usr/bin/nologin`. These rules apply:
 
 - An existing account or group with a system ID is adopted. A system ID is at most `SYS_UID_MAX` or `SYS_GID_MAX` in `/etc/login.defs`, or 65534.
 - An existing name with another ID, or an account with another primary group, stops preflight.
 - An existing account with another description, home or shell also stops preflight. The error names each field.
-- Nacre changes only the expiry date of an existing account. To change a field of an existing account, change the account with `usermod`, or change the declaration back.
-- When an account declaration goes away, Nacre disables the account: it sets the expiry date to day 1. The account, its UID and its files stay.
-- When the declaration returns, Nacre clears that expiry date.
-- When a group declaration goes away, Nacre stops managing the group, and the group stays.
-- `nacre forget account:<name>` or `system-group:<name>` drops one record. A name that is still declared is adopted again on the next deployment.
+- Forma changes only the expiry date of an existing account. To change a field of an existing account, change the account with `usermod`, or change the declaration back.
+- When an account declaration goes away, Forma disables the account: it sets the expiry date to day 1. The account, its UID and its files stay.
+- When the declaration returns, Forma clears that expiry date.
+- When a group declaration goes away, Forma stops managing the group, and the group stays.
+- `forma forget account:<name>` or `system-group:<name>` drops one record. A name that is still declared is adopted again on the next deployment.

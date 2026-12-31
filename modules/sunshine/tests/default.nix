@@ -8,7 +8,7 @@ let
       inherit pkgs;
       extraSpecialArgs = {
         user.modules = [ ];
-        nacreConfig.programs.sunshine = {
+        formaConfig.programs.sunshine = {
           active = true;
           inherit desktopOnly;
         };

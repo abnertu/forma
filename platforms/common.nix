@@ -1,5 +1,5 @@
 # The outputs that both platforms build alike from one evaluated configuration:
-# the homes, nacre, the reviewed Noctalia preferences, the home package rows and
+# the homes, forma, the reviewed Noctalia preferences, the home package rows and
 # the shared packages and apps. Attribute names come from the unchecked
 # configuration and values from the checked one, so an invalid configuration
 # fails each value alone.
@@ -17,14 +17,14 @@ let
   hostName = config.networking.hostname.name;
   deploymentName = "${hostName}-${config.role}";
   homeConfigurationName = "${config.deployment.username}@${hostName}";
-  nacre = import ../lib/cli/nacre { inherit lib pkgs; };
+  forma = import ../lib/cli/forma { inherit lib pkgs; };
   adapterPython = inputs.nix-adapter.packages.${system}.adapterPython;
   homeConfigurations = lib.mapAttrs' (
     username: _:
     lib.nameValuePair "${username}@${hostName}" (mkHomeConfiguration {
       config = checked;
       inherit username;
-      packages = [ nacre ];
+      packages = [ forma ];
     })
   ) config.users.users;
   noctaliaEnabled =
@@ -50,36 +50,36 @@ in
     hostName
     deploymentName
     homeConfigurationName
-    nacre
+    forma
     adapterPython
     homeConfigurations
     app
     ;
-  # Each declared package's Nix homes; the homes add Nacre's own packages and
+  # Each declared package's Nix homes; the homes add Forma's own packages and
   # their other packages.
   homeRows = import ../lib/home-package-rows.nix {
     inherit lib homeConfigurations hostName;
     inherit (config.users) users;
     inherit (checked) resolvedPackages;
   };
-  # The packages and apps of every machine: nacre, the deployment under its
+  # The packages and apps of every machine: forma, the deployment under its
   # generic and its own name, and the Noctalia preferences tool when enabled.
   packages =
     deployment:
     {
-      inherit nacre deployment;
+      inherit forma deployment;
       ${deploymentName} = deployment;
-      default = nacre;
+      default = forma;
     }
     // lib.optionalAttrs noctaliaEnabled { inherit noctalia-config; };
   apps =
     {
       deployment,
-      nacreDescription,
+      formaDescription,
       deploymentDescription,
     }:
     {
-      nacre = app nacre nacreDescription;
+      forma = app forma formaDescription;
       deployment = app deployment deploymentDescription;
       ${deploymentName} = app deployment deploymentDescription;
     }

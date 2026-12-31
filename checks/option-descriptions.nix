@@ -1,11 +1,11 @@
-# Every option that Nacre declares carries its own description: no option is
+# Every option that Forma declares carries its own description: no option is
 # undocumented, and no two different options share one text (a copied or
 # placeholder description). It reads the option doc lists only; a recursive
 # walk through `type.getSubOptions` does not terminate on the Home Manager tree.
 {
   lib,
   pkgs,
-  nacreOptions,
+  formaOptions,
   homeOptions,
 }:
 let
@@ -64,7 +64,7 @@ let
     ]
   ];
 
-  documented = import ../lib/docs/option-entries.nix { inherit lib nacreOptions homeOptions; };
+  documented = import ../lib/docs/option-entries.nix { inherit lib formaOptions homeOptions; };
   inherit (documented) isPrefix;
   entries = documented.machine ++ documented.home;
 

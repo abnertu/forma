@@ -1,4 +1,4 @@
-"""The builds of the native packages that Nacre patches."""
+"""The builds of the native packages that Forma patches."""
 
 from __future__ import annotations
 

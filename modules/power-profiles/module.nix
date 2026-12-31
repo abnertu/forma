@@ -17,7 +17,7 @@ in
       systemd.services.power-profiles-daemon.wantedBy = [ "multi-user.target" ];
     };
     # Package inventory of logical names. modules/packages/catalog.nix maps them
-    # and tells you how to change them. `required` lists the packages that a Nacre
+    # and tells you how to change them. `required` lists the packages that a Forma
     # unit, session, alias or configuration file starts or loads.
     packageInventory.power-profiles = {
       inherit enable;

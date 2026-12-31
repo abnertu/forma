@@ -1,6 +1,6 @@
 # Composition model
 
-Nacre evaluates machine policy into a fixed deployment with the selected Home Manager generation. Arch adapters reconcile native state first. Then that exact home activates.
+Forma evaluates machine policy into a fixed deployment with the selected Home Manager generation. Arch adapters reconcile native state first. Then that exact home activates.
 
 | Boundary | Owner | Contract |
 | --- | --- | --- |
@@ -17,11 +17,11 @@ Nacre evaluates machine policy into a fixed deployment with the selected Home Ma
 | Hyprland startup | UWSM | The Hyprland session entry point |
 | Runtime preparation | Operator and feature preparation commands | Credentials, mutable data, native builds and model downloads |
 
-`lib/mk-flake.nix` gives each machine fixed output names, including `#deployment`, `#nacre` and `lib.configuration`. Nacre applies it to `checks/fixtures`. The fixture enables features without the data of a real machine.
+`lib/mk-flake.nix` gives each machine fixed output names, including `#deployment`, `#forma` and `lib.configuration`. Forma applies it to `checks/fixtures`. The fixture enables features without the data of a real machine.
 
 `lib/eval-configuration.nix` combines the explicit feature registry, each platform module and the machine modules. A platform module applies only when `deployment.platform` selects it. The result is checked only after all cross-field assertions hold. Feature modules state group memberships, units, kernel modules and file capabilities through platform-neutral options. Their package inventories name logical packages through `packageInventory`. The package feature resolves them with the machine's `packages` entries into one platform-neutral result. The Arch platform maps that result to pacman, AUR and LizardByte. `aur.lock` fixes the commit of each AUR package. The NixOS platform maps it to nixpkgs paths. `lib/mk-flake.nix` takes the outputs from `platforms/<deployment.platform>/default.nix`, which reads the checked configuration. Each resource has one owner.
 
-`modules/default.nix` is the one feature registry. An entry names its policy module, its per-account switches and its home parts. Each home part is imported always, with an account switch and the desktop, or with a profile. `lib/mk-home-configuration.nix` composes each home from the registry and `profiles/`. Home modules read the machine through `nacreConfig` and the account through `user`.
+`modules/default.nix` is the one feature registry. An entry names its policy module, its per-account switches and its home parts. Each home part is imported always, with an account switch and the desktop, or with a profile. `lib/mk-home-configuration.nix` composes each home from the registry and `profiles/`. Home modules read the machine through `formaConfig` and the account through `user`.
 
 Role definitions at priority 1100 yield to machine `lib.mkDefault` baselines at 1000. Ordinary definitions override both baselines. Import order does not set precedence.
 
@@ -38,11 +38,11 @@ Home Manager projects static files into the home. Arch adapters copy or merge na
 
 Hyprland and Neovim use these sources in order of increasing priority:
 
-- Nacre bundles Hyprland and pins Neovim.
+- Forma bundles Hyprland and pins Neovim.
 - Machine-provided `sources.hyprland` / `sources.neovim`.
 - Local worktrees that `development.hyprlandPath` / `development.neovimPath` select.
 
-[Agent skills](docs/ai.md#agent-skills) use Nacre-owned defaults from locked inputs and the packaged GitHub CLI source. Machine flakes can disable bundles, exclude skills, and add custom sets from their own sources. Activation downloads no skills.
+[Agent skills](docs/ai.md#agent-skills) use Forma-owned defaults from locked inputs and the packaged GitHub CLI source. Machine flakes can disable bundles, exclude skills, and add custom sets from their own sources. Activation downloads no skills.
 
 ## Deployment flow
 

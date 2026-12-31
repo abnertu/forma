@@ -20,12 +20,12 @@ from engine.store import (
 
 # Units that carry the deploying session; purge stops them last.
 NETWORK_UNITS = frozenset({"NetworkManager.service", "tailscaled.service"})
-# What a withdrawn network unit that ran before Nacre does.
+# What a withdrawn network unit that ran before Forma does.
 KEEPS_CONFIGURATION = "keeps its withdrawn configuration until its next restart"
 
 
 def withdrawn_entry(name: str) -> UnitEntry:
-    """A unit that Nacre no longer declares: it has no reason to restart."""
+    """A unit that Forma no longer declares: it has no reason to restart."""
     return {
         "name": name,
         "start": False,
@@ -45,7 +45,7 @@ class Units[R: Resources](Etc[R]):
         running = self.systemctl_ok("is-active", "--quiet", name)
         key = f"unit:{name}"
         if self.packaged(name) and key not in self.state_records:
-            # Record its state before Nacre, which withdrawal restores.
+            # Record its state before Forma, which withdrawal restores.
             enabled = self.systemctl_ok("is-enabled", "--quiet", name)
             self.record_state(
                 key,
@@ -254,7 +254,7 @@ class Units[R: Resources](Etc[R]):
                     marker.unlink()
 
     def settle(self, unit: UnitEntry) -> None:
-        """Record that the running `unit` has all that Nacre applied."""
+        """Record that the running `unit` has all that Forma applied."""
         self.record_applied(unit)
         self.clear(invocation_action(unit["name"]))
 
@@ -511,7 +511,7 @@ class Units[R: Resources](Etc[R]):
         return self.unit_file(name) is None
 
     def unit_changes(self, key: str) -> list[str]:
-        """The systemctl verbs that return a packaged unit to its state before Nacre."""
+        """The systemctl verbs that return a packaged unit to its state before Forma."""
         record = self.state_records[key]
         name = record["name"]
         verbs: list[str] = []
@@ -533,7 +533,7 @@ class Units[R: Resources](Etc[R]):
 
             self.actions += 1
             done = "disabled" if verb == "disable" else "stopped"
-            self.result("+", done, f" {name}, as before Nacre")
+            self.result("+", done, f" {name}, as before Forma")
 
         if not self.state_records[key]["active"]:
             # It stays stopped, also after an interrupted socket restart.
@@ -542,7 +542,7 @@ class Units[R: Resources](Etc[R]):
         self.drop_state(key)
 
     def withdraw_units(self) -> None:
-        """Return each withdrawn packaged unit to its state before Nacre."""
+        """Return each withdrawn packaged unit to its state before Forma."""
         declared = {unit["name"] for unit in self.desired["units"] if unit["start"]}
         for key in self.state_withdrawn("unit", declared, purge=False):
             self.restore_unit(key)
@@ -556,13 +556,13 @@ class Units[R: Resources](Etc[R]):
         """
 
         def when(name: str) -> str:
-            return "after core converges" if name in handed else "as before Nacre"
+            return "after core converges" if name in handed else "as before Forma"
 
         units = self.desired["units"]
         declared = {unit["name"] for unit in units}
         started = {unit["name"] for unit in units if unit["start"]}
         changes = [
-            Change("~", f"{verb} {self.state_records[key]['name']}, as before Nacre")
+            Change("~", f"{verb} {self.state_records[key]['name']}, as before Forma")
             for key in self.state_withdrawn("unit", started, purge=False)
             for verb in self.unit_changes(key)
         ]
@@ -579,14 +579,14 @@ class Units[R: Resources](Etc[R]):
         ]
 
     def ran_before(self, name: str) -> bool:
-        """Whether a withdrawn unit ran before Nacre, so it stays active."""
+        """Whether a withdrawn unit ran before Forma, so it stays active."""
         # An authored unit file stops before it goes away.
         authored = any(
             record["unit"] == name and not record["dropin"]
             for record in self.records.values()
         )
 
-        # Without a record, its withdrawal is done or was never Nacre's.
+        # Without a record, its withdrawal is done or was never Forma's.
         before = self.state_records.get(f"unit:{name}", {"active": True})
 
         return not authored and before["active"]
@@ -635,7 +635,7 @@ class Units[R: Resources](Etc[R]):
     def restart_withdrawn(self, declared: set[str]) -> None:
         """Restart each withdrawn unit that keeps running, after its files went.
 
-        It then drops the configuration that Nacre withdrew. The restart of a
+        It then drops the configuration that Forma withdrew. The restart of a
         network unit can end the session and with it the run, before the
         optional modules and the home. So the operator restarts that one.
         """
@@ -652,12 +652,12 @@ class Units[R: Resources](Etc[R]):
                 self.restart_and_settle(withdrawn_entry(name))
 
             self.actions += 1
-            self.result("+", "restarted", f" {name}, as before Nacre")
+            self.result("+", "restarted", f" {name}, as before Forma")
 
     def reload_withdrawn(self, declared: set[str]) -> None:
         """Reload each withdrawn unit that keeps running, after its files went.
 
-        It then drops the configuration that Nacre withdrew. A unit without
+        It then drops the configuration that Forma withdrew. A unit without
         reload triggers is never reloaded.
         """
         for name in self.reloads_withdrawn(declared):
@@ -665,7 +665,7 @@ class Units[R: Resources](Etc[R]):
             self.mark(reload_action(name))
             self.systemd.reload(name)
             self.actions += 1
-            self.result("+", "reloaded", f" {name}, as before Nacre")
+            self.result("+", "reloaded", f" {name}, as before Forma")
 
         for name in set(self.receipt["reloads"]) - declared:
             self.apply("reloads", name, None)

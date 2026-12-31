@@ -15,7 +15,7 @@ let
     file:
     lib.head (lib.filter (lib.hasPrefix "electron") (lib.attrNames (lib.functionArgs (import file))));
   # An unchanged copy of the recipe of nixpkgs, pinned so that a new WinBoat
-  # waits for the patches of Nacre and blocks no lock update. Update Flake Lock
+  # waits for the patches of Forma and blocks no lock update. Update Flake Lock
   # copies a new release to a branch. Change the package here, never the copy.
   recipe = pkgs.callPackage ./recipe/package.nix {
     inherit freerdp;
@@ -28,7 +28,9 @@ let
   withoutMaintainers = meta: removeAttrs meta [ "maintainers" ];
   upstreamVersion = recipe.version;
   # WinBoat pushes its guest server to an existing guest when this version
-  # changes, so the suffix follows the patch of that server.
+  # changes, so the suffix follows the patch of that server. It keeps the old
+  # project name: another suffix pushes the same server again. Change it together
+  # with that patch, and in update-flake-lock.yml.
   serverPatch = builtins.substring 0 8 (builtins.hashFile "sha256" ./guest-server-clock.patch);
   version = "${upstreamVersion}-nacre.p${serverPatch}";
   freerdp = pkgs.freerdp.overrideAttrs (old: {
@@ -42,20 +44,20 @@ let
       ./freerdp-remoteapp-style-before-map.patch
     ];
     postPatch = (old.postPatch or "") + ''
-      cp ${./tests/remoteapp-move.c} client/X11/TestNacreRemoteAppMove.c
-      cp ${./tests/remoteapp-ime.c} client/X11/TestNacreRemoteAppIme.c
-      cp ${./tests/remoteapp-style.c} client/X11/TestNacreRemoteAppStyle.c
+      cp ${./tests/remoteapp-move.c} client/X11/TestFormaRemoteAppMove.c
+      cp ${./tests/remoteapp-ime.c} client/X11/TestFormaRemoteAppIme.c
+      cp ${./tests/remoteapp-style.c} client/X11/TestFormaRemoteAppStyle.c
       cat >> client/X11/CMakeLists.txt <<'EOF'
-      add_executable(TestNacreRemoteAppMove EXCLUDE_FROM_ALL TestNacreRemoteAppMove.c)
-      target_link_libraries(TestNacreRemoteAppMove PRIVATE xfreerdp-client)
-      add_executable(TestNacreRemoteAppStyle EXCLUDE_FROM_ALL TestNacreRemoteAppStyle.c)
-      target_link_libraries(TestNacreRemoteAppStyle PRIVATE xfreerdp-client)
-      add_executable(TestNacreRemoteAppIme EXCLUDE_FROM_ALL TestNacreRemoteAppIme.c)
-      target_link_libraries(TestNacreRemoteAppIme PRIVATE xfreerdp-client)
+      add_executable(TestFormaRemoteAppMove EXCLUDE_FROM_ALL TestFormaRemoteAppMove.c)
+      target_link_libraries(TestFormaRemoteAppMove PRIVATE xfreerdp-client)
+      add_executable(TestFormaRemoteAppStyle EXCLUDE_FROM_ALL TestFormaRemoteAppStyle.c)
+      target_link_libraries(TestFormaRemoteAppStyle PRIVATE xfreerdp-client)
+      add_executable(TestFormaRemoteAppIme EXCLUDE_FROM_ALL TestFormaRemoteAppIme.c)
+      target_link_libraries(TestFormaRemoteAppIme PRIVATE xfreerdp-client)
       # Xlib frees a context when its input method exits, so a stale context
       # shows as a double free in this process's allocator.
-      target_compile_options(TestNacreRemoteAppIme PRIVATE -fsanitize=address)
-      target_link_options(TestNacreRemoteAppIme PRIVATE -fsanitize=address)
+      target_compile_options(TestFormaRemoteAppIme PRIVATE -fsanitize=address)
+      target_link_options(TestFormaRemoteAppIme PRIVATE -fsanitize=address)
       EOF
     '';
     doCheck = true;
@@ -67,14 +69,14 @@ let
     ];
     checkPhase = ''
       runHook preCheck
-      cmake --build . --target TestNacreRemoteAppMove TestNacreRemoteAppStyle TestNacreRemoteAppIme
+      cmake --build . --target TestFormaRemoteAppMove TestFormaRemoteAppStyle TestFormaRemoteAppIme
       # A hung X or input method test fails here with its output, instead of
       # holding the build until the CI job times out without a log.
       limit() { timeout --kill-after=10 300 "$@"; }
-      limit xvfb-run -a -s '-screen 0 1280x800x24 -nolisten tcp' ./client/X11/TestNacreRemoteAppMove
-      limit xvfb-run -a -s '-screen 0 1280x800x24 -nolisten tcp' ./client/X11/TestNacreRemoteAppStyle
+      limit xvfb-run -a -s '-screen 0 1280x800x24 -nolisten tcp' ./client/X11/TestFormaRemoteAppMove
+      limit xvfb-run -a -s '-screen 0 1280x800x24 -nolisten tcp' ./client/X11/TestFormaRemoteAppStyle
       for scenario in compose absent restart unwatched; do
-        limit bash ${./tests/remoteapp-ime.sh} ./client/X11/TestNacreRemoteAppIme "$scenario"
+        limit bash ${./tests/remoteapp-ime.sh} ./client/X11/TestFormaRemoteAppIme "$scenario"
       done
       runHook postCheck
     '';
@@ -102,6 +104,9 @@ let
       ''
         python3 ${./windows-time-zones.py} ${cldrWindowsZones} ${pkgs.tzdata}/share/zoneinfo/tzdata.zi "$out"
       '';
+  # A guest mounts this store path from its creation on. The patches and the test
+  # of the script keep the variables of the old project name, so that the path
+  # stays and a guest that exists still starts.
   dockurAnswer =
     pkgs.runCommand "winboat-dockur-answer.sh"
       {
@@ -156,8 +161,8 @@ let
       substituteInPlace src/renderer/lib/containers/podman.ts \
         --replace-fail '"podman-compose"' '"${podmanCompose}"'
       substituteInPlace src/renderer/data/podman.ts \
-        --replace-fail '@nacreDockurAnswer@' '${dockurAnswer}' \
-        --replace-fail '@nacreWindowsTimeZones@' '${windowsTimeZones}'
+        --replace-fail '@formaDockurAnswer@' '${dockurAnswer}' \
+        --replace-fail '@formaWindowsTimeZones@' '${windowsTimeZones}'
     '';
   editPaths = {
     freerdp = "${freerdp}/bin/xfreerdp";
@@ -165,7 +170,7 @@ let
     dockurAnswer = "${dockurAnswer}";
     windowsTimeZones = "${windowsTimeZones}";
   };
-  # The recipe with the version of Nacre, before the patches.
+  # The recipe with the version of Forma, before the patches.
   versioned = recipe.overrideAttrs {
     # WinBoat pushes the guest server payload when its version differs from the
     # app's package.json version, so the suffix reaches the existing guest once.

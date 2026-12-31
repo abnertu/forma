@@ -7,7 +7,7 @@
   config,
   lib,
   pkgs,
-  nacreConfig,
+  formaConfig,
   ...
 }:
 let
@@ -56,7 +56,7 @@ in
   config = lib.mkMerge [
     # The desktop installs fcitx5; Qt and XWayland applications find it through
     # these variables whether or not its settings are managed.
-    (lib.mkIf nacreConfig.desktop.enable {
+    (lib.mkIf formaConfig.desktop.enable {
       home.sessionVariables = lib.mapAttrs (_: baseline) {
         QT_IM_MODULE = "fcitx";
         XMODIFIERS = "@im=fcitx";

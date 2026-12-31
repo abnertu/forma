@@ -36,7 +36,7 @@ CHANGE = re.compile(
     r"|password(?:_\w+)?",
     re.DOTALL,
 )
-# These run text that Nacre does not see.
+# These run text that Forma does not see.
 READERS = re.compile(r"\.|eval|load_env|normal|(?:\w+_)?(?:configfile|source)")
 CUSTOM_SOURCES = {"${config_directory}/custom.cfg", "$prefix/custom.cfg"}
 # The generator's settings that decide the default entry and the users.
@@ -113,7 +113,7 @@ def words(line: str) -> list[str]:
     try:
         return shlex.split(line)
     except ValueError:
-        raise Conflict("the GRUB menu has a line that Nacre cannot read") from None
+        raise Conflict("the GRUB menu has a line that Forma cannot read") from None
 
 
 def command_words(line: str) -> list[str]:
@@ -126,7 +126,7 @@ def command_words(line: str) -> list[str]:
     try:
         return list(lexer)
     except ValueError:
-        raise Conflict("the GRUB menu has a line that Nacre cannot read") from None
+        raise Conflict("the GRUB menu has a line that Forma cannot read") from None
 
 
 def read_entry(line: str, conditional: bool) -> Entry:
@@ -181,12 +181,12 @@ def read_menu(menu: str) -> Entry:
         elif line == "}":
             blocks.pop()
             if not blocks:
-                raise Conflict("the GRUB menu has blocks that Nacre cannot read")
+                raise Conflict("the GRUB menu has blocks that Forma cannot read")
         else:
             conditions += condition_step(line)
 
     if len(blocks) != 1 or conditions:
-        raise Conflict("the GRUB menu has blocks that Nacre cannot read")
+        raise Conflict("the GRUB menu has blocks that Forma cannot read")
 
     return top
 
@@ -218,7 +218,7 @@ def password_commands(menu: str) -> list[list[str]]:
 def starts(entries: list[Entry], choice: str, native_open: bool) -> bool:
     """Whether GRUB starts `choice`, an index, title or ID, without a password.
 
-    A choice that Nacre cannot resolve for certain counts as no.
+    A choice that Forma cannot resolve for certain counts as no.
     """
     head, _, rest = choice.partition(">")
     if head.isdigit():
@@ -244,7 +244,7 @@ def check_choices(
 ) -> None:
     """Require that each default of `choices` boots without a person.
 
-    With `native_open`, native Linux entries count as open: a menu that Nacre
+    With `native_open`, native Linux entries count as open: a menu that Forma
     has not generated yet has no `--unrestricted`.
     """
     # GRUB starts entry 0 when it finds no default.
@@ -286,7 +286,7 @@ def read_own(text: str, name: str) -> Entry:
 def native_choices(files: Files) -> list[str]:
     """The defaults that the native settings select.
 
-    Refuse settings that the drop-in cannot override or that Nacre cannot read.
+    Refuse settings that the drop-in cannot override or that Forma cannot read.
     """
     sources = [files.path(grub.DEFAULTS)]
     sources.extend(sorted(files.path(str(Path(DROPIN).parent)).glob("*.cfg")))

@@ -1,6 +1,6 @@
 # NixOS
 
-Nacre runs the `minimal` and `workstation` roles on NixOS from the same typed policy as on Arch.
+Forma runs the `minimal` and `workstation` roles on NixOS from the same typed policy as on Arch.
 One configuration gives the same effect on both platforms, except where this guide names a difference.
 
 ## Machine flake
@@ -12,8 +12,8 @@ Pass `self`, so that the system records the revision of the machine flake:
 
 ```nix
 {
-  inputs.nacre.url = "github:abnertu/nacre";
-  outputs = { self, nacre, ... }: nacre.lib.mkFlake {
+  inputs.forma.url = "github:abnertu/forma";
+  outputs = { self, forma, ... }: forma.lib.mkFlake {
     inherit self;
     modules = [ ./configuration.nix ];
     nixosModules = [ ./hardware-configuration.nix ];
@@ -22,27 +22,27 @@ Pass `self`, so that the system records the revision of the machine flake:
 ```
 
 The flake has `nixosConfigurations.<hostname>`, `#deployment` and `nixosModules.default`, the realization alone.
-A definition in `nixosModules` that conflicts with Nacre needs `lib.mkForce`.
+A definition in `nixosModules` that conflicts with Forma needs `lib.mkForce`.
 
 ## Deploy
 
-`nacre plan` shows the dry activation of the new system and changes nothing.
-`nacre switch` makes the new system the current system and the boot default, as `nixos-rebuild switch` does.
-`nacre upgrade system` does the same, because `flake.lock` pins every package.
+`forma plan` shows the dry activation of the new system and changes nothing.
+`forma switch` makes the new system the current system and the boot default, as `nixos-rebuild switch` does.
+`forma upgrade system` does the same, because `flake.lock` pins every package.
 `nixos-rebuild switch --flake .#<hostname>` also deploys the machine.
 
 The deployment user's home evaluates as on Arch.
 The system embeds that home and activates it at boot and at each switch.
 A system rollback also rolls back that home.
 
-`nacre checkhealth` compares the checkout's commit with the revision of the current system, and the booted kernel with the current kernel.
-`nacre packages` reports a system package as `installed` when the current system holds it, else `pending`.
+`forma checkhealth` compares the checkout's commit with the revision of the current system, and the booted kernel with the current kernel.
+`forma packages` reports a system package as `installed` when the current system holds it, else `pending`.
 
 ## Differences from Arch
 
-- Nacre declares the login accounts. They need not exist before deployment.
-- Nacre sets no password. The desktop session starts unlocked until you give the deployment user one with `passwd`.
-- Nacre gives the deployment user zsh as its login shell, the shell that its home configures. Other accounts keep the NixOS default. On Arch, each account keeps its own shell.
+- Forma declares the login accounts. They need not exist before deployment.
+- Forma sets no password. The desktop session starts unlocked until you give the deployment user one with `passwd`.
+- Forma gives the deployment user zsh as its login shell, the shell that its home configures. Other accounts keep the NixOS default. On Arch, each account keeps its own shell.
 - The system installs each package from its nixpkgs path in the [package catalog](../modules/packages/catalog.nix). NixOS skips a package with `nix = false` unless a NixOS module loads it.
 - NixOS modules load some desktop packages: fcitx5 and its addons, the PipeWire parts, Thunar and its plugins, mpv with its MPRIS script and the portals. Each follows its package declaration.
 - A package whose name starts with `fcitx5-` is a fcitx5 addon. `fcitx5-gtk`, `fcitx5-qt` and `fcitx5-configtool` are part of fcitx5. A withdrawn `fcitx5-configtool` leaves the fcitx5 package.
@@ -59,15 +59,15 @@ A system rollback also rolls back that home.
 - gvfs on NixOS also has the `afp`, `afp-browse` and `archive` backends, which Arch does not ship.
 - `pipewire-audio` is part of PipeWire on NixOS. A withdrawal does not remove it.
 - nixpkgs has no Noto Sans TC. `noto-fonts-tc-vf` installs Noto Sans CJK TC, and fontconfig substitutes it for Noto Sans TC. For other fonts, set `desktop.fonts` to the family name of nixpkgs, such as `Noto Sans CJK SC`.
-- Nacre empties `fonts.fontconfig.defaultFonts.sansSerif`, so that `desktop.fonts` has an effect. If you set this NixOS option, its fonts come first.
-- The desktop stack comes from the `nixpkgs-unstable` input of Nacre: Hyprland, hyprpolkitagent, its portal, Quickshell, Noctalia, UWSM and Vicinae. The bundled configuration targets the versions that Arch ships.
+- Forma empties `fonts.fontconfig.defaultFonts.sansSerif`, so that `desktop.fonts` has an effect. If you set this NixOS option, its fonts come first.
+- The desktop stack comes from the `nixpkgs-unstable` input of Forma: Hyprland, hyprpolkitagent, its portal, Quickshell, Noctalia, UWSM and Vicinae. The bundled configuration targets the versions that Arch ships.
 - The Qt 6 plugins that this stack loads come from the same input: the qt6ct style and the fcitx5 input context. fcitx5, its addons and `fcitx5-configtool` follow them. The GTK and Qt 5 input modules stay on the stable release.
 - nixpkgs has no `ttf-droid` and no `zen-browser`. NixOS skips them, and `programs.bitwarden` and `programs.zenBrowser` have no effect.
 - `uninstall`, `forget`, `changes`, `install`, `ai` and `hotspot` exit 2 on NixOS.
 - NixOS has no pacman cache, so it ignores `arch.paccache.enable` and `arch.paccache.keep`.
 - `boot.grub.password` needs `boot.loader.grub.enable` and the first NixOS entry as the default. The entries of older generations ask for the password. A failed check of the hash file stops the boot loader installation, and the last menu stays. See [GRUB password](system-settings.md#grub-password).
 - With `desktop.noctalia.patch`, the overlay patches Noctalia. See [Patched Noctalia](desktop.md#patched-noctalia).
-- `nacre noctalia deploy` switches the whole system. See [Deploy Noctalia preferences](desktop.md#deploy-noctalia-preferences).
+- `forma noctalia deploy` switches the whole system. See [Deploy Noctalia preferences](desktop.md#deploy-noctalia-preferences).
 
 ## Unsupported features
 
@@ -80,4 +80,4 @@ These options fail evaluation on NixOS:
 - `packages.<name>.hold` and `manage = false`.
 - `arch.extensions` and `role = "runner"`.
 
-The NixOS firewall is off. Nacre loads its own nftables table, as on Arch. `networking.nftables.enable` in `nixosModules` fails evaluation. See [Firewall](firewall.md).
+The NixOS firewall is off. Forma loads its own nftables table, as on Arch. `networking.nftables.enable` in `nixosModules` fails evaluation. See [Firewall](firewall.md).

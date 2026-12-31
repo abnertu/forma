@@ -3,7 +3,7 @@ diff --git a/src/renderer/data/podman.ts b/src/renderer/data/podman.ts
 +++ b/src/renderer/data/podman.ts
 @@ -41,7 +41,7 @@ export const PODMAN_DEFAULT_COMPOSE: ComposeConfig = {
                  "./oem:/oem",
-                 "@nacreDockurAnswer@:/run/answer.sh:ro",
+                 "@formaDockurAnswer@:/run/answer.sh:ro",
              ],
 -            devices: ["/dev/kvm", "/dev/bus/usb"],
 +            devices: ["/dev/kvm"],

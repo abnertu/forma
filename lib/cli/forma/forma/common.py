@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 # Tests point this at a temporary root.
-ROOT = Path(os.environ.get("NACRE_ROOT") or "/")
+ROOT = Path(os.environ.get("FORMA_ROOT") or "/")
 
 
 def on_nixos() -> bool:
@@ -29,7 +29,7 @@ class Refusal(Exception):
 
 def stage_without_commit(flake: Path, name: str) -> None:
     """Stage `name` in a Git checkout without a commit; there the index holds
-    the version that `nacre install` compares. Raise `Refusal` when Git
+    the version that `forma install` compares. Raise `Refusal` when Git
     refuses, such as for an ignored file."""
 
     def git(*args: str) -> subprocess.CompletedProcess[str]:

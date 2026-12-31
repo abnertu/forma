@@ -1,10 +1,10 @@
-# Flake outputs for one machine. Nacre's own flake applies this to its
+# Flake outputs for one machine. Forma's own flake applies this to its
 # fixture; a machine's flake calls
-#   nacre.lib.mkFlake { modules = [ ./configuration.nix ]; }
+#   forma.lib.mkFlake { modules = [ ./configuration.nix ]; }
 # The selected platform supplies packages, apps, checks and homes. Every
-# machine of a platform exposes the same attribute names, so one nacre command
+# machine of a platform exposes the same attribute names, so one forma command
 # works with any of them. extraOutputs adds the machine's own packages, apps
-# and checks; Nacre's names win on a clash. A NixOS machine also passes
+# and checks; Forma's names win on a clash. A NixOS machine also passes
 # `nixosModules` (hardware, boot loader, system.stateVersion) and `self`, whose
 # revision the system records.
 { inputs }:
@@ -47,7 +47,7 @@ lib.recursiveUpdate extraOutputs (
       # The option declarations; the generated option reference reads them.
       inherit (configuration) options;
       deploymentName = builtins.seq checked platform.deploymentName;
-      # Each declared package; `nacre packages` reads it.
+      # Each declared package; `forma packages` reads it.
       inherit (platform) packageManifest;
       # Each login account as its home sees it.
       accounts = builtins.mapAttrs (

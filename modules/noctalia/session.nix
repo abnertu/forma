@@ -1,5 +1,5 @@
 # Noctalia starts with the graphical session and owns the tray watcher.
-{ lib, nacreConfig, ... }:
+{ lib, formaConfig, ... }:
 {
   systemd.user.services.noctalia = {
     Unit = {
@@ -7,10 +7,10 @@
       After = [ "graphical-session.target" ];
       PartOf = [ "graphical-session.target" ];
       ConditionEnvironment = [ "WAYLAND_DISPLAY" ];
-      Wants = lib.optional nacreConfig.programs.vicinae.enable "vicinae.service";
+      Wants = lib.optional formaConfig.programs.vicinae.enable "vicinae.service";
     };
     Service = {
-      ExecStart = "${nacreConfig.desktop.paths.bin}/noctalia";
+      ExecStart = "${formaConfig.desktop.paths.bin}/noctalia";
       Restart = "on-failure";
       RestartSec = "2s";
       TimeoutStopSec = "5s";

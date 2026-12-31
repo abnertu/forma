@@ -49,7 +49,7 @@ let
     )
   ];
   home = fixtures.home [ disabledModule ] "fixture";
-  # What `nacre install` writes for a new machine, without this host's defaults.
+  # What `forma install` writes for a new machine, without this host's defaults.
   freshInstall = (import ../lib/mk-flake.nix { inherit inputs; }) {
     modules = [
       (builtins.toFile "configuration.nix" (
@@ -172,7 +172,7 @@ let
     url = "https://localhost:47613/extra.exe";
     installed = "C:\\Extra\\extra.exe";
   };
-  guestKey = "HKCU\\Software\\NacreFixture\\Provision";
+  guestKey = "HKCU\\Software\\FormaFixture\\Provision";
   guestRejected = lib.mapAttrs (_: change: { imports = [ guestFixture ] ++ [ change ]; }) {
     http-url.programs.winboat.guest.apps.extra = guestApp // {
       url = "http://localhost:47613/extra.exe";
@@ -191,7 +191,7 @@ let
     non-hex-sha256.programs.winboat.guest.apps.extra = guestApp // {
       verify.sha256 = lib.fixedWidthString 63 "a" "" + "g";
     };
-    other-hive.programs.winboat.guest.registry."HKCR\\NacreFixture".Value = {
+    other-hive.programs.winboat.guest.registry."HKCR\\FormaFixture".Value = {
       type = "string";
       value = "x";
     };
@@ -226,10 +226,10 @@ let
         "/S"
       ];
     };
-    app-case.programs.winboat.guest.apps.Nacre-Fixture-Signed = guestApp // {
+    app-case.programs.winboat.guest.apps.Forma-Fixture-Signed = guestApp // {
       verify.signer = "Extra";
     };
-    key-case.programs.winboat.guest.registry."HKCU\\Software\\nacrefixture\\provision".Extra = {
+    key-case.programs.winboat.guest.registry."HKCU\\Software\\formafixture\\provision".Extra = {
       type = "string";
       value = "x";
     };
@@ -297,7 +297,7 @@ let
       (builtins.seq machine.lib.configuration true)
     ];
   evaluates = value: (builtins.tryEval (builtins.deepSeq value true)).success;
-  # A machine home module overrides the defaults of Nacre's home modules.
+  # A machine home module overrides the defaults of Forma's home modules.
   homeWith = config: (fixtures.home [ { users.users.fixture.home = config; } ] "fixture").config;
   plainAndDefault =
     get: set: value:
@@ -425,7 +425,7 @@ assert etcFailed { environment.etc."a/../b".text = "x"; } == [ (relativeMessage 
 assert etcFailed { environment.etc."a//b".text = "x"; } == [ (relativeMessage "a//b") ];
 assert
   etcFailed { environment.etc."passwd".text = "x"; } == [
-    "environment.etc.\"passwd\" names a path that another Nacre owner writes"
+    "environment.etc.\"passwd\" names a path that another Forma owner writes"
   ];
 assert
   etcFailed {
@@ -713,7 +713,7 @@ assert
   && builtins.elem "onlyoffice-bin" arch.aur
   && !builtins.elem "mpv-mpris" arch.aur
   && arch.hold == [ "github-cli" ];
-# A hold-only entry holds a package that Nacre does not install.
+# A hold-only entry holds a package that Forma does not install.
 assert
   let
     arch =
@@ -729,7 +729,7 @@ assert
   arch.hold == [ "linux" ] && !builtins.elem "linux" arch.pacman;
 # Each installed package that the catalog does not give to Home Manager is in
 # one native list on Arch and in the system packages on NixOS, and is no home
-# entry of Nacre. A Home Manager program may still add its own copy.
+# entry of Forma. A Home Manager program may still add its own copy.
 assert
   let
     nixPackage = import ../lib/nix-package.nix lib;
@@ -737,7 +737,7 @@ assert
     arch = fixtures.flake [ { packages.meld = { }; } ];
     inherit (arch.lib.configuration.arch) pacman aur lizardbyte;
     archEntries = native (builtins.attrValues arch.lib.configuration.resolvedPackages);
-    archHome = arch.homeConfigurations."fixture@fixture".config.nacre.packages;
+    archHome = arch.homeConfigurations."fixture@fixture".config.forma.packages;
     nixos = (import ../lib/mk-flake.nix { inherit inputs; }) {
       modules = [
         ./fixtures/nixos/configuration.nix
@@ -751,7 +751,7 @@ assert
     nixosEntries = lib.filter (entry: !entry.archOnly && !builtins.elem entry.name owned) (
       native (builtins.attrValues nixos.lib.configuration.resolvedPackages)
     );
-    nixosHome = nixos.homeConfigurations."fixture@nixfixture".config.nacre.packages;
+    nixosHome = nixos.homeConfigurations."fixture@nixfixture".config.forma.packages;
   in
   archEntries != [ ]
   && lib.all (
@@ -795,9 +795,9 @@ assert
   && (homeOf "fixture").programs.zsh.shellAliases ? v
   && !((homeOf "second").programs.zsh.shellAliases ? v)
   && overridden == "vim";
-# lib.packageManifest: each row's kind, owner and homes, Nacre's own home
+# lib.packageManifest: each row's kind, owner and homes, Forma's own home
 # packages, a withdrawn package that stays held, and the packages that a home
-# installs outside Nacre's entries.
+# installs outside Forma's entries.
 assert
   let
     manifest =
@@ -847,7 +847,7 @@ assert
   && (row "bat").kind == "hold-only"
   && lib.all (name: homeRow name == null) [
     "nix-output-monitor"
-    "nacre"
+    "forma"
   ]
   &&
     row "gh" == {
@@ -884,11 +884,11 @@ assert
       ];
     }
   &&
-    row "nacre" == {
-      name = "nacre";
+    row "forma" == {
+      name = "forma";
       native = null;
       manager = "home-manager";
-      owner = "nacre";
+      owner = "forma";
       kind = "required";
       hold = false;
       homes = [
@@ -966,13 +966,13 @@ assert
   } == [ "packages gh and github-cli resolve to one Arch package, github-cli" ];
 assert
   etcFailed { packages.not-a-package.enable = false; } == [
-    "packages.not-a-package.enable = false names not-a-package, which no Nacre inventory offers"
+    "packages.not-a-package.enable = false names not-a-package, which no Forma inventory offers"
   ];
 assert
   etcFailed {
     boot.grub.kernelParams = [ "fbcon=nodefer" ];
     environment.etc."default/grub".text = "GRUB_CMDLINE_LINUX=\"\"";
-  } == [ ''environment.etc."default/grub" names a path that another Nacre owner writes'' ];
+  } == [ ''environment.etc."default/grub" names a path that another Forma owner writes'' ];
 # profiles/base: a Git default.
 assert plainAndDefault (c: c.programs.git.settings.init.defaultBranch) (v: {
   programs.git.settings.init.defaultBranch = v;
@@ -1081,7 +1081,7 @@ assert
   } == [
     "programs.git.credentialStore = \"gnome-keyring\" needs desktop.enable and services.gnomeKeyring.enable"
   ];
-# modules/zen-browser: one file holds the policies of Zen's package, of Nacre
+# modules/zen-browser: one file holds the policies of Zen's package, of Forma
 # and of the machine, because Zen reads only one.
 assert
   let
@@ -1105,7 +1105,7 @@ assert plainAndDefault (c: c.home.sessionVariables.QT_IM_MODULE) (v: {
 assert plainAndDefault (c: lib.toList c.systemd.user.services.vesktop.Service.ExecStart) (v: {
   systemd.user.services.vesktop.Service.ExecStart = v;
 }) [ "/usr/bin/true" ];
-# home.packages: a machine list merges with the Home Manager packages of Nacre.
+# home.packages: a machine list merges with the Home Manager packages of Forma.
 assert
   let
     names = map (p: p.pname or p.name) (homeWith { home.packages = [ pkgs.hello ]; }).home.packages;
@@ -1113,7 +1113,7 @@ assert
   builtins.elem "nix-output-monitor" names && builtins.elem "hello" names;
 assert
   etcFailed { systemd.services.llama-swap.serviceConfig.ExecStart = "/usr/bin/true"; } == [
-    "systemd.units.\"llama-swap.service\" renders a path that another Nacre owner writes"
+    "systemd.units.\"llama-swap.service\" renders a path that another Forma owner writes"
   ];
 assert
   etcFailed { systemd.services.demo.restartFiles = [ "absent.conf" ]; } == [
@@ -1131,7 +1131,7 @@ assert lib.all ({ module, message }: etcFailed module == [ message ]) [
       text = "[Service]\n";
       overrideStrategy = "asDropin";
     };
-    message = "systemd.units.\"llama-swap.service\" renders a path that another Nacre owner writes";
+    message = "systemd.units.\"llama-swap.service\" renders a path that another Forma owner writes";
   }
   {
     module.systemd.units."caddy.service".package = "pacman-contrib";
@@ -1139,7 +1139,7 @@ assert lib.all ({ module, message }: etcFailed module == [ message ]) [
   }
   {
     module.systemd.units."caddy.service".text = "[Service]\n";
-    message = "systemd.units.\"caddy.service\" renders a path that another Nacre owner writes";
+    message = "systemd.units.\"caddy.service\" renders a path that another Forma owner writes";
   }
 ];
 assert lib.all (module: etcFailed module == [ ]) [
@@ -1233,7 +1233,7 @@ assert
   } == [ ];
 assert switchesWork;
 # The marker of a patched build names its source, not a store path: a lock
-# update alone would otherwise rebuild the package and stop `nacre switch`.
+# update alone would otherwise rebuild the package and stop `forma switch`.
 assert
   let
     markers =

@@ -24,20 +24,20 @@ REPO = MEDIA.parents[2]
 MACHINE = MEDIA / "machine"
 
 IMAGE = "docker.io/archlinux/archlinux:latest"
-BASE = "localhost/nacre-demo-base:latest"
-BUILD_CONTAINER = "nacre-demo-build"
-CONTAINER = "nacre-demo-run"
-PACMAN_VOLUME = "nacre-demo-pacman"
-SOURCE = "/src/nacre"
-CHECKOUT = "/home/demo/.config/nacre"
-# The nacre of the recorded commit; no deployment has put one on PATH yet.
-NACRE = "/opt/nacre-demo/nacre/bin/nacre"
+BASE = "localhost/forma-demo-base:latest"
+BUILD_CONTAINER = "forma-demo-build"
+CONTAINER = "forma-demo-run"
+PACMAN_VOLUME = "forma-demo-pacman"
+SOURCE = "/src/forma"
+CHECKOUT = "/home/demo/.config/forma"
+# The forma of the recorded commit; no deployment has put one on PATH yet.
+FORMA = "/opt/forma-demo/forma/bin/forma"
 MIRRORS = (
     "https://geo.mirror.pkgbuild.com",
     "https://mirror.rackspace.com/archlinux",
 )
 
-ENTER = """Type 'source "$NACRE_DEMO_ENTER"'"""
+ENTER = """Type 'source "$FORMA_DEMO_ENTER"'"""
 TYPED = re.compile(r'Type "(.*)"')
 WIDTH, HEIGHT = 1200, 600
 # The palette comes from all frames. A palette from frame differences, or one
@@ -47,12 +47,12 @@ GIF_FILTER = (
     "[b][p]paletteuse=dither=none:diff_mode=rectangle"
 )
 
-# Session shell of each tape: the prompt, the recorded nacre and one status
+# Session shell of each tape: the prompt, the recorded forma and one status
 # line for each command. Without HISTFILE unset, the first prompt of a tape
 # repeats the last command of the tape before it.
 RC = f"""PS1='$ '
 unset HISTFILE
-export PATH={Path(NACRE).parent}:$PATH
+export PATH={Path(FORMA).parent}:$PATH
 PROMPT_COMMAND='s=$?; printf "%s\\t%s\\n" "$s" \
 "$(HISTTIMEFORMAT= history 1 | sed "s/^ *[0-9]* *//")" >>/rec/status'
 cd {CHECKOUT}
@@ -74,7 +74,7 @@ pacman -S --noconfirm glibc
 useradd -m -u 1000 -G wheel demo
 printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\\n' >/etc/sudoers.d/wheel
 loginctl enable-linger demo
-# A container has no kernel of its own. `nacre install` refuses a host without
+# A container has no kernel of its own. `forma install` refuses a host without
 # an initramfs image, so the base holds a placeholder, as the container test does.
 image=$(mktemp -d)
 install -m 755 /usr/bin/true "$image/init"
@@ -85,12 +85,12 @@ rm -rf -- "$image"
 
 # Runs as root after install.sh prepared the prerequisites.
 BASE_FINISH = """
-# A plain mirror list, as an installed Arch has; nacre install declares it.
+# A plain mirror list, as an installed Arch has; forma install declares it.
 printf 'Server = %s/$repo/os/$arch\\n' $MIRRORS >/etc/pacman.d/mirrorlist
 sed -i '/^DisableDownloadTimeout/d' /etc/pacman.conf
-git config --system --add safe.directory /src/nacre
-git config --system --add safe.directory /src/nacre/.git
-install -d -o demo -g demo /opt/nacre-demo
+git config --system --add safe.directory /src/forma
+git config --system --add safe.directory /src/forma/.git
+install -d -o demo -g demo /opt/forma-demo
 """
 
 # Runs as root in each new container. Argument: kernel release.
@@ -141,21 +141,21 @@ RECORDINGS = (
                 "cat demo.nix",
                 shows=tuple((MACHINE / "demo.nix").read_text().splitlines()),
             ),
-            Beat("nacre status"),
-            Beat("nacre build"),
+            Beat("forma status"),
+            Beat("forma build"),
             Beat(
-                "nacre plan",
+                "forma plan",
                 shows=("Core plan: 3 changes.", SETTLED[1]),
                 changes=(
-                    "+ /etc/nacre-demo",
-                    "+ /etc/systemd/system/nacre-demo.service",
-                    "+ enable and start nacre-demo.service",
+                    "+ /etc/forma-demo",
+                    "+ /etc/systemd/system/forma-demo.service",
+                    "+ enable and start forma-demo.service",
                 ),
             ),
-            Beat("nacre switch"),
-            Beat("nacre plan", shows=SETTLED, changes=()),
-            Beat("cat /etc/nacre-demo", shows=("declared in demo.nix",)),
-            Beat("systemctl is-active nacre-demo.service", shows=("active",)),
+            Beat("forma switch"),
+            Beat("forma plan", shows=SETTLED, changes=()),
+            Beat("cat /etc/forma-demo", shows=("declared in demo.nix",)),
+            Beat("systemctl is-active forma-demo.service", shows=("active",)),
         ),
     ),
     Recording(
@@ -166,18 +166,18 @@ RECORDINGS = (
         (
             Beat("git revert --no-edit HEAD"),
             Beat(
-                "nacre plan",
+                "forma plan",
                 shows=("Core plan: 2 changes.", SETTLED[1]),
                 changes=(
-                    "~ /etc/nacre-demo (withdrawn, remove)",
-                    "~ /etc/systemd/system/nacre-demo.service"
+                    "~ /etc/forma-demo (withdrawn, remove)",
+                    "~ /etc/systemd/system/forma-demo.service"
                     " (withdrawn, stop, disable and remove)",
                 ),
             ),
-            Beat("nacre switch"),
-            Beat("cat /etc/nacre-demo", nonzero=True),
-            Beat("systemctl is-active nacre-demo.service", nonzero=True),
-            Beat("nacre plan", shows=SETTLED, changes=()),
+            Beat("forma switch"),
+            Beat("cat /etc/forma-demo", nonzero=True),
+            Beat("systemctl is-active forma-demo.service", nonzero=True),
+            Beat("forma plan", shows=SETTLED, changes=()),
         ),
     ),
 )
@@ -248,7 +248,7 @@ def wait_for(name: str, *probe: str, accept: tuple[str, ...] = ()) -> None:
 
 
 def start(name: str, image: str, rec: Path | None = None) -> None:
-    """Start a systemd container that reads this repository at /src/nacre."""
+    """Start a systemd container that reads this repository at /src/forma."""
     run("podman", "rm", "-f", name, capture=True, check=False)
     mounts = ["-v", f"{PACMAN_VOLUME}:/var/cache/pacman/pkg"]
     mounts += ["-v", f"{REPO}:{SOURCE}:ro"]
@@ -271,10 +271,10 @@ def write_checkout(name: str, directory: str, source: str, snapshot: str) -> Non
     """Create and commit the plain demo machine: the minimal role in a container."""
     as_demo(
         name,
-        *(NACRE, "--dir", directory, "install", "--checkout-only", "--yes"),
+        *(FORMA, "--dir", directory, "install", "--checkout-only", "--yes"),
         *("--user", "demo", "--hostname", "demo", "--role", "minimal"),
         *("--timezone", "UTC", "--locale", "en_US.UTF-8"),
-        *("--snapshot", snapshot, "--nacre-input", source),
+        *("--snapshot", snapshot, "--forma-input", source),
     )
     add_module(name, directory, "container.nix", "feat: declare the demo machine")
 
@@ -297,9 +297,9 @@ def add_module(name: str, directory: str, module: str, message: str) -> None:
     as_demo(name, "git", "-C", directory, "commit", "--quiet", "-m", message)
 
 
-def build_nacre(name: str, source: str) -> None:
-    """Build the nacre of the recorded commit inside the container."""
-    as_demo(name, "nix", "build", "--out-link", str(Path(NACRE).parents[1]), source)
+def build_forma(name: str, source: str) -> None:
+    """Build the forma of the recorded commit inside the container."""
+    as_demo(name, "nix", "build", "--out-link", str(Path(FORMA).parents[1]), source)
 
 
 def build_base(source: str, snapshot: str, archive: str) -> None:
@@ -321,9 +321,9 @@ def build_base(source: str, snapshot: str, archive: str) -> None:
             as_demo(BUILD_CONTAINER, "git", "config", "--global", key, value)
 
         as_root(BUILD_CONTAINER, RUN_ROOT, kernel)
-        build_nacre(BUILD_CONTAINER, f"{source}#nacre")
+        build_forma(BUILD_CONTAINER, f"{source}#forma")
         write_checkout(BUILD_CONTAINER, "/home/demo/warm", source, snapshot)
-        as_demo(BUILD_CONTAINER, NACRE, "--dir", "/home/demo/warm", "build")
+        as_demo(BUILD_CONTAINER, FORMA, "--dir", "/home/demo/warm", "build")
         as_demo(BUILD_CONTAINER, "rm", "-rf", "/home/demo/warm")
         run("podman", "stop", "-t", "30", BUILD_CONTAINER, capture=True)
         run("podman", "commit", BUILD_CONTAINER, BASE, capture=True)
@@ -344,10 +344,10 @@ def prepare_machine(source: str, snapshot: str) -> None:
     """The hidden setup: deploy the plain machine, then commit the declaration."""
     as_root(CONTAINER, RUN_ROOT, os.uname().release)
     wait_for(CONTAINER, "test", "-d", "/run/user/1000")
-    build_nacre(CONTAINER, f"{source}#nacre")
+    build_forma(CONTAINER, f"{source}#forma")
     write_checkout(CONTAINER, CHECKOUT, source, snapshot)
     # A deployment stops while a declared AUR package has no entry in aur.lock.
-    as_demo(CONTAINER, NACRE, "upgrade", "aur", "--yes")
+    as_demo(CONTAINER, FORMA, "upgrade", "aur", "--yes")
     as_demo(CONTAINER, "git", "-C", CHECKOUT, "add", "aur.lock")
     as_demo(
         CONTAINER,
@@ -356,9 +356,9 @@ def prepare_machine(source: str, snapshot: str) -> None:
     )
     # The first deployment installs the base packages. It reports the kernel
     # and runs for minutes, so it stays off camera.
-    as_demo(CONTAINER, NACRE, "upgrade", "system")
+    as_demo(CONTAINER, FORMA, "upgrade", "system")
     # The first plan after an upgrade downloads the package databases.
-    as_demo(CONTAINER, NACRE, "plan")
+    as_demo(CONTAINER, FORMA, "plan")
     require_clean_checkout("after the hidden upgrade")
     add_module(CONTAINER, CHECKOUT, "demo.nix", "feat: declare a file and a service")
     require_clean_checkout("before the recording")
@@ -434,7 +434,7 @@ def render(recording: Recording, work: Path) -> Path:
         "script --quiet --flush --append"
         f" --command {shlex.quote(session)} {shlex.quote(str(work / 'transcript'))}\n"
     )
-    environment = dict(os.environ, NACRE_DEMO_ENTER=str(enter))
+    environment = dict(os.environ, FORMA_DEMO_ENTER=str(enter))
     require_clean_checkout(f"before {recording.name}.tape")
     run("vhs", "--quiet", str(tape), env=environment)
     require_clean_checkout(f"after {recording.name}.tape")
@@ -604,7 +604,7 @@ def main() -> None:
 
     check_tapes()
     sha = source_commit(rehearse)
-    with tempfile.TemporaryDirectory(prefix="nacre-demo-") as directory:
+    with tempfile.TemporaryDirectory(prefix="forma-demo-") as directory:
         work = Path(directory)
         try:
             gifs = record(work, sha)

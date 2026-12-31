@@ -577,7 +577,7 @@ class SyncTests(Fixture):
         self.assertFalse(Path(builds[0][builds[0].index("--out-link") + 1]).exists())
 
     def test_input_overrides_reach_the_home_build(self):
-        self.instance.overrides = ["--override-input", "nacre", "path:/src/nacre"]
+        self.instance.overrides = ["--override-input", "forma", "path:/src/forma"]
         self.instance.deploy()
         (build,) = [c for c in self.commands if c[:2] == ["/usr/bin/nix", "build"]]
         position = build.index("--override-input")
@@ -895,7 +895,7 @@ class NixosDeployTests(Fixture):
         return marker.read_text().split() if marker.exists() else None
 
     def test_switch_runs_the_built_system_on_the_terminal(self):
-        self.instance.overrides = ["--override-input", "nacre", "path:/src/nacre"]
+        self.instance.overrides = ["--override-input", "forma", "path:/src/forma"]
         self.instance.deploy()
         self.assertEqual(
             (self.fake / "installables").read_text().split(),
@@ -998,7 +998,7 @@ class NixosDeployTests(Fixture):
         with contextlib.redirect_stdout(output):
             self.instance.deploy(dry_run=True)
 
-        self.assertIn("nacre plan", output.getvalue())
+        self.assertIn("forma plan", output.getvalue())
         self.assertFalse((self.fake / "installables").exists())
 
 

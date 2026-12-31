@@ -254,7 +254,7 @@ def offer(update: str, pinned: str, release: str) -> str:
     issues = [issue for page in pages for issue in page if issue["title"] == name]
     if not issues:
         body = (
-            f"Nacre pins {update} {pinned}. Update Flake Lock prepares a branch with "
+            f"Forma pins {update} {pinned}. Update Flake Lock prepares a branch with "
             "the new release and comments here. The branch never lands by itself. "
             "Close this issue to stop the preparation."
         )

@@ -35,12 +35,12 @@ VALUE_OPTIONS = (
     "--snapshot",
     "--runner-config",
     "--repo",
-    "--nacre-input",
+    "--forma-input",
 )
-# Packaging substitutes the VERSION file and, for Nacre's own #nacre, the
+# Packaging substitutes the VERSION file and, for Forma's own #forma, the
 # source revision; tests override the revision.
 VERSION = "@version@"
-REVISION = os.environ.get("NACRE_TEST_REVISION") or "@revision@"
+REVISION = os.environ.get("FORMA_TEST_REVISION") or "@revision@"
 # glibc's list of locale names and charsets, below the install root.
 SUPPORTED_LOCALES = "usr/share/i18n/SUPPORTED"
 FALLBACK_LOCALE = "en_US.UTF-8"
@@ -113,7 +113,7 @@ class Installer:
 
     def __init__(self, machine: Machine, args: Sequence[str]):
         self.machine = machine
-        self.root = Path(os.environ.get("NACRE_INSTALL_ROOT") or "/")
+        self.root = Path(os.environ.get("FORMA_INSTALL_ROOT") or "/")
         hostname_file = self.root / "etc/hostname"
         self.values = {
             # USER is unset under podman exec, cron and su without a login.
@@ -173,9 +173,9 @@ class Installer:
         self.given.add(name)
         if name == "runner-config":
             self.runner_configs.append(Path(value).absolute())
-        elif name == "nacre-input":
+        elif name == "forma-input":
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:._+/@%?=&-]*", value):
-                raise Refusal("invalid Nacre flake input")
+                raise Refusal("invalid Forma flake input")
 
             self.input_ref = value
         else:
@@ -194,7 +194,7 @@ class Installer:
 
         # Look the release up first: a failure must stop before any write.
         url = (
-            self.input_ref or self.nacre_url()
+            self.input_ref or self.forma_url()
             if not (self.machine.flake / "flake.nix").exists()
             else ""
         )
@@ -222,7 +222,7 @@ class Installer:
     def lock_aur(self, interactive: bool) -> None:
         """Lock each AUR package without an entry at head, after a review or
         with --yes; no entry moves. Refuse while a package stays unlocked."""
-        way_on = "; run nacre upgrade aur, then nacre upgrade system"
+        way_on = "; run forma upgrade aur, then forma upgrade system"
         try:
             upgrade_aur(self.machine, add_only=True, yes=self.yes)
         except ReviewStopped:
@@ -237,7 +237,7 @@ class Installer:
             raise Refusal(
                 f"declared AUR packages have no aur.lock entry: {names}; "
                 "review them on a terminal, or lock them at the AUR head with "
-                "nacre install --yes"
+                "forma install --yes"
             )
 
         if names:
@@ -252,7 +252,7 @@ class Installer:
             return status
 
         if not self.yes and not self.confirmed(interactive):
-            not_applied("nacre upgrade system")
+            not_applied("forma upgrade system")
             return 0
 
         return deploy(self.machine, "update")
@@ -273,12 +273,12 @@ class Installer:
         if not interactive:
             return False
 
-        answer = input("Apply this plan with nacre upgrade system? [y/N] ")
+        answer = input("Apply this plan with forma upgrade system? [y/N] ")
 
         return answer.lower().startswith("y")
 
     def clone(self) -> None:
-        """Clone the machine repository and pin the newest Nacre, or write nothing."""
+        """Clone the machine repository and pin the newest Forma, or write nothing."""
         flake = self.machine.flake
         if flake.exists() and (not flake.is_dir() or any(flake.iterdir())):
             raise Refusal(
@@ -286,7 +286,7 @@ class Installer:
             )
 
         flake.parent.mkdir(parents=True, exist_ok=True)
-        staging = flake.with_name(f".{flake.name}.nacre-clone")
+        staging = flake.with_name(f".{flake.name}.forma-clone")
         shutil.rmtree(staging, ignore_errors=True)
         try:
             result = subprocess.run(
@@ -309,8 +309,8 @@ class Installer:
         staging.rename(flake)
 
     @staticmethod
-    def nacre_url() -> str:
-        """The nacre input of a new machine flake.
+    def forma_url() -> str:
+        """The forma input of a new machine flake.
 
         A release build follows its tag. Any other revision follows the
         branch, because its template may use options newer than the tag.
@@ -324,7 +324,7 @@ class Installer:
             return f"{releases.URL}/{tag}"
 
         print(
-            f"This nacre is not the {tag} release; the machine flake follows "
+            f"This forma is not the {tag} release; the machine flake follows "
             f"{releases.URL} (main).",
             file=sys.stderr,
         )
@@ -347,7 +347,7 @@ class Installer:
 
         self.check_runner_destination()
         if created:
-            # A new machine flake that follows Nacre; Git tracks it so Nix sees it.
+            # A new machine flake that follows Forma; Git tracks it so Nix sees it.
             flake.mkdir(parents=True, exist_ok=True)
             template = (TEMPLATES / "flake.nix").read_text()
             (flake / "flake.nix").write_text(template.replace("@url@", url))

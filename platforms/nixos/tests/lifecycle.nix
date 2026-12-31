@@ -19,10 +19,10 @@ let
   second = generation (fixture + "/generation-2.nix");
   # A local image for the Podman forwarding checks: busybox's wget and httpd.
   image = pkgs.dockerTools.buildImage {
-    name = "nacre-probe";
+    name = "forma-probe";
     tag = "latest";
     copyToRoot = pkgs.buildEnv {
-      name = "nacre-probe-root";
+      name = "forma-probe-root";
       paths = [ pkgs.busybox ];
       pathsToLink = [ "/bin" ];
     };
@@ -38,7 +38,7 @@ in
 pkgs.testers.runNixOSTest {
   name = "nixos-lifecycle";
   node.pkgsReadOnly = false;
-  node.specialArgs.nacreGeneration = 1;
+  node.specialArgs.formaGeneration = 1;
   nodes.client = {
     environment.systemPackages = [ pkgs.curl ];
     systemd.services.probe-8000 = server 8000;
@@ -48,14 +48,14 @@ pkgs.testers.runNixOSTest {
     {
       config,
       extendModules,
-      nacreGeneration,
+      formaGeneration,
       ...
     }:
     {
       imports = [
-        (if nacreGeneration == 1 then first else second).nixosModules.default
+        (if formaGeneration == 1 then first else second).nixosModules.default
       ];
-      # The test VM turns timesyncd off; the fixture checks Nacre's timesyncd settings.
+      # The test VM turns timesyncd off; the fixture checks Forma's timesyncd settings.
       services.timesyncd.enable = lib.mkForce true;
       # Test VMs leave switch-to-configuration out; the deployment needs it.
       system.switch.enable = true;
@@ -68,21 +68,21 @@ pkgs.testers.runNixOSTest {
       );
       environment.systemPackages = [ pkgs.curl ];
       virtualisation.diskSize = 4096;
-      system.build.nacreSecond = import ../deployment.nix {
+      system.build.formaSecond = import ../deployment.nix {
         inherit pkgs;
         deploymentName = "nixfixture-minimal";
-        toplevel = (extendModules { specialArgs.nacreGeneration = 2; }).config.system.build.toplevel;
+        toplevel = (extendModules { specialArgs.formaGeneration = 2; }).config.system.build.toplevel;
       };
       virtualisation.additionalPaths = [
         image
       ]
-      ++ lib.optional (nacreGeneration == 1) config.system.build.nacreSecond;
+      ++ lib.optional (formaGeneration == 1) config.system.build.formaSecond;
     };
 
   testScript =
     { nodes, ... }:
     let
-      deploy = "${nodes.machine.system.build.nacreSecond}/bin/nixfixture-minimal";
+      deploy = "${nodes.machine.system.build.formaSecond}/bin/nixfixture-minimal";
       machineIP = nodes.machine.networking.primaryIPAddress;
       clientIP = nodes.client.networking.primaryIPAddress;
     in
@@ -143,8 +143,8 @@ pkgs.testers.runNixOSTest {
 
       with subtest("firewall: Podman containers connect out and publish ports"):
           machine.succeed("podman load -i ${image}")
-          machine.succeed("podman run --rm nacre-probe:latest wget -q -O /dev/null -T 5 http://${clientIP}:8000/")
-          machine.succeed("podman run -d --name published -p 9090:8000 nacre-probe:latest httpd -f -p 8000 -h /")
+          machine.succeed("podman run --rm forma-probe:latest wget -q -O /dev/null -T 5 http://${clientIP}:8000/")
+          machine.succeed("podman run -d --name published -p 9090:8000 forma-probe:latest httpd -f -p 8000 -h /")
           client.wait_until_succeeds("curl -s -o /dev/null --max-time 5 http://${machineIP}:9090/")
 
       with subtest("firewall: Tailscale is trusted and writes nftables rules"):
@@ -170,12 +170,12 @@ pkgs.testers.runNixOSTest {
           assert "Permission denied (publickey)." in offered, offered
 
       with subtest("parity: the first generation's items exist"):
-          machine.wait_for_unit("nacre-parity.service")
+          machine.wait_for_unit("forma-parity.service")
           parity["check"]("first", machine.execute)
 
       with subtest("homes: the first generation's home is active"):
           machine.wait_for_unit("nix-config-home-fixture.service")
-          machine.succeed("grep -qx 'Fixture@nixfixture' /home/fixture/nacre-identity")
+          machine.succeed("grep -qx 'Fixture@nixfixture' /home/fixture/forma-identity")
 
       with subtest("accounts and native items exist as declared"):
           machine.succeed("test \"$(getent passwd fixture | cut -d: -f5,6)\" = Fixture:/home/fixture")
@@ -183,9 +183,9 @@ pkgs.testers.runNixOSTest {
           machine.succeed("id -nG fixture | grep -qw kvm")
           machine.succeed("getent passwd fixture-sys | grep -q 'Fixture service'")
           machine.succeed("systemctl is-active cups.socket")
-          machine.succeed("systemctl cat cups.service | grep -q NACRE_DROPIN=1")
-          machine.succeed("grep -qx 'fixture = \"source\"' /etc/nacre-fixture/source.conf")
-          machine.succeed("test \"$(readlink /etc/nacre-fixture/link)\" = /run/current-system")
+          machine.succeed("systemctl cat cups.service | grep -q FORMA_DROPIN=1")
+          machine.succeed("grep -qx 'fixture = \"source\"' /etc/forma-fixture/source.conf")
+          machine.succeed("test \"$(readlink /etc/forma-fixture/link)\" = /run/current-system")
           machine.succeed("lsmod | grep -qw dummy")
           machine.succeed("grep -E '^trusted-users' /etc/nix/nix.conf | grep -qw fixture")
           machine.succeed("command -v htop")
@@ -248,15 +248,15 @@ pkgs.testers.runNixOSTest {
 
       with subtest("the second generation withdraws and adds items"):
           machine.succeed("systemctl is-active fixture-second.service")
-          machine.succeed("grep -qx 'generation = 2' /etc/nacre-fixture/second.conf")
+          machine.succeed("grep -qx 'generation = 2' /etc/forma-fixture/second.conf")
           machine.fail("command -v htop")
           machine.succeed("command -v tree")
           machine.succeed("test \"$(sysctl -n vm.dirty_ratio)\" = 17")
           machine.fail("lsmod | grep -qw dummy")
           assert machine.succeed("id -u fixture-sys").strip() == system_uid
           machine.wait_for_unit("nix-config-home-fixture.service")
-          machine.succeed("grep -qx 2 /home/fixture/nacre-generation")
-          machine.succeed("grep -qx 'Fixture@nixfixture' /home/fixture/nacre-identity")
+          machine.succeed("grep -qx 2 /home/fixture/forma-generation")
+          machine.succeed("grep -qx 'Fixture@nixfixture' /home/fixture/forma-identity")
 
       with subtest("firewall: a rule change reloads the table without a restart"):
           assert machine.succeed("systemctl show -P InvocationID nix-config-firewall.service") == firewall_invocation
@@ -286,13 +286,13 @@ pkgs.testers.runNixOSTest {
 
       with subtest("rollback switches the whole system to the first generation"):
           machine.succeed("mkdir -p /tmp/checkout && echo '{}' > /tmp/checkout/flake.nix")
-          nacre = machine.succeed("su - fixture -c 'command -v nacre'").strip()
-          listing = machine.succeed(f"{nacre} --dir /tmp/checkout generations")
+          forma = machine.succeed("su - fixture -c 'command -v forma'").strip()
+          listing = machine.succeed(f"{forma} --dir /tmp/checkout generations")
           assert len(listing.splitlines()) == 2, listing
-          machine.succeed(f"{nacre} --dir /tmp/checkout rollback")
+          machine.succeed(f"{forma} --dir /tmp/checkout rollback")
           assert machine.succeed("readlink -f /run/current-system").strip() == first_system
           machine.succeed("systemctl is-active fixture-hello.service")
           machine.wait_for_unit("nix-config-home-fixture.service")
-          machine.fail("test -e /home/fixture/nacre-generation")
+          machine.fail("test -e /home/fixture/forma-generation")
     '';
 }

@@ -1,10 +1,10 @@
-pkgbase = nacre-aur-fixture
-	pkgdesc = Nacre container fixture: an AUR split base
+pkgbase = forma-aur-fixture
+	pkgdesc = Forma container fixture: an AUR split base
 	pkgver = 0.0.1
 	pkgrel = 1
 	arch = any
 	license = MIT
 
-pkgname = nacre-aur-fixture-a
+pkgname = forma-aur-fixture-a
 
-pkgname = nacre-aur-fixture-b
+pkgname = forma-aur-fixture-b

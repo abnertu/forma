@@ -1,5 +1,5 @@
 [project]
-name = "nacre-tools"
+name = "forma-tools"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = ["rich"]
@@ -12,12 +12,12 @@ typeCheckingMode = "standard"
 useLibraryCodeForTypes = true
 # Adapters import their sibling modules by name, as they run from the store.
 executionEnvironments = [
-  { root = "scripts", extraPaths = ["scripts", "lib/cli/nacre/nacre"] },
+  { root = "scripts", extraPaths = ["scripts", "lib/cli/forma/forma"] },
   { root = "platforms/arch/core", extraPaths = ["platforms/arch/core", "platforms/arch"] },
   { root = "platforms/arch/engine", extraPaths = ["platforms/arch", "platforms/arch/engine/tests"] },
   { root = "platforms/arch/system", extraPaths = ["platforms/arch/system"] },
   { root = "platforms/arch/ai", extraPaths = ["platforms/arch", "platforms/arch/engine/tests"] },
-  { root = "platforms/arch", extraPaths = ["platforms/arch", "lib/cli/nacre/nacre"] },
+  { root = "platforms/arch", extraPaths = ["platforms/arch", "lib/cli/forma/forma"] },
 ]
 # Production code is strict. Tests drive it through fakes and opt down with a
 # "# pyright: standard" first line.
@@ -53,7 +53,7 @@ max-complexity = 10
 # Entry points disable bytecode writes before importing their modules: as root
 # they would otherwise write __pycache__ into the read-only store path.
 "**/adapter.py" = ["E402"]
-# Extends the module path to the nacre module that it shares.
+# Extends the module path to the forma module that it shares.
 "platforms/arch/switch.py" = ["E402"]
 
 [tool.rumdl]

@@ -1,4 +1,4 @@
-"""upgrade self: adopt the newest Nacre on the checkout's channel."""
+"""upgrade self: adopt the newest Forma on the checkout's channel."""
 
 from __future__ import annotations
 
@@ -17,22 +17,22 @@ from .deploy import advance_snapshot, deploy
 from .highlight import hints, not_applied, pair
 from .machine import Machine
 
-# `inputs.nacre.url = "...";` or `nacre.url = "...";` inside `inputs = { ... }`.
-INPUT = re.compile(r'(?<![\w.-])((?:inputs\.)?nacre\.url\s*=\s*")([^"]*)(")')
+# `inputs.forma.url = "...";` or `forma.url = "...";` inside `inputs = { ... }`.
+INPUT = re.compile(r'(?<![\w.-])((?:inputs\.)?forma\.url\s*=\s*")([^"]*)(")')
 SOURCE = re.compile(re.escape(releases.URL) + r"(?:/([^\s?#]+))?")
 # arch-switch exits with it while declared packages are missing.
 MISSING_PACKAGES = 3
 
 
 def locked(lock: Path) -> tuple[str, str]:
-    """The locked revision of the nacre input, and its original ref."""
+    """The locked revision of the forma input, and its original ref."""
     if not lock.is_file():
         return "", ""
 
     try:
         data: dict[str, Any] = json.loads(lock.read_text())
         nodes: dict[str, Any] = data["nodes"]
-        name = nodes[data["root"]].get("inputs", {}).get("nacre")
+        name = nodes[data["root"]].get("inputs", {}).get("forma")
         node: dict[str, Any] = nodes.get(name, {}) if isinstance(name, str) else {}
         rev: str = node.get("locked", {}).get("rev", "")
         ref: str = node.get("original", {}).get("ref", "")
@@ -47,7 +47,7 @@ def describe(rev: str, ref: str) -> str:
 
 
 def target(text: str, match: re.Match[str], ref: str, old_rev: str) -> str | None:
-    """The flake text that pins the newest Nacre, or None when it is current.
+    """The flake text that pins the newest Forma, or None when it is current.
 
     A release pin moves to the newest tag; a branch pin keeps its URL and
     always refreshes its lock entry.
@@ -72,7 +72,7 @@ def upgrade_system(machine: Machine) -> int:
     update mode."""
     if not on_nixos():
         # The ISO bootstrap keeps the date that the base system came from.
-        if os.environ.get("NACRE_KEEP_SNAPSHOT"):
+        if os.environ.get("FORMA_KEEP_SNAPSHOT"):
             require_locked(machine)
         else:
             lock_before_upgrade(machine)
@@ -82,7 +82,7 @@ def upgrade_system(machine: Machine) -> int:
 
 
 def upgrade_self(machine: Machine, args: list[str]) -> int:
-    """Pin the newest Nacre, plan, ask, and switch."""
+    """Pin the newest Forma, plan, ask, and switch."""
     if args not in ([], ["--yes"]):
         raise Usage
 
@@ -95,9 +95,9 @@ def upgrade_self(machine: Machine, args: list[str]) -> int:
     interactive = sys.stdin.isatty()
     if not yes and not (
         interactive
-        and input("Apply this plan with nacre switch? [y/N] ").lower().startswith("y")
+        and input("Apply this plan with forma switch? [y/N] ").lower().startswith("y")
     ):
-        not_applied("nacre switch")
+        not_applied("forma switch")
         return 0
 
     status = deploy(machine, "switch")
@@ -109,13 +109,13 @@ def upgrade_self(machine: Machine, args: list[str]) -> int:
     if (
         not yes
         and interactive
-        and input("Run nacre upgrade system now? [y/N] ").lower().startswith("y")
+        and input("Run forma upgrade system now? [y/N] ").lower().startswith("y")
     ):
         return upgrade_system(machine)
 
     print(
         hints(
-            "Declared packages are missing; run nacre upgrade system to install them.",
+            "Declared packages are missing; run forma upgrade system to install them.",
             sys.stderr,
         ),
         file=sys.stderr,
@@ -125,7 +125,7 @@ def upgrade_self(machine: Machine, args: list[str]) -> int:
 
 
 def pin_newest(machine: Machine) -> None:
-    """Point the checkout's nacre input at the newest Nacre on its channel."""
+    """Point the checkout's forma input at the newest Forma on its channel."""
     flake_file = machine.flake / "flake.nix"
     lock_file = machine.flake / "flake.lock"
     original = flake_file.read_bytes()
@@ -133,14 +133,14 @@ def pin_newest(machine: Machine) -> None:
     matches = list(INPUT.finditer(text))
     if len(matches) != 1:
         raise Refusal(
-            f"{flake_file} must set the nacre input URL exactly once; found {len(matches)}"
+            f"{flake_file} must set the forma input URL exactly once; found {len(matches)}"
         )
 
     (match,) = matches
     source = SOURCE.fullmatch(match[2])
     if source is None:
         raise Refusal(
-            f"the nacre input is {match[2]!r}, not {releases.URL}[/<ref>]; "
+            f"the forma input is {match[2]!r}, not {releases.URL}[/<ref>]; "
             "update it yourself"
         )
 
@@ -148,18 +148,18 @@ def pin_newest(machine: Machine) -> None:
     old_rev, old_ref = locked(lock_file)
     new_text = target(text, match, ref, old_rev)
     if new_text is None:
-        print(f"Nacre is current: {describe(old_rev, ref)}", file=sys.stderr)
+        print(f"Forma is current: {describe(old_rev, ref)}", file=sys.stderr)
     else:
         refresh(machine, flake_file, lock_file, original, new_text)
         new_rev, new_ref = locked(lock_file)
         old, new = describe(old_rev, old_ref), describe(new_rev, new_ref)
-        print(f"Nacre: {pair(old, new, sys.stderr)}", file=sys.stderr)
+        print(f"Forma: {pair(old, new, sys.stderr)}", file=sys.stderr)
 
 
 def refresh(
     machine: Machine, flake_file: Path, lock_file: Path, old: bytes, new: str
 ) -> None:
-    """Write the new URL and update the nacre lock entry, or restore both files."""
+    """Write the new URL and update the forma lock entry, or restore both files."""
     lock_bytes = lock_file.read_bytes() if lock_file.exists() else None
     try:
         flake_file.write_bytes(new.encode())
@@ -169,7 +169,7 @@ def refresh(
                 *machine.log_format,
                 "flake",
                 "update",
-                "nacre",
+                "forma",
                 "--flake",
                 str(machine.flake),
                 *(["--verbose"] if machine.verbose else []),
@@ -178,7 +178,7 @@ def refresh(
         )
         if result.returncode != 0:
             raise Refusal(
-                f"nix flake update nacre failed with exit status {result.returncode}"
+                f"nix flake update forma failed with exit status {result.returncode}"
             )
     except BaseException:
         flake_file.write_bytes(old)

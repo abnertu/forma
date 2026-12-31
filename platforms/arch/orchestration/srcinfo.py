@@ -13,7 +13,7 @@ SRCINFO_FIELDS = re.compile(
     r"|(?:ck|md5|sha1|sha224|sha256|sha384|sha512|b2)sums)(?:_\w+)?"
     r"|pkgver|pkgrel|epoch|install|validpgpkeys"
 )
-# The checksum arrays of makepkg that Nacre verifies, in the order it picks
+# The checksum arrays of makepkg that Forma verifies, in the order it picks
 # one, with their hashlib names: b2sum prints the 64-byte BLAKE2b digest.
 CHECKSUMS = {
     "sha512": "sha512",

@@ -30,7 +30,7 @@ let
     [
       {
         assertion = badName name || !isReserved name;
-        message = "environment.etc.\"${name}\" names a path that another Nacre owner writes";
+        message = "environment.etc.\"${name}\" names a path that another Forma owner writes";
       }
     ]
     ++
@@ -49,7 +49,7 @@ let
   unitAssertions =
     lib.mapAttrsToList (name: unit: {
       assertion = !isReserved (unitPath name unit);
-      message = "systemd.units.\"${name}\" renders a path that another Nacre owner writes";
+      message = "systemd.units.\"${name}\" renders a path that another Forma owner writes";
     }) authoredUnits
     ++
       lib.mapAttrsToList

@@ -1,14 +1,14 @@
-# Nacre
+# Forma
 
 Declare an Arch Linux or NixOS machine in one typed Nix policy. Each deployment makes the system match the declaration, including removals.
 
-[![Validate](https://github.com/abnertu/nacre/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/abnertu/nacre/actions/workflows/validate.yml?query=branch%3Amain)
-[![Release](https://img.shields.io/github/v/release/abnertu/nacre)](https://github.com/abnertu/nacre/releases/latest)
+[![Validate](https://github.com/abnertu/forma/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/abnertu/forma/actions/workflows/validate.yml?query=branch%3Amain)
+[![Release](https://img.shields.io/github/v/release/abnertu/forma)](https://github.com/abnertu/forma/releases/latest)
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org/)
 
 ![Show the declared file and service, build, plan, switch, plan again and probe both](docs/assets/demo.gif)
 
-A commit declares one file and one service. `nacre build` builds that declaration, and `nacre switch` deploys it.
+A commit declares one file and one service. `forma build` builds that declaration, and `forma switch` deploys it.
 
 ![Revert the declaration, plan, switch, probe both and plan again](docs/assets/demo-withdraw.gif)
 
@@ -22,7 +22,7 @@ Dependencies were cached, and the base packages were installed before the record
 - One typed policy describes an Arch Linux or NixOS machine. Other distributions are out of scope.
 - [Nix](https://nixos.org/) validates the policy and builds a fixed deployment with its [Home Manager](https://github.com/nix-community/home-manager) generation.
 - On Arch, adapters converge packages, files, units, accounts and settings. Then that exact home activates.
-- A removed declaration returns its resource to the state before Nacre.
+- A removed declaration returns its resource to the state before Forma.
 - Machine policy lives in a separate flake. Credentials and mutable application data stay outside Git and the Nix store.
 
 The `minimal`, `runner` and `workstation` roles give the baselines. NixOS runs the `minimal` and `workstation` roles.
@@ -36,7 +36,7 @@ The `workstation` role: Hyprland with the Noctalia shell.
 Install with this command:
 
 ```bash
-bash <(curl -fsSL https://github.com/abnertu/nacre/releases/latest/download/install.sh)
+bash <(curl -fsSL https://github.com/abnertu/forma/releases/latest/download/install.sh)
 ```
 
 The script needs `x86_64` hardware and an Arch Linux live ISO or an installed Arch system.
@@ -45,16 +45,16 @@ On NixOS, follow [NixOS](docs/nixos.md) instead.
 
 ## Usage
 
-Edit the machine flake in `~/.config/nacre`. Then deploy the change:
+Edit the machine flake in `~/.config/forma`. Then deploy the change:
 
 ```bash
-nacre plan    # list each change; change nothing
-nacre switch  # build the deployment, converge the system, activate the home
+forma plan    # list each change; change nothing
+forma switch  # build the deployment, converge the system, activate the home
 ```
 
-A routine switch installs no package. Run `nacre upgrade system` to install and upgrade packages.
+A routine switch installs no package. Run `forma upgrade system` to install and upgrade packages.
 To withdraw a resource, remove its declaration and switch again.
-`nacre status` and `nacre checkhealth` report the state of the machine.
+`forma status` and `forma checkhealth` report the state of the machine.
 [Operation](docs/operation.md) describes each command, failures and recovery.
 
 ## Documentation
@@ -81,4 +81,4 @@ The [option](docs/reference/options.md), [CLI](docs/reference/cli.md) and [packa
 
 Copyright (C) 2026 abner.
 
-Nacre is free software under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE).
+Forma is free software under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE).

@@ -1,4 +1,4 @@
-# Nacre's default terminal. Noctalia writes themes/noctalia and its hook
+# Forma's default terminal. Noctalia writes themes/noctalia and its hook
 # reloads every running window, since this file already selects that theme.
 theme = noctalia
 

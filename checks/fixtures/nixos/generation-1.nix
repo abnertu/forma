@@ -21,11 +21,11 @@
   systemd.units."cups.socket".package = "cups";
   systemd.services.cups = {
     overrideStrategy = "asDropin";
-    serviceConfig.Environment = "NACRE_DROPIN=1";
+    serviceConfig.Environment = "FORMA_DROPIN=1";
   };
-  environment.etc."nacre-fixture/text.conf".text = "generation = 1\n";
-  environment.etc."nacre-fixture/source.conf".source = ./source.conf;
-  environment.etc."nacre-fixture/link".target = "/run/current-system";
+  environment.etc."forma-fixture/text.conf".text = "generation = 1\n";
+  environment.etc."forma-fixture/source.conf".source = ./source.conf;
+  environment.etc."forma-fixture/link".target = "/run/current-system";
   boot.kernel.sysctl."vm.swappiness" = 13;
   boot.kernelModules = lib.mkDefault [ "dummy" ];
   console.keymap = "de";

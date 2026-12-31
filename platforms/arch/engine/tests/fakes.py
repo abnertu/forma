@@ -177,7 +177,7 @@ class Machine:
         self.adapter(manifest).purge()
 
     def native_state(self):
-        """What the host runs and holds, without the records of Nacre."""
+        """What the host runs and holds, without the records of Forma."""
         etc = self.root / "etc"
 
         return {

@@ -20,7 +20,7 @@
 let
   inherit (pkgs) lib;
   # The CLI's pending-work reader, for the marker contract of the adapters.
-  commonSource = ../../lib/cli/nacre/nacre/common.py;
+  commonSource = ../../lib/cli/forma/forma/common.py;
   llamaSwap = import ../../modules/ai/llama-swap.nix { inherit inputs pkgs; };
   grubParameters = [
     "fbcon=nodefer"

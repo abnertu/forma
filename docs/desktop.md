@@ -27,12 +27,12 @@ desktop.sessionLock = {
 };
 ```
 
-- `enable` is `true` by default. Set it to `false` to start an open session. Then restart the session, because the running one still refers to the removed lock. Do the same after `nacre uninstall`.
+- `enable` is `true` by default. Set it to `false` to start an open session. Then restart the session, because the running one still refers to the removed lock. Do the same after `forma uninstall`.
 - `idleTimeout` also locks after that number of seconds without input. The default is `null`, which never locks an idle session.
 - `appearance.followTheme` takes the colors from the current Noctalia theme. A theme change shows at the next lock. The warning color, which also marks Caps Lock, stays the same.
 - `appearance` sets the colors, the wallpaper, the clock and the status lines. A color that you set wins over the theme. The text uses `desktop.fonts.interface`.
 - `appearance.show.remote` shows a connected Moonlight client. If you changed the port in Sunshine, set `programs.sunshine.port` to the same number.
-- `configFile` replaces the whole look with your own hyprlock configuration. Use absolute paths in it. Nacre still sets the PAM service.
+- `configFile` replaces the whole look with your own hyprlock configuration. Use absolute paths in it. Forma still sets the PAM service.
 
 The [option reference](reference/options.md) lists each option.
 
@@ -67,21 +67,21 @@ gnome-keyring keeps the secrets of the applications and the Git credentials. The
 - Remmina, pgAdmin and the NetworkManager applet can save passwords in the keyring.
 - To use another Secret Service, such as KeePassXC, set `services.gnomeKeyring.enable = false;`.
 
-`nacre checkhealth` reports a locked keyring and another Secret Service. If the keyring has an old password, install Seahorse and change the password of the `Login` keyring to your login password. If you do not know the old password, its secrets are lost. Then move `~/.local/share/keyrings` away and restart the session.
+`forma checkhealth` reports a locked keyring and another Secret Service. If the keyring has an old password, install Seahorse and change the password of the `Login` keyring to your login password. If you do not know the old password, its secrets are lost. Then move `~/.local/share/keyrings` away and restart the session.
 
 ### Patched gnome-keyring
 
-gnome-keyring can abort when a program calls it for the first time. The keyring then stays locked until you lock and unlock the session. Until upstream fixes this, Nacre has a patch, which is off by default:
+gnome-keyring can abort when a program calls it for the first time. The keyring then stays locked until you lock and unlock the session. Until upstream fixes this, Forma has a patch, which is off by default:
 
 ```nix
 services.gnomeKeyring.patch = true;
 ```
 
-On Arch, `nacre upgrade system` compiles the package, as it does for [the patched Noctalia](#patched-noctalia). These points differ:
+On Arch, `forma upgrade system` compiles the package, as it does for [the patched Noctalia](#patched-noctalia). These points differ:
 
 - The running keyring stays open, and the patched one starts with the next session. Log out and in, or restart the machine.
-- The package follows Arch through the daily update of Nacre. To get a new release, run `nacre upgrade self`, then `nacre upgrade system`.
-- A direct `pacman -Syu` can install a newer package of Arch over it. `nacre switch` then stops. Run `nacre upgrade self` and `nacre upgrade system`, or turn the option off.
+- The package follows Arch through the daily update of Forma. To get a new release, run `forma upgrade self`, then `forma upgrade system`.
+- A direct `pacman -Syu` can install a newer package of Arch over it. `forma switch` then stops. Run `forma upgrade self` and `forma upgrade system`, or turn the option off.
 
 ### Git credentials
 
@@ -91,19 +91,19 @@ On Arch, `nacre upgrade system` compiles the package, as it does for [the patche
 | --- | --- | --- |
 | `gnome-keyring` | The keyring of the deployment user | On a desktop with the keyring |
 | `pass` | Pass, encrypted with GPG | With `programs.pass.enable`, without the keyring |
-| `none` | Nacre writes no credential setting | Otherwise |
+| `none` | Forma writes no credential setting | Otherwise |
 
 The option applies to accounts with the `dev` profile. Other accounts than the deployment user use Pass or nothing, because nothing opens their keyring. Your own Git settings win. A helper in `~/.gitconfig` runs in addition; set the option to `none` to use only that helper.
 
-A new store starts empty, so sign in once for each host. Set `programs.pass.enable = true;` to install Pass. Nacre never changes `~/.password-store` or `~/.gnupg`.
+A new store starts empty, so sign in once for each host. Set `programs.pass.enable = true;` to install Pass. Forma never changes `~/.password-store` or `~/.gnupg`.
 
 ## Zen Browser and Bitwarden
 
-Zen Browser installs the Bitwarden extension at its next start, for each account and profile. Nacre writes a policy for this and never reads the vault. A Bitwarden extension that you installed yourself stays.
+Zen Browser installs the Bitwarden extension at its next start, for each account and profile. Forma writes a policy for this and never reads the vault. A Bitwarden extension that you installed yourself stays.
 
 - To leave Bitwarden to yourself, set `programs.bitwarden.enable = false;`. An installed extension stays until you remove it in the browser.
 - To add policies, set `programs.zenBrowser.policies`. `about:policies` in the browser shows the active policies.
-- Nacre owns `/etc/zen/policies/policies.json`. If you have this file, move its policies to the option.
+- Forma owns `/etc/zen/policies/policies.json`. If you have this file, move its policies to the option.
 
 ## Themes
 
@@ -124,7 +124,7 @@ Select templates in reviewed [Noctalia preferences](#noctalia-preferences). The 
 
 fcitx5 uses read-only declarations under `workstation.fcitx5`. Change input methods and global options in the home configuration, then switch. The fcitx5 GUI cannot save them. Declare only non-default values. Learned phrases stay writable under `~/.local/share/fcitx5`. An existing configuration directory blocks activation. Move it aside deliberately.
 
-Vesktop writes its own settings. Nacre seeds a writable default for each missing JSON file. Existing settings stay intact during activation. Use Vesktop to change its preferences.
+Vesktop writes its own settings. Forma seeds a writable default for each missing JSON file. Existing settings stay intact during activation. Use Vesktop to change its preferences.
 
 Set `programs.sunshine.desktopOnly = true;` to offer only Desktop to Moonlight.
 Sunshine keeps its native configuration, credentials, and paired devices.
@@ -155,14 +155,14 @@ A running program changes its font after a restart.
 ## Windows applications
 
 Set `programs.wine.enable = true;` in the machine configuration to include Wine and Winetricks.
-On Arch, run `nacre upgrade system` to install them.
-On NixOS, run `nacre switch` to install them.
+On Arch, run `forma upgrade system` to install them.
+On NixOS, run `forma switch` to install them.
 
 ### WinBoat
 
 Enable the desktop, KVM, and Podman before you set `programs.winboat.enable = true;`.
-On Arch, run `nacre upgrade system` if you also enabled the desktop, KVM, or Podman.
-Otherwise, run `nacre switch`.
+On Arch, run `forma upgrade system` if you also enabled the desktop, KVM, or Podman.
+Otherwise, run `forma switch`.
 Home Manager installs WinBoat into every home, on Arch and on NixOS, because a Nix overlay patches it.
 Open WinBoat from the application menu.
 Select Podman in the [WinBoat setup](https://www.winboat.app/).
@@ -170,7 +170,7 @@ Keep USB passthrough disabled with Podman.
 Choose a new directory for Windows data.
 Install Windows through WinBoat.
 Setup uses the Windows equivalent of the host time zone when a mapping exists.
-WinBoat updates the guest server once after a Nacre WinBoat update.
+WinBoat updates the guest server once after a Forma WinBoat update.
 The guest server makes Windows read its virtual clock as UTC.
 It also gives each RemoteApp session the host time zone.
 The setting takes effect at the next Windows start.
@@ -181,7 +181,7 @@ Start installed apps from WinBoat.
 WinBoat uses its bundled FreeRDP client to show Windows apps in Hyprland.
 The client redirects host cameras to Windows through RDP, because Podman has no USB passthrough.
 Windows sees each host camera as a remote camera.
-WinBoat comes from Nix, as an exception to the native rule for GUI packages. Nacre patches WinBoat and its FreeRDP client through a Nix overlay.
+WinBoat comes from Nix, as an exception to the native rule for GUI packages. Forma patches WinBoat and its FreeRDP client through a Nix overlay.
 Use Hyprland's window controls to move floating RemoteApp windows.
 Drag floating RemoteApp windows between workspaces in Overview.
 Use the host input method in standalone RemoteApp windows.
@@ -193,8 +193,8 @@ Without such an application, the taskbar shows the class as the name and a gener
 A desktop entry with that exact `StartupWMClass` sets the name and icon of the RemoteApp.
 The entry must be visible, without `NoDisplay`.
 If apps fail to open after initial setup, restart Windows from its desktop.
-WinBoat manages its Windows data outside Nacre.
-Nacre declares only the [guest apps and registry values](#winboat-guest-apps) of a new installation.
+WinBoat manages its Windows data outside Forma.
+Forma declares only the [guest apps and registry values](#winboat-guest-apps) of a new installation.
 
 To reinstall the Windows guest:
 
@@ -310,16 +310,16 @@ The log names its path. Delete it after that process ends.
 
 When Windows can open the shared home directory, the provisioner copies the result to the host.
 The copy is `~/.local/state/nix-config/winboat/result.json`.
-Nacre gives the directory mode 0700, so other host accounts cannot open it.
+Forma gives the directory mode 0700, so other host accounts cannot open it.
 The provisioner removes the copy when it starts, and writes a new copy when it ends.
 The copy then stays, also after you remove the guest.
-`nacre checkhealth` shows the date of the copy and reports these problems from it:
+`forma checkhealth` shows the date of the copy and reports these problems from it:
 
 - An app or a registry value with the status `failed`.
 - A manifest that the provisioner refused.
 - A clock warning.
-- A copy that `nacre checkhealth` refused, because its form is unexpected. Each program in the guest can write the copy.
-- A copy in a directory that other accounts can write. Run `nacre switch` to correct the mode.
+- A copy that `forma checkhealth` refused, because its form is unexpected. Each program in the guest can write the copy.
+- A copy in a directory that other accounts can write. Run `forma switch` to correct the mode.
 
 It names only the apps and registry values that the installed WinBoat declares. It counts the others.
 It also names each app and registry value that you declared after the installation, which is no problem.
@@ -335,9 +335,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\OEM\nix-config\provis
 
 ## Noctalia preferences
 
-Nacre projects public Noctalia defaults into the managed home. The `noctalia-config` home module owns this file. A reviewed snapshot in the machine flake overrides the defaults.
+Forma projects public Noctalia defaults into the managed home. The `noctalia-config` home module owns this file. A reviewed snapshot in the machine flake overrides the defaults.
 
-Keep reviewed changes in `homes/<user>/noctalia/config.toml` in the machine flake. The usual machine checkout is `~/.config/nacre`. Machine values override matching default keys. Tables merge recursively. Lists replace the default list. Keep credentials and personal data outside the flake.
+Keep reviewed changes in `homes/<user>/noctalia/config.toml` in the machine flake. The usual machine checkout is `~/.config/forma`. Machine values override matching default keys. Tables merge recursively. Lists replace the default list. Keep credentials and personal data outside the flake.
 
 To begin, track an empty snapshot:
 
@@ -359,43 +359,43 @@ Select only reviewed preferences. Noctalia storage, includes, hooks and credenti
 ### Capture Noctalia preferences
 
 ```bash
-nacre noctalia capture --dry-run
-nacre noctalia capture
+forma noctalia capture --dry-run
+forma noctalia capture
 ```
 
 Capture does these steps:
 
 1. Exports effective preferences.
-2. Filters the sections that Nacre can capture.
-3. Keeps values that differ from Nacre's defaults.
+2. Filters the sections that Forma can capture.
+3. Keeps values that differ from Forma's defaults.
 4. Validates the merged preferences.
 5. Replaces the selected, tracked snapshot atomically if it changed.
 
 Validation warnings stop capture. Capture does not stage, commit or push. Before you commit, examine labels and paths for personal information.
 
-`noctalia-config capture --check` compares live preferences with the merged declaration. It reports changed sections without values. Exit 3 means drift. `nacre checkhealth` runs this comparison for managed preferences, including homes that use defaults alone.
+`noctalia-config capture --check` compares live preferences with the merged declaration. It reports changed sections without values. Exit 3 means drift. `forma checkhealth` runs this comparison for managed preferences, including homes that use defaults alone.
 
 ### Deploy Noctalia preferences
 
 ```bash
-nacre noctalia deploy --dry-run
-nacre noctalia deploy
+forma noctalia deploy --dry-run
+forma noctalia deploy
 ```
 
-Deploy builds and activates the selected home. Then it verifies declared Noctalia values. On Arch, this command does not converge Arch state. Nacre supplies the machine checkout as `--repo` and forwards input overrides.
+Deploy builds and activates the selected home. Then it verifies declared Noctalia values. On Arch, this command does not converge Arch state. Forma supplies the machine checkout as `--repo` and forwards input overrides.
 
 On NixOS, the home is part of the system generation. Deploy builds the system and switches to it, as `nixos-rebuild switch` does:
 
 - The switch asks for sudo.
-- The switch also deploys every other pending change of the checkout. Run `nacre plan` first to list them.
+- The switch also deploys every other pending change of the checkout. Run `forma plan` first to list them.
 - A failed switch restores the GUI overrides. A system generation that the switch already set stays.
-- A successful switch becomes the last switch in `nacre status` and `nacre checkhealth`. This also applies when the verification after it fails.
+- A successful switch becomes the last switch in `forma status` and `forma checkhealth`. This also applies when the verification after it fails.
 
 Conflicting GUI overrides stop deployment. To replace owned overrides deliberately, stop the shell first:
 
 ```bash
 systemctl --user stop noctalia.service
-nacre noctalia deploy --replace-overrides
+forma noctalia deploy --replace-overrides
 systemctl --user start noctalia.service
 ```
 
@@ -406,7 +406,7 @@ Replacement clears only conflicting declared keys. GUI values beside those keys 
 An interrupted replacement leaves receipts and backups under `~/.local/state/nix-config/noctalia-config/`. Keep them. Stop Noctalia, then run:
 
 ```bash
-nacre noctalia deploy --recover
+forma noctalia deploy --recover
 ```
 
 Recovery restores content only if the current state matches the recorded transition. Resolve concurrent edits manually.
@@ -414,7 +414,7 @@ Recovery restores content only if the current state matches the recorded transit
 ## Patched Noctalia
 
 Upstream Noctalia lists every Hyprland client in its taskbar and workspaces.
-The Noctalia of Nacre behaves as follows:
+The Noctalia of Forma behaves as follows:
 
 - A taskbar click focuses a window that Hyprland names by its stableId instead of its address.
 - A client that Hyprland reports as `hidden` adds no taskbar entry and does not occupy its workspace.
@@ -434,22 +434,22 @@ Limits:
 
 `desktop.noctalia.patch` is on by default. Set it to `false` to use the unpatched package.
 
-On Arch, `nacre upgrade system` builds the patched package with `makepkg` after the repository transaction. It runs the upstream tests first.
+On Arch, `forma upgrade system` builds the patched package with `makepkg` after the repository transaction. It runs the upstream tests first.
 In the release test of v0.30.0, a first deployment with this build took 1593 s on a virtual machine with four CPUs.
 The build follows the repository package: it adds a revision, such as `5.8.0-1.1` for `5.8.0-1`.
 Then pacman installs it, and the shell restarts.
 A failed build or test installs nothing.
 A build that does not start puts the repository package back, and the upgrade stops.
 The repository upgrade holds `noctalia` while the option is on.
-A routine `nacre switch` stops with exit 3 while the declared build is not installed. `nacre plan` lists the build.
-When you turn the option off, the next `nacre upgrade system` installs the repository package again.
-Without the desktop, it removes the package if Nacre installed it and no other package needs it. Otherwise it restores the repository package. `nacre uninstall` does the same.
-To keep a build installed but unmanaged, set `desktop.noctalia.patch = false`. Then run `nacre forget patchedpackage:noctalia` before the next `nacre upgrade system`.
-`nacre checkhealth` warns when the installed build differs from the declaration. It also warns when the repository release moved on. Then adopt a Nacre that follows the new release, or turn the option off.
-It also warns when the repository holds an older release than the build follows, as after an archive date that lags. Then run `nacre upgrade system` again when the repository has that release.
-A build that no longer starts after a library upgrade is rebuilt by the next `nacre upgrade system`.
+A routine `forma switch` stops with exit 3 while the declared build is not installed. `forma plan` lists the build.
+When you turn the option off, the next `forma upgrade system` installs the repository package again.
+Without the desktop, it removes the package if Forma installed it and no other package needs it. Otherwise it restores the repository package. `forma uninstall` does the same.
+To keep a build installed but unmanaged, set `desktop.noctalia.patch = false`. Then run `forma forget patchedpackage:noctalia` before the next `forma upgrade system`.
+`forma checkhealth` warns when the installed build differs from the declaration. It also warns when the repository release moved on. Then adopt a Forma that follows the new release, or turn the option off.
+It also warns when the repository holds an older release than the build follows, as after an archive date that lags. Then run `forma upgrade system` again when the repository has that release.
+A build that no longer starts after a library upgrade is rebuilt by the next `forma upgrade system`.
 
-Nacre pins the Noctalia source of the version that the patches target.
+Forma pins the Noctalia source of the version that the patches target.
 On NixOS, the Noctalia package of the overlay builds the patched source with the nixpkgs recipe.
 The pin can be older than the Noctalia of `nixpkgs-unstable`, until the patches fit the newer release.
 
@@ -470,12 +470,12 @@ The watcher PID must belong to Noctalia. A shell restart must recover the tray w
 
 ## Live development
 
-Home Manager projects Nacre’s bundled Hyprland configuration into `~/.config/hypr`. It projects the pinned `nvim-config` input into `~/.config/nvim`. Projection does not overwrite a Git worktree or a backup directory.
+Home Manager projects Forma’s bundled Hyprland configuration into `~/.config/hypr`. It projects the pinned `nvim-config` input into `~/.config/nvim`. Projection does not overwrite a Git worktree or a backup directory.
 
 To use another published source, add it as a machine flake input. Set `sources.hyprland` to that input.
 
 ```nix
-outputs = { nacre, ... }@inputs: nacre.lib.mkFlake {
+outputs = { forma, ... }@inputs: forma.lib.mkFlake {
   modules = [
     ./configuration.nix
     { users.users.alice.sources.hyprland = inputs.my-hypr; }
@@ -488,11 +488,11 @@ Use `sources.neovim` for Neovim. For edits without a rebuild, choose absolute lo
 ```nix
 users.users.alice.development = {
   neovimPath = "/home/alice/src/orbitvim";
-  hyprlandPath = "/home/alice/src/nacre/modules/hyprland/config";
+  hyprlandPath = "/home/alice/src/forma/modules/hyprland/config";
 };
 ```
 
-Home Manager links the Neovim worktree directly. For Hyprland, it links top-level source entries into a regular config directory. Point `hyprlandPath` at a checkout with Nacre's bundled layout. For Nacre development, use the checkout's `modules/hyprland/config` directory. Edit `hyprland.lua` in the checkout. The deployed entry point loads it through `hyprland-source.lua`.
+Home Manager links the Neovim worktree directly. For Hyprland, it links top-level source entries into a regular config directory. Point `hyprlandPath` at a checkout with Forma's bundled layout. For Forma development, use the checkout's `modules/hyprland/config` directory. Edit `hyprland.lua` in the checkout. The deployed entry point loads it through `hyprland-source.lua`.
 
 Keep `noctalia.lua` and `noctalia.conf` in the runtime directory. Home Manager excludes these two names from published sources.
 
@@ -502,24 +502,24 @@ Keep `noctalia.lua` and `noctalia.conf` in the runtime directory. Home Manager e
 
 ```nix
 users.users.alice.development.links = {
-  ".p10k.zsh" = "/home/alice/src/nacre/files/home/.p10k.zsh";
+  ".p10k.zsh" = "/home/alice/src/forma/files/home/.p10k.zsh";
   ".config/ghostty" = "/home/alice/src/dotfiles/ghostty";
 };
 ```
 
-A link replaces the declared source of its target, or adds the target. Use it for files that Nacre or the machine flake declares, and for new files. Evaluation rejects these links:
+A link replaces the declared source of its target, or adds the target. Use it for files that Forma or the machine flake declares, and for new files. Evaluation rejects these links:
 
 - A key that overlaps `.config/nvim`, `.config/hypr`, `.claude/skills` or `.agents/skills`. Use the feature's own path for these.
 - A directory that holds another declared home file.
 - A file that the machine declares with `home.file` under an XDG directory, such as `home.file.".config/x"`. Declare it with `xdg.configFile` instead.
 
-Activation stops when the source of a link is missing. `nacre checkhealth` counts the active development links and warns about each missing source.
+Activation stops when the source of a link is missing. `forma checkhealth` counts the active development links and warns about each missing source.
 
 Hyprland watches Lua modules loaded by its configuration. Use `hyprctl reload` if your editor replaces a file without triggering a reload. Set the development path to `null` to restore the published or bundled source.
 
 ## Hyprland configuration
 
-Nacre validates the bundled configuration with Hyprland 0.57 on Arch and NixOS. Find its entry point at [hyprland.lua](../modules/hyprland/config/hyprland.lua).
+Forma validates the bundled configuration with Hyprland 0.57 on Arch and NixOS. Find its entry point at [hyprland.lua](../modules/hyprland/config/hyprland.lua).
 
 | Change | Directory under `modules/hyprland/config` |
 | --- | --- |

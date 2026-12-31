@@ -130,7 +130,7 @@ class Prepare:
             )
 
         if any(found == name for _, found in self.connections()):
-            raise Failure(f"connection {name} already exists; Nacre adopts it as it is")
+            raise Failure(f"connection {name} already exists; Forma adopts it as it is")
 
         if os.path.lexists(self.path):
             raise Failure(
@@ -290,7 +290,7 @@ class Prepare:
 
         print(
             f"created hotspot connection {self.hotspot['connection']}; "
-            "run `nacre switch` to adopt and start it"
+            "run `forma switch` to adopt and start it"
         )
 
 
@@ -325,7 +325,7 @@ def main(argv: list[str]) -> int:
             )
 
         if config["requireRoot"] and os.geteuid() != 0:
-            raise Failure("run hotspot-prepare as root: nacre hotspot prepare")
+            raise Failure("run hotspot-prepare as root: forma hotspot prepare")
 
         Prepare(config, hotspot).create()
 

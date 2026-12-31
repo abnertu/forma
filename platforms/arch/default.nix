@@ -109,7 +109,7 @@ in
   apps.${system} =
     common.apps {
       inherit deployment;
-      nacreDescription = "Install, plan, switch and inspect this machine";
+      formaDescription = "Install, plan, switch and inspect this machine";
       deploymentDescription = "Build and activate ${deploymentName}";
     }
     // {

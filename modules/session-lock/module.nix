@@ -78,7 +78,7 @@ in
       type = types.nullOr flakePath;
       default = null;
       example = lib.literalExpression "./hyprlock.conf";
-      description = "hyprlock configuration that replaces the generated look. Nacre still sets the PAM service. The options under `appearance` then have no effect.";
+      description = "hyprlock configuration that replaces the generated look. Forma still sets the PAM service. The options under `appearance` then have no effect.";
     };
     appearance = {
       followTheme = mkOption {

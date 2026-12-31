@@ -32,7 +32,7 @@ def status(machine: Machine) -> int:
         when, switched = last
         field("Last switch", f"{when} from {switched}")
     else:
-        unrecorded = styled("not recorded by nacre", Style.ATTENTION, sys.stdout)
+        unrecorded = styled("not recorded by forma", Style.ATTENTION, sys.stdout)
         field("Last switch", unrecorded)
 
     current = current_generation()
@@ -72,11 +72,11 @@ def changes(since: str | None) -> int:
 
 
 def last_update() -> str:
-    """The start time of the last update that nacre recorded."""
+    """The start time of the last update that forma recorded."""
     record = record_path("updates")
     starts = record.read_text().split() if record.is_file() else []
     if not starts:
-        raise Refusal("no update recorded by nacre yet; pass --since TIME")
+        raise Refusal("no update recorded by forma yet; pass --since TIME")
 
     return starts[-1]
 

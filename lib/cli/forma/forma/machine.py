@@ -16,11 +16,11 @@ from .highlight import decorated
 
 
 def find_flake(explicit: str | None) -> Path | None:
-    """The checkout: `explicit`, else ~/.config/nacre."""
+    """The checkout: `explicit`, else ~/.config/forma."""
     if explicit:
         return Path(explicit)
 
-    candidate = config_home() / "nacre"
+    candidate = config_home() / "forma"
 
     return candidate if (candidate / "flake.nix").is_file() else None
 
@@ -37,7 +37,7 @@ def deployment_root() -> Path | None:
     if not runtime:
         return None
 
-    directory = Path(runtime) / "nacre"
+    directory = Path(runtime) / "forma"
     try:
         directory.mkdir(exist_ok=True)
     except OSError:
@@ -80,7 +80,7 @@ class Machine:
             "--print-build-logs",
             *(
                 ["--no-update-lock-file"]
-                if os.environ.get("NACRE_NO_UPDATE_LOCK_FILE") == "1"
+                if os.environ.get("FORMA_NO_UPDATE_LOCK_FILE") == "1"
                 else []
             ),
             *(["--verbose"] if verbose else []),
@@ -154,8 +154,8 @@ class Machine:
 
 
 def record_path(name: str) -> Path:
-    """Where nacre keeps its record `name`."""
-    return state_home() / "nacre" / name
+    """Where forma keeps its record `name`."""
+    return state_home() / "forma" / name
 
 
 def append_record(name: str, line: str) -> None:

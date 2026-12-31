@@ -4,7 +4,7 @@ pkgname=fdupes
 pkgver=0.0.1
 pkgrel=1
 epoch=1
-pkgdesc='Nacre container fixture: a patched fdupes'
+pkgdesc='Forma container fixture: a patched fdupes'
 arch=('x86_64')
 license=('MIT')
 source=()
@@ -15,8 +15,8 @@ check() {
 
 package() {
   install -d "$pkgdir/usr/bin"
-  printf '#!/bin/sh\necho "fdupes v%s (Nacre fixture)"\n' "$pkgver" >"$pkgdir/usr/bin/nacre-fdupes"
-  chmod 755 "$pkgdir/usr/bin/nacre-fdupes"
-  printf '%s\n' nacre-fixture-1 >nix-config-source
+  printf '#!/bin/sh\necho "fdupes v%s (Forma fixture)"\n' "$pkgver" >"$pkgdir/usr/bin/forma-fdupes"
+  chmod 755 "$pkgdir/usr/bin/forma-fdupes"
+  printf '%s\n' forma-fixture-1 >nix-config-source
   install -Dm 644 nix-config-source "$pkgdir/usr/share/fdupes/nix-config-source"
 }

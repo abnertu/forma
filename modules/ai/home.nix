@@ -4,14 +4,14 @@
   pkgs,
   inputs,
   config,
-  nacreConfig,
+  formaConfig,
   user,
   ...
 }:
 let
   feature = import ./default.nix {
     inherit lib;
-    config = nacreConfig.ai.resolved;
+    config = formaConfig.ai.resolved;
     skillSources = {
       inherit (inputs)
         matt-pocock-skills

@@ -1,6 +1,6 @@
 # systemd.units and the typed systemd.services, .timers, .sockets and .paths:
 # system units that the core adapter writes, enables, restarts and withdraws.
-# A unit without content is a packaged unit that Nacre only enables and keeps
+# A unit without content is a packaged unit that Forma only enables and keeps
 # running.
 { config, lib, ... }:
 let
@@ -16,12 +16,12 @@ let
     enable = mkOption {
       type = types.bool;
       default = true;
-      description = "Whether Nacre manages this unit. A disabled unit is withdrawn like a removed one.";
+      description = "Whether Forma manages this unit. A disabled unit is withdrawn like a removed one.";
     };
     wantedBy = mkOption {
       type = types.listOf types.str;
       default = [ ];
-      description = "Targets that want an authored unit. Nacre enables and starts an authored unit only when this is set.";
+      description = "Targets that want an authored unit. Forma enables and starts an authored unit only when this is set.";
     };
     package = mkOption {
       type = types.nullOr (types.strMatching "[a-zA-Z0-9@._+][a-zA-Z0-9@._+-]*");
@@ -77,7 +77,7 @@ let
     adopt = mkOption {
       type = types.bool;
       default = false;
-      description = "Whether Nacre replaces an existing unit file that differs and that it does not record. Nacre saves the original.";
+      description = "Whether Forma replaces an existing unit file that differs and that it does not record. Forma saves the original.";
     };
   };
   # A disabled entry has no file to read. An assertion reports an unknown name.
@@ -234,7 +234,7 @@ in
               text = mkOption {
                 type = types.nullOr types.str;
                 default = null;
-                description = "Unit file content. Without it, Nacre enables and starts the packaged unit.";
+                description = "Unit file content. Without it, Forma enables and starts the packaged unit.";
               };
             };
             config = {

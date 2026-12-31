@@ -1,5 +1,5 @@
 # A machine home module that reads the machine and the account.
-{ nacreConfig, user, ... }:
+{ formaConfig, user, ... }:
 {
-  home.file."nacre-identity".text = "${user.description}@${nacreConfig.networking.hostname.name}\n";
+  home.file."forma-identity".text = "${user.description}@${formaConfig.networking.hostname.name}\n";
 }

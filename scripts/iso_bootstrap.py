@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 
 from rules import NAME, SNAPSHOT, newest_snapshot, valid_date
 
-# scripts/install.sh reads this state and runs nacre-continue
+# scripts/install.sh reads this state and runs forma-continue
 # (bootstrap_state and continue_command).
 STATE = Path("/var/lib/nix-config/bootstrap")
 MIRRORLIST = Path("/etc/pacman.d/mirrorlist")
@@ -328,13 +328,13 @@ def rank_mirrors() -> None:
 def installation_snapshot() -> str:
     """The archive date of the base and of the first deployment: yesterday.
 
-    The VM test sets NACRE_TEST_SNAPSHOT to a locked date, so that its result
+    The VM test sets FORMA_TEST_SNAPSHOT to a locked date, so that its result
     changes only with a commit.
     """
     newest = newest_snapshot()
-    date = os.environ.get("NACRE_TEST_SNAPSHOT", newest)
+    date = os.environ.get("FORMA_TEST_SNAPSHOT", newest)
     if not valid_date(date) or date > newest:
-        raise BootstrapError(f"NACRE_TEST_SNAPSHOT needs a date up to {newest}")
+        raise BootstrapError(f"FORMA_TEST_SNAPSHOT needs a date up to {newest}")
 
     return date
 
@@ -394,7 +394,7 @@ def provision(disk: str, sequence: int, request: Request, archive: Path) -> None
         root.rmdir()
 
     print(f"Arch is ready. Reboot from {disk} and sign in as {request.user}.")
-    print("Run nacre-continue to finish the workstation.")
+    print("Run forma-continue to finish the workstation.")
 
 
 def configure_base(root: Path, request: Request, archive: Path) -> None:
@@ -452,7 +452,7 @@ def write_handoff(root: Path, request: Request, archive: Path) -> None:
     with zipfile.ZipFile(archive) as bundle:
         (state / "install.sh").write_bytes(bundle.read("installed.sh"))
 
-    command = root / "usr/local/bin/nacre-continue"
+    command = root / "usr/local/bin/forma-continue"
     command.parent.mkdir(parents=True, exist_ok=True)
     command.write_text(
         f'#!/bin/sh\nexec /usr/bin/python3 {STATE}/launcher.pyz --continue "$@"\n'
@@ -462,7 +462,7 @@ def write_handoff(root: Path, request: Request, archive: Path) -> None:
     message.write_text(
         f'if [ "$(id -un)" = {shlex.quote(request.user)} ] && [ -t 0 ] && '
         f"[ ! -f {STATE}/completed ]; then\n"
-        "    printf '%s\\n' 'Run nacre-continue to finish this installation.'\nfi\n"
+        "    printf '%s\\n' 'Run forma-continue to finish this installation.'\nfi\n"
     )
 
 
@@ -596,7 +596,7 @@ def resume() -> None:
 
 
 def restore_mirrorlist() -> None:
-    """Put the live mirrorlist back once, before Nacre adopts it as the original."""
+    """Put the live mirrorlist back once, before Forma adopts it as the original."""
     if SAVED_MIRRORLIST.is_file():
         run("sudo", "install", "-m", "0644", SAVED_MIRRORLIST, MIRRORLIST)
         run("sudo", "rm", "--", SAVED_MIRRORLIST)
@@ -605,7 +605,7 @@ def restore_mirrorlist() -> None:
 def require_running_kernel() -> None:
     if not (Path("/usr/lib/modules") / os.uname().release).is_dir():
         raise BootstrapError(
-            "reboot into the installed kernel, then run nacre-continue again"
+            "reboot into the installed kernel, then run forma-continue again"
         )
 
 
@@ -621,7 +621,7 @@ def new_machine(machine: Path, request: Request, launcher: list[str], ref: str) 
             target,
             "install",
             "--checkout-only",
-            "--nacre-input",
+            "--forma-input",
             ref,
             "--yes",
             "--user",
@@ -643,7 +643,7 @@ def new_machine(machine: Path, request: Request, launcher: list[str], ref: str) 
             run(*launcher, "--dir", target, "upgrade", "aur", "--yes")
         except subprocess.CalledProcessError as error:
             raise BootstrapError(
-                "nacre upgrade aur failed; run nacre-continue when the AUR answers"
+                "forma upgrade aur failed; run forma-continue when the AUR answers"
             ) from error
 
         tracked = ["flake.lock", "configuration.nix"]
@@ -655,12 +655,12 @@ def new_machine(machine: Path, request: Request, launcher: list[str], ref: str) 
 
 
 def machine_checkout(home: Path) -> Path:
-    """The machine checkout: `$XDG_CONFIG_HOME/nacre`, else `~/.config/nacre`."""
+    """The machine checkout: `$XDG_CONFIG_HOME/forma`, else `~/.config/forma`."""
     config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
     if not config.is_absolute():
         raise BootstrapError("XDG_CONFIG_HOME must be an absolute path")
 
-    return config / "nacre"
+    return config / "forma"
 
 
 def complete_setup(request: Request, home: Path) -> None:
@@ -676,10 +676,10 @@ def complete_setup(request: Request, home: Path) -> None:
     run("bash", STATE / "install.sh", "--prepare-only")
     require_running_kernel()
     restore_mirrorlist()
-    # The checkout rule of nacre's common.config_home and install.sh.
+    # The checkout rule of forma's common.config_home and install.sh.
     machine = machine_checkout(home)
     ref = release["flake"]
-    launcher = ["nix", "run", "--no-update-lock-file", f"{ref}#nacre", "--"]
+    launcher = ["nix", "run", "--no-update-lock-file", f"{ref}#forma", "--"]
     if request.repo and not (machine / "flake.nix").exists():
         # clone_machine checks the clone itself.
         clone_machine(request, machine, home)
@@ -695,21 +695,21 @@ def complete_setup(request: Request, home: Path) -> None:
         )
         != "CONTINUE"
     ):
-        raise BootstrapError("setup is pending; run nacre-continue when ready")
+        raise BootstrapError("setup is pending; run forma-continue when ready")
 
     check_machine(machine, request, home)
     cli = [
         "env",
-        "NACRE_NO_UPDATE_LOCK_FILE=1",
+        "FORMA_NO_UPDATE_LOCK_FILE=1",
         # The first deployment keeps the date that the base came from.
-        "NACRE_KEEP_SNAPSHOT=1",
+        "FORMA_KEEP_SNAPSHOT=1",
         *launcher,
         "--dir",
         str(machine),
     ]
     run(*cli, "plan")
     if input("Apply this workstation deployment? [y/N] ").strip().lower() != "y":
-        raise BootstrapError("setup is pending; run nacre-continue when ready")
+        raise BootstrapError("setup is pending; run forma-continue when ready")
 
     check_machine(machine, request, home)
     try:
@@ -725,7 +725,7 @@ def complete_setup(request: Request, home: Path) -> None:
         print(
             f"The first deployment moved arch.snapshot to {request.snapshot}, "
             "the date of the base installation. Commit configuration.nix on a "
-            "branch, then run nacre switch."
+            "branch, then run forma switch."
         )
 
     # A login shell or the session lock starts the desktop session.

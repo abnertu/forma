@@ -2,14 +2,14 @@
   config,
   lib,
   pkgs,
-  nacreConfig,
+  formaConfig,
   ...
 }:
 let
   defaults = ./defaults;
   target = "${config.xdg.configHome}/vesktop";
 in
-lib.mkIf nacreConfig.programs.vesktop.enable {
+lib.mkIf formaConfig.programs.vesktop.enable {
   # Vesktop saves each JSON file with a rename. Seed the files after Home
   # Manager has removed old links and before the session can start Vesktop.
   home.activation.seedVesktopSettings =
