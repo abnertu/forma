@@ -1,9 +1,18 @@
+<!-- Markdown has no centered block and no image width. -->
+<!-- rumdl-disable MD033 MD041 -->
+<div align="center">
+
+<img src="docs/assets/mascot.svg" width="120" alt="The mascot of Forma, an animal of building blocks">
+
 # Forma
 
 Declare an Arch Linux or NixOS machine in one typed Nix policy. Forma applies it, and undoes what you remove from it.
 
 [![Validate](https://github.com/abnertu/forma/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/abnertu/forma/actions/workflows/validate.yml?query=branch%3Amain)
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org/)
+
+</div>
+<!-- rumdl-enable MD033 MD041 -->
 
 ![Show the declared file and service, build, plan, switch, plan again and probe both](docs/assets/demo.gif)
 
