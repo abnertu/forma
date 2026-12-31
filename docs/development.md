@@ -28,6 +28,18 @@ Both recipes and Validate build through `scripts/build_checks.py`. After a failu
 
 `just fmt` formats the files of each language in place. Paths limit the run, as in `just fmt docs lib`. `source-format` and `source-lint` run the same formatters and the linters. `powershell-source` does both for PowerShell, and runs again only after a change to a PowerShell file. `source-gate` gives the formatters and the linters eight violations, and fails when one passes. `just check-hyprland` runs the tests of the Hyprland configuration.
 
+## Python tests
+
+A Nix check starts each Python test in the same way, with its inputs by name. Follow these rules for a new test:
+
+- Write a unittest file in the `tests` directory of its feature, and end it with `unittest.main()`.
+- Declare its check with `pythonTest` of [`checks/lib.nix`](../checks/lib.nix), and give it `file` and `inputs`.
+- Read the inputs from the JSON in `TEST_INPUTS`, as in `json.loads(os.environ["TEST_INPUTS"])["script"]`. Never read `sys.argv`: a moved argument reaches the wrong name in silence.
+- Take shared helpers from [`checks/testing.py`](../checks/testing.py), as in `from testing import load_module`.
+- Write a fake program with `write_executable` of host-engine when the test runs on `adapterPython`.
+
+A test that `just` or a VM starts as a command-line program takes arguments instead.
+
 ## Container test
 
 `just container-test` runs the checked-in install script and [container configuration](../checks/container/configuration.nix) in a temporary systemd Arch container. It verifies these behaviors:
