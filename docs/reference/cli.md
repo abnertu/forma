@@ -13,16 +13,16 @@ Setup
                            --yes also locks each AUR package at the AUR head without a review
                            --snapshot DATE locks the Arch Linux Archive date (default: yesterday, UTC)
                            --checkout-only creates the machine checkout without planning or deploying
-                           --forma-input REF selects the Forma input with --checkout-only
+                           --forma-input REF sets the Forma input of a new machine flake (default: main)
   install --repo URL [--yes]
-                           clone the machine repository, pin the newest Forma, then plan and upgrade system
+                           clone the machine repository, refresh its Forma input, then plan and upgrade system
 
 Deployment
   plan                     show what switch would change; changes nothing
   switch                   converge Arch, then activate the home generation
   upgrade system           review AUR changes, move arch.snapshot to yesterday, then switch and upgrade packages
                            without a terminal, AUR changes wait for forma upgrade aur
-  upgrade self [--yes]     pin the newest Forma on the checkout's channel, plan, then switch
+  upgrade self [--yes]     lock the newest commit of the checkout's Forma input, plan, then switch
   upgrade aur [--yes]      review each AUR change, then move aur.lock to the accepted heads; installs nothing
                            --yes accepts each change without a question
   uninstall                stop managing this Arch machine; withdraw what Forma manages

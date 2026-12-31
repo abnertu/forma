@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Install or upgrade Forma on Arch Linux. Run the newest release's copy:
-#   bash <(curl -fsSL https://github.com/abnertu/forma/releases/latest/download/install.sh)
-# Prepares the native prerequisites only when one is missing, then runs the
-# newest release's forma: `upgrade self` for an existing checkout, else
-# `install` (with `--repo` when FORMA_REPO is set).
+# Install or upgrade Forma on Arch Linux. Run the copy on main:
+#   bash <(curl -fsSL https://raw.githubusercontent.com/abnertu/forma/main/scripts/install.sh)
+# Prepares the native prerequisites only when one is missing. Then it runs
+# `upgrade self` with the forma that an existing checkout pins, else `install`
+# (with `--repo` when FORMA_REPO is set) with the forma of main or FORMA_REF.
 
 set -euo pipefail
 
-# The GitHub repository (lib/cli/forma/forma/releases.py REPOSITORY), the ISO
+# The GitHub repository (lib/cli/forma/forma/upgrade.py URL), the ISO
 # bootstrap state and its continuation (scripts/iso_bootstrap.py STATE, which
 # writes request.json, completed and forma-continue), and the Nix daemon
 # configuration.
 readonly repository=abnertu/forma
+readonly ref=${FORMA_REF:-}
+readonly source=github:$repository${ref:+/$ref}
 readonly bootstrap_state=/var/lib/nix-config/bootstrap
 readonly continue_command=/usr/local/bin/forma-continue
 readonly nix_conf=/etc/nix/nix.conf
@@ -27,12 +29,14 @@ Install or upgrade Forma on Arch Linux:
      login user to wheel.
   3. Find the checkout: FORMA_DIR, else $XDG_CONFIG_HOME/forma
      (XDG_CONFIG_HOME defaults to ~/.config).
-  4. With a flake there: run the newest release's `forma upgrade self`.
+  4. With a flake there: run `forma upgrade self`.
      Without one: run `forma install`, or `forma install --repo $FORMA_REPO`.
 
 Environment:
   FORMA_REPO  machine repository to clone into a new checkout
   FORMA_DIR   checkout to use
+  FORMA_REF   branch, tag or commit of Forma that installs a new machine, and
+              that its flake pins (default: main)
   FORMA_YES   1: run without questions on an installed Arch system
 EOF
 }
@@ -52,8 +56,23 @@ if [[ ${1:-} == --iso || -d /run/archiso ]]; then
     /usr/bin/python3 "$iso_helper" "$@"
     exit
   else
-    launcher=${BASH_SOURCE[0]}
+    # Bash names no source for a script on stdin.
+    launcher=${BASH_SOURCE[0]:-/dev/stdin}
     if [[ $launcher != */* ]]; then launcher=./$launcher; fi
+    if [[ ! -f ${launcher%/*}/install_iso.py ]]; then
+      # A copy without its checkout builds the launcher from one exact commit.
+      download=(curl --fail --location --show-error --silent --retry 3 --max-time 120)
+      sources=$(mktemp --directory)
+      trap 'rm -rf -- "$sources"' EXIT
+      commit=$("${download[@]}" --header 'Accept: application/vnd.github.sha' \
+        "https://api.github.com/repos/$repository/commits/${ref:-main}")
+      "${download[@]}" --output "$sources/core.tar.gz" "https://github.com/$repository/archive/$commit.tar.gz"
+      tar -xzf "$sources/core.tar.gz" -C "$sources" --strip-components=1
+      python3 "$sources/scripts/build_install_asset.py" "$sources/install.sh" \
+        --ref "github:$repository/$commit" --machine-input "$source"
+      bash "$sources/install.sh" --iso "$@"
+      exit
+    fi
     # A checkout keeps rules.py in the forma package; the bundle carries it.
     PYTHONPATH="${launcher%/*}/../lib/cli/forma/forma${PYTHONPATH:+:$PYTHONPATH}" \
       exec python3 "${launcher%/*}/install_iso.py" "$@"
@@ -151,30 +170,28 @@ if ((prepare_only)); then
   exit 0
 fi
 
-# 3. The newest release tag, and the checkout.
-remote=${FORMA_TEST_RELEASE_REMOTE:-https://github.com/$repository}
-tag=$(git ls-remote --tags --refs "$remote" 'v*' |
-  sed -n 's#.*refs/tags/\(v[0-9]*\.[0-9]*\.[0-9]*\)$#\1#p' | sort -V | tail -n 1)
-[[ -n $tag ]] || {
-  printf 'error: no Forma release tag found at %s\n' "$remote" >&2
-  exit 1
-}
-
+# 3. The checkout.
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
 if [[ -n ${FORMA_DIR:-} ]]; then
-  checkout=$FORMA_DIR
-  [[ -e $checkout/flake.nix ]] || {
-    printf 'error: FORMA_DIR=%s has no flake.nix\n' "$checkout" >&2
+  [[ -e $FORMA_DIR/flake.nix ]] || {
+    printf 'error: FORMA_DIR=%s has no flake.nix\n' "$FORMA_DIR" >&2
     exit 1
   }
+  # Nix reads a relative path without ./ as the name of a flake.
+  checkout=$(realpath -- "$FORMA_DIR")
 else
   checkout=$config_home/forma
+  # A new checkout beside the one of the old project name would be a second machine.
+  if [[ ! -e $checkout/flake.nix && -e $config_home/nacre/flake.nix ]]; then
+    printf 'error: %s has the old project name; move it to %s first\n' "$config_home/nacre" "$checkout" >&2
+    exit 1
+  fi
 fi
 
 # 4. Upgrade an existing checkout, or install a new one.
-command=(nix run "github:$repository/$tag#forma" -- --dir "$checkout")
 if [[ -e $checkout/flake.nix ]]; then
-  command+=(upgrade self)
+  # The forma that the checkout pins, so that the command matches the pin.
+  command=(nix run "$checkout#forma" -- --dir "$checkout" upgrade self)
   if [[ -n ${FORMA_REPO:-} ]]; then
     origin=$(git -C "$checkout" remote get-url origin 2>/dev/null || true)
     [[ $origin == "$FORMA_REPO" ]] ||
@@ -182,8 +199,13 @@ if [[ -e $checkout/flake.nix ]]; then
         "$checkout" "${origin:-(none)}" "$FORMA_REPO" >&2
   fi
 else
-  command+=(install)
-  [[ -z ${FORMA_REPO:-} ]] || command+=(--repo "$FORMA_REPO")
+  # --refresh: Nix otherwise keeps the commit of a branch for an hour.
+  command=(nix run --refresh "$source#forma" -- --dir "$checkout" install)
+  if [[ -n ${FORMA_REPO:-} ]]; then
+    command+=(--repo "$FORMA_REPO")
+  elif [[ -n $ref ]]; then
+    command+=(--forma-input "$source")
+  fi
 fi
 yes=0
 [[ ${FORMA_YES:-} != 1 ]] || {
@@ -191,7 +213,7 @@ yes=0
   command+=(--yes)
 }
 
-printf '\n==> Prerequisites are ready. Forma %s\n' "$tag"
+printf '\n==> Prerequisites are ready\n'
 if ((joined_wheel)); then
   # Deployment needs wheel in this session.
   printf 'You joined wheel. In a new login session, run:\n  %s\n' "${command[*]}"

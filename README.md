@@ -3,7 +3,6 @@
 Declare an Arch Linux or NixOS machine in one typed Nix policy. Each deployment makes the system match the declaration, including removals.
 
 [![Validate](https://github.com/abnertu/forma/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/abnertu/forma/actions/workflows/validate.yml?query=branch%3Amain)
-[![Release](https://img.shields.io/github/v/release/abnertu/forma)](https://github.com/abnertu/forma/releases/latest)
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org/)
 
 ![Show the declared file and service, build, plan, switch, plan again and probe both](docs/assets/demo.gif)
@@ -36,7 +35,7 @@ The `workstation` role: Hyprland with the Noctalia shell.
 Install with this command:
 
 ```bash
-bash <(curl -fsSL https://github.com/abnertu/forma/releases/latest/download/install.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/abnertu/forma/main/scripts/install.sh)
 ```
 
 The script needs `x86_64` hardware and an Arch Linux live ISO or an installed Arch system.

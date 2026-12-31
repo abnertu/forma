@@ -1,12 +1,6 @@
 # The operator command. It addresses any machine flake through #deployment, so
 # the home generation that installs it does not depend on the deployment.
-{
-  lib,
-  pkgs,
-  # Forma's own #forma passes its source revision, so install can tell a
-  # release build. The home package omits it and stays the same across commits.
-  revision ? "",
-}:
+{ lib, pkgs }:
 let
   python = pkgs.python3;
   version = lib.trim (builtins.readFile ../../../VERSION);
@@ -39,8 +33,6 @@ let
       cp ${./forma}/*.py "$package/"
       substituteInPlace "$package/cli.py" --subst-var-by version ${lib.escapeShellArg version}
       substituteInPlace "$package/install.py" --subst-var-by templates ${../../../templates/machine}
-      substituteInPlace "$package/install.py" --subst-var-by version ${lib.escapeShellArg version}
-      substituteInPlace "$package/install.py" --subst-var-by revision ${lib.escapeShellArg revision}
       substituteInPlace "$package/install.py" --subst-var-by runner-public-files ${runnerPublicFiles}
     ''
   );

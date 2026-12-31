@@ -166,7 +166,7 @@ def bundled_launcher() -> Path:
     launcher = Path(sys.argv[0]).resolve()
     if not zipfile.is_zipfile(launcher):
         raise BootstrapError(
-            "download the bundled install.sh release asset to install the OS"
+            "a checkout only previews; run the published install.sh to install the OS"
         )
 
     return launcher

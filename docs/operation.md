@@ -50,12 +50,13 @@ A withdrawn resource returns to its state before Forma. [Native files](native-fi
 
 ## Upgrade Forma
 
-`forma upgrade self` changes only the `forma` input of the machine flake. It follows the channel of that input:
+`forma upgrade self` refreshes only the lock entry of the `forma` input. It keeps the URL of that input in `flake.nix`:
 
-- `github:abnertu/forma/vX.Y.Z` moves to the newest release tag.
-- A branch pin, such as `github:abnertu/forma` for `main`, keeps its URL and refreshes its lock entry.
+- `github:abnertu/forma` follows `main`.
+- `github:abnertu/forma/<branch>` follows that branch.
+- `github:abnertu/forma/vX.Y.Z` stays at that tag. To move to another tag or to `main`, edit the URL first.
 
-A pin newer than the newest release is refused. A failed lookup or lock update restores `flake.nix` and `flake.lock`. The command prints the old and the new revision, shows the plan and asks before `switch`. Without `--yes` and without a terminal, it stops after the plan. A switch that stops at missing packages exits 3. On a terminal without `--yes`, the command then asks to run `forma upgrade system`. After the switch, review and commit `flake.nix` and `flake.lock`.
+A failed update restores `flake.lock`. The command prints the old and the new revision, shows the plan and asks before `switch`. Without `--yes` and without a terminal, it stops after the plan. A switch that stops at missing packages exits 3. On a terminal without `--yes`, the command then asks to run `forma upgrade system`. After the switch, review and commit `flake.lock`.
 
 To try local Forma changes, pass `--override-input forma path:<checkout>` to `plan` or `switch`. It applies to each Nix evaluation. Before routine use, publish the change and adopt it with `forma upgrade self`.
 

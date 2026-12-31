@@ -1,4 +1,4 @@
-"""Build the self-contained install.sh release asset from tagged sources."""
+"""Build a self-contained install.sh, by default the release asset of a tagged commit."""
 
 import argparse
 import base64
@@ -10,7 +10,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
 MARKER = "iso_payload=''"
-# The flake of Forma (lib/cli/forma/forma/releases.py URL).
+# The flake of Forma (lib/cli/forma/forma/upgrade.py URL).
 SOURCE = "github:abnertu/forma"
 
 
@@ -44,10 +44,14 @@ def build(output: Path, ref: str, machine_input: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--ref", help="core reference to embed in a test asset")
+    parser.add_argument("--ref", help="core reference to embed")
+    parser.add_argument(
+        "--machine-input",
+        help="Forma input of a new machine flake; needs --ref, which is the default",
+    )
     args = parser.parse_args()
     ref: str | None = args.ref
-    machine_input = ref
+    machine_input: str | None = args.machine_input or ref
     if ref is None:
         commit = subprocess.check_output(
             ["git", "-C", SCRIPTS.parent, "rev-parse", "HEAD"], text=True

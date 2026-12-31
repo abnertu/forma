@@ -99,7 +99,6 @@ def prepare(fixture, cpu, gpu, image):
         "HOME": str(home),
         "LANG": "en_US.UTF-8",
         "FORMA_INSTALL_ROOT": str(root),
-        "FORMA_TEST_REVISION": "@fixture",
         "NO_COLOR": "1",
         "PATH": f"{native}:{os.environ['PATH']}",
         "USER": "fixture",

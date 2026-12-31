@@ -62,7 +62,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TESTED_INSTALL_SHA256: ${{ needs.verify_iso.outputs.install_sha256 }}
-        # releases/latest/download/install.sh serves this asset.
         run: |
           python3 scripts/build_install_asset.py "$RUNNER_TEMP/install.sh"
           printf '%s  %s\n' "$TESTED_INSTALL_SHA256" "$RUNNER_TEMP/install.sh" | sha256sum --check -

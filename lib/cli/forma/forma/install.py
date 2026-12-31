@@ -12,7 +12,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import hardware, releases
+from . import hardware
 from .aur import ReviewStopped, require_locked, unlocked, upgrade_aur
 from .common import Refusal, Usage, on_nixos, query, stage_without_commit
 from .deploy import deploy
@@ -20,7 +20,7 @@ from .highlight import fail, not_applied
 from .machine import Machine
 from .mirrors import live_mirrors
 from .rules import NAME, newest_snapshot, valid_date
-from .upgrade import pin_newest
+from .upgrade import URL, refresh_input
 
 # The machine flake template: flake.nix and configuration.nix. Packaging
 # substitutes the store path.
@@ -37,10 +37,6 @@ VALUE_OPTIONS = (
     "--repo",
     "--forma-input",
 )
-# Packaging substitutes the VERSION file and, for Forma's own #forma, the
-# source revision; tests override the revision.
-VERSION = "@version@"
-REVISION = os.environ.get("FORMA_TEST_REVISION") or "@revision@"
 # glibc's list of locale names and charsets, below the install root.
 SUPPORTED_LOCALES = "usr/share/i18n/SUPPORTED"
 FALLBACK_LOCALE = "en_US.UTF-8"
@@ -161,7 +157,7 @@ class Installer:
                 raise Usage
 
         # A cloned machine brings its own configuration.
-        if (self.repo and self.given) or (self.input_ref and not self.checkout_only):
+        if self.repo and self.given:
             raise Usage
 
     def option(self, name: str, value: str) -> None:
@@ -192,12 +188,6 @@ class Installer:
 
             return self.apply(interactive)
 
-        # Look the release up first: a failure must stop before any write.
-        url = (
-            self.input_ref or self.forma_url()
-            if not (self.machine.flake / "flake.nix").exists()
-            else ""
-        )
         if not self.yes and interactive:
             self.ask()
 
@@ -210,7 +200,7 @@ class Installer:
 
         content = self.render()
         runner = self.capture_runner_files()
-        self.write_configuration(content.replace("  # @runner@", runner), url)
+        self.write_configuration(content.replace("  # @runner@", runner))
         if self.checkout_only:
             return 0
 
@@ -278,7 +268,7 @@ class Installer:
         return answer.lower().startswith("y")
 
     def clone(self) -> None:
-        """Clone the machine repository and pin the newest Forma, or write nothing."""
+        """Clone the machine repository and refresh its Forma, or write nothing."""
         flake = self.machine.flake
         if flake.exists() and (not flake.is_dir() or any(flake.iterdir())):
             raise Refusal(
@@ -298,7 +288,9 @@ class Installer:
             if not (staging / "flake.nix").is_file():
                 raise Refusal(f"{self.repo} has no flake.nix at its root")
 
-            pin_newest(Machine(staging, self.machine.verbose, self.machine.overrides))
+            refresh_input(
+                Machine(staging, self.machine.verbose, self.machine.overrides)
+            )
         except BaseException:
             shutil.rmtree(staging, ignore_errors=True)
             raise
@@ -308,30 +300,7 @@ class Installer:
 
         staging.rename(flake)
 
-    @staticmethod
-    def forma_url() -> str:
-        """The forma input of a new machine flake.
-
-        A release build follows its tag. Any other revision follows the
-        branch, because its template may use options newer than the tag.
-        """
-        tag = f"v{VERSION}"
-        if (
-            REVISION
-            and not REVISION.startswith("@")
-            and releases.tags().get(tag) == REVISION
-        ):
-            return f"{releases.URL}/{tag}"
-
-        print(
-            f"This forma is not the {tag} release; the machine flake follows "
-            f"{releases.URL} (main).",
-            file=sys.stderr,
-        )
-
-        return releases.URL
-
-    def write_configuration(self, content: str, url: str = "") -> None:
+    def write_configuration(self, content: str) -> None:
         """Write configuration.nix, and create the machine flake if it is new.
 
         Raise `Refusal` instead of overwriting uncommitted changes, unless
@@ -350,7 +319,9 @@ class Installer:
             # A new machine flake that follows Forma; Git tracks it so Nix sees it.
             flake.mkdir(parents=True, exist_ok=True)
             template = (TEMPLATES / "flake.nix").read_text()
-            (flake / "flake.nix").write_text(template.replace("@url@", url))
+            (flake / "flake.nix").write_text(
+                template.replace("@url@", self.input_ref or URL)
+            )
 
         runner_files = self.copy_runner_files()
         target.write_text(content + "\n")

@@ -4,10 +4,12 @@ Forma supports the Arch Linux `x86_64` live ISO and installed Arch systems.
 The install script is the single entry point for both:
 
 ```bash
-bash <(curl -fsSL https://github.com/abnertu/forma/releases/latest/download/install.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/abnertu/forma/main/scripts/install.sh)
 ```
 
 Read [the install script](../scripts/install.sh) before you run it.
+It installs a new machine with the Forma on `main`. To use a tag, another branch or a commit, set `FORMA_REF`, for example `FORMA_REF=vX.Y.Z`. The new machine flake then pins that ref.
+In an existing checkout, the script runs the `forma` that the checkout pins.
 
 ## Install from the live ISO
 
@@ -20,7 +22,7 @@ It replaces the partition table of the selected disk. Back up any files you need
 At the ISO root prompt, preview the available disks:
 
 ```bash
-bash <(curl -fsSL https://github.com/abnertu/forma/releases/latest/download/install.sh) --plan
+bash <(curl -fsSL https://raw.githubusercontent.com/abnertu/forma/main/scripts/install.sh) --plan
 ```
 
 Run the same command without `--plan` to install. Select the disk. Type the confirmation shown for that disk.
@@ -32,7 +34,8 @@ On a desktop machine, the first deployment also builds [the patched Noctalia](de
 In the release test of v0.30.0, that deployment took 1593 s on a virtual machine with four CPUs.
 If the installer reports a kernel change, reboot. Then run `forma-continue` again.
 If `forma-continue` stops on a failed command, for example a lost download, run it again.
-The generated machine flake follows the release channel of the ISO launcher.
+The generated machine flake follows `main`, or pins `FORMA_REF`.
+The installer runs the commit that the install script found at its start.
 
 A new machine installs its packages from yesterday's Arch Linux Archive date, in UTC.
 Its `arch.snapshot` starts at that date. The first deployment keeps that date. It changes no package version, except that the patched Noctalia replaces the archive build.
@@ -53,7 +56,7 @@ This path needs these items:
 - A login account in `wheel` with a home under `/home/<name>`.
 
 Run the install script as that login user.
-When a prerequisite is missing, the script enables `[multilib]` and installs base packages and Nix with `pacman -Syu`. It starts the Nix daemon. Then it runs the newest release of `forma` in the checkout:
+When a prerequisite is missing, the script enables `[multilib]` and installs base packages and Nix with `pacman -Syu`. It starts the Nix daemon. Then it runs `forma` in the checkout:
 
 | Checkout | Command |
 | --- | --- |
@@ -81,12 +84,12 @@ The locale must be a [supported UTF-8 locale](system-settings.md#locales) with t
 
 A `--locale` value or an entered locale is used as written. A name outside the list stops the installation before a write, with `select a supported UTF-8 locale such as en_US.UTF-8`. A `SUPPORTED` file without a UTF-8 entry also stops it. Without `SUPPORTED`, the installer uses `LANG` and does no list check.
 
-The new flake follows the release tag of the running `forma`, such as `github:abnertu/forma/vX.Y.Z`. A `forma` from another commit writes `github:abnertu/forma`, which follows `main`.
+The new flake follows `github:abnertu/forma`, which is `main`. To pin a tag, pass `--forma-input github:abnertu/forma/vX.Y.Z`. Run the `forma` of the same tag, because its template can use other options.
 
-For unattended installation, supply each value and `--yes`. `--yes` also locks each AUR package at the AUR head without a review. Use the newest release tag, so that the machine flake follows it:
+For unattended installation, supply each value and `--yes`. `--yes` also locks each AUR package at the AUR head without a review:
 
 ```bash
-nix run github:abnertu/forma/vX.Y.Z#forma -- install --user alice --hostname box \
+nix run --refresh github:abnertu/forma#forma -- install --user alice --hostname box \
   --role minimal --timezone Europe/Berlin --locale en_US.UTF-8 --yes
 ```
 
@@ -187,7 +190,7 @@ With a date in another form, its first deployment installs the packages of that 
 3. Run the install script with `FORMA_REPO` set to the machine repository:
 
    ```bash
-   FORMA_REPO=git@github.com:you/machines.git bash <(curl -fsSL https://github.com/abnertu/forma/releases/latest/download/install.sh)
+   FORMA_REPO=git@github.com:you/machines.git bash <(curl -fsSL https://raw.githubusercontent.com/abnertu/forma/main/scripts/install.sh)
    ```
 
 4. Answer no when it asks to apply the plan.
@@ -195,4 +198,4 @@ With a date in another form, its first deployment installs the packages of that 
 6. Review `forma plan`. Then run `forma upgrade system`.
 7. Prepare AI and each machine extension that needs a separate setup step.
 
-`forma install --repo` clones into an absent or empty checkout. It pins the newest Forma on the channel of the repository. It takes no machine options, such as `--role`.
+`forma install --repo` clones into an absent or empty checkout. It refreshes the Forma input of the repository, as `forma upgrade self` does. It takes no machine options, such as `--role`.

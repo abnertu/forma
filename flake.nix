@@ -70,12 +70,7 @@
       machine = mkFlake { modules = [ fixture ]; };
       machinePackages = machine.packages.${system};
       home = machine.homeConfigurations."fixture@fixture";
-      # Forma's own forma embeds its source revision, so install can tell a
-      # release build; machine flakes keep the revision-free home package.
-      forma = import ./lib/cli/forma {
-        inherit lib pkgs;
-        revision = inputs.self.rev or "";
-      };
+      forma = import ./lib/cli/forma { inherit lib pkgs; };
       runnerFixture = import ./modules/gitlab-runner/tests/integration.nix {
         inherit inputs pkgs adapterPython;
       };

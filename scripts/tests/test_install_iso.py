@@ -133,6 +133,77 @@ else:
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn(reason, result.stderr)
 
+    def test_a_script_without_a_checkout_builds_its_launcher_from_a_commit(self):
+        commit = "c" * 40
+        recorder = self.root / "recorder"
+        recorder.write_text(
+            f"#!{sys.executable}\n"
+            "import json, sys, zipfile\n"
+            "with zipfile.ZipFile(sys.argv[1]) as bundle:\n"
+            "    print(json.dumps([json.loads(bundle.read('release.json')), sys.argv[2:]]))\n"
+        )
+        recorder.chmod(0o755)
+        # The archive of GitHub has one top directory. The build has no /usr/bin.
+        core = self.root / f"forma-{commit}"
+        shutil.copytree(ENTRY.parent, core / "scripts")
+        shutil.copytree(MODULES, core / "lib/cli/forma/forma")
+        for path in (core, *core.rglob("*")):
+            path.chmod(0o755)
+
+        launcher = core / "scripts/install.sh"
+        launcher.write_text(
+            ENTRY.read_text().replace("/usr/bin/python3", str(recorder))
+        )
+        archive = self.root / "core.tar.gz"
+        subprocess.run(["tar", "-czf", archive, "-C", self.root, core.name], check=True)
+        # Answer the commit of a ref, and serve only the archive of that commit.
+        self.program(
+            "curl",
+            f"""import shutil, sys
+url = next(arg for arg in sys.argv if arg.startswith('https://'))
+ref = {{'main': 'main', 'v0.9.0': 'v0.9.0'}}.get(url.rpartition('/commits/')[2])
+if ref:
+    print({commit!r}, end='')
+elif url.endswith('/archive/{commit}.tar.gz'):
+    shutil.copyfile({str(archive)!r}, sys.argv[sys.argv.index('--output') + 1])
+else:
+    raise SystemExit(22)
+""",
+        )
+        (self.bin / "python3").unlink()
+        (self.bin / "python3").symlink_to(sys.executable)
+        for ref, url in (
+            ("", "github:abnertu/forma"),
+            ("v0.9.0", "github:abnertu/forma/v0.9.0"),
+            ("absent", None),
+        ):
+            with self.subTest(ref=ref):
+                result = subprocess.run(
+                    [self.shell, "-s", "--", "--iso", "--plan"],
+                    env={"PATH": f"{self.bin}:{os.environ['PATH']}", "FORMA_REF": ref},
+                    input=ENTRY.read_text(),
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                if url is None:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+
+                    continue
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(
+                    json.loads(result.stdout),
+                    [
+                        {
+                            "flake": f"github:abnertu/forma/{commit}",
+                            "machineInput": url,
+                        },
+                        ["--plan"],
+                    ],
+                )
+
     def test_preview_and_consent_leave_the_disk_alone(self):
         result = self.invocation("--plan", "--disk", "/dev/vda")
         self.assertEqual(result.returncode, 0, result.stderr)

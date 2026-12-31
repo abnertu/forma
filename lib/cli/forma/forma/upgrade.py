@@ -1,4 +1,4 @@
-"""upgrade self: adopt the newest Forma on the checkout's channel."""
+"""upgrade self: adopt the newest commit of the checkout's Forma input."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import releases
 from .aur import lock_before_upgrade, require_locked
 from .common import Refusal, Usage, on_nixos
 from .deploy import advance_snapshot, deploy
@@ -18,8 +17,12 @@ from .highlight import hints, not_applied, pair
 from .machine import Machine
 
 # `inputs.forma.url = "...";` or `forma.url = "...";` inside `inputs = { ... }`.
-INPUT = re.compile(r'(?<![\w.-])((?:inputs\.)?forma\.url\s*=\s*")([^"]*)(")')
-SOURCE = re.compile(re.escape(releases.URL) + r"(?:/([^\s?#]+))?")
+INPUT = re.compile(r'(?<![\w.-])(?:inputs\.)?forma\.url\s*=\s*"([^"]*)"')
+# The flake of Forma, which follows main; scripts/install.sh and
+# scripts/build_install_asset.py name it too. A ref after it pins a tag, a
+# branch or a commit.
+URL = "github:abnertu/forma"
+SOURCE = re.compile(re.escape(URL) + r"(?:/[^\s?#]+)?")
 # arch-switch exits with it while declared packages are missing.
 MISSING_PACKAGES = 3
 
@@ -46,27 +49,6 @@ def describe(rev: str, ref: str) -> str:
     return f"{rev[:12] or 'unlocked'} ({ref or 'main'})"
 
 
-def target(text: str, match: re.Match[str], ref: str, old_rev: str) -> str | None:
-    """The flake text that pins the newest Forma, or None when it is current.
-
-    A release pin moves to the newest tag; a branch pin keeps its URL and
-    always refreshes its lock entry.
-    """
-    if not releases.TAG.fullmatch(ref):
-        return text
-
-    tag, commit = releases.newest(releases.tags())
-    if releases.version(ref) > releases.version(tag):
-        raise Refusal(f"the pinned {ref} is newer than the newest release {tag}")
-
-    if ref == tag and old_rev == commit:
-        return None
-
-    url = f"{releases.URL}/{tag}"
-
-    return text[: match.start(2)] + url + text[match.end(2) :]
-
-
 def upgrade_system(machine: Machine) -> int:
     """Review the AUR changes, move arch.snapshot to yesterday, then deploy in
     update mode."""
@@ -82,12 +64,12 @@ def upgrade_system(machine: Machine) -> int:
 
 
 def upgrade_self(machine: Machine, args: list[str]) -> int:
-    """Pin the newest Forma, plan, ask, and switch."""
+    """Refresh the Forma input, plan, ask, and switch."""
     if args not in ([], ["--yes"]):
         raise Usage
 
     yes = args == ["--yes"]
-    pin_newest(machine)
+    refresh_input(machine)
     status = deploy(machine, "plan")
     if status != 0:
         return status
@@ -124,45 +106,35 @@ def upgrade_self(machine: Machine, args: list[str]) -> int:
     return status
 
 
-def pin_newest(machine: Machine) -> None:
-    """Point the checkout's forma input at the newest Forma on its channel."""
+def refresh_input(machine: Machine) -> None:
+    """Lock the newest commit that the checkout's forma input names."""
     flake_file = machine.flake / "flake.nix"
     lock_file = machine.flake / "flake.lock"
-    original = flake_file.read_bytes()
-    text = original.decode()
-    matches = list(INPUT.finditer(text))
-    if len(matches) != 1:
+    urls = [match[1] for match in INPUT.finditer(flake_file.read_text())]
+    if len(urls) != 1:
         raise Refusal(
-            f"{flake_file} must set the forma input URL exactly once; found {len(matches)}"
+            f"{flake_file} must set the forma input URL exactly once; found {len(urls)}"
         )
 
-    (match,) = matches
-    source = SOURCE.fullmatch(match[2])
-    if source is None:
+    (url,) = urls
+    if SOURCE.fullmatch(url) is None:
         raise Refusal(
-            f"the forma input is {match[2]!r}, not {releases.URL}[/<ref>]; "
-            "update it yourself"
+            f"the forma input is {url!r}, not {URL}[/<ref>]; update it yourself"
         )
 
-    ref = source[1] or ""
-    old_rev, old_ref = locked(lock_file)
-    new_text = target(text, match, ref, old_rev)
-    if new_text is None:
-        print(f"Forma is current: {describe(old_rev, ref)}", file=sys.stderr)
+    old = describe(*locked(lock_file))
+    update_lock(machine, lock_file)
+    new = describe(*locked(lock_file))
+    if old == new:
+        print(f"Forma is current: {new}", file=sys.stderr)
     else:
-        refresh(machine, flake_file, lock_file, original, new_text)
-        new_rev, new_ref = locked(lock_file)
-        old, new = describe(old_rev, old_ref), describe(new_rev, new_ref)
         print(f"Forma: {pair(old, new, sys.stderr)}", file=sys.stderr)
 
 
-def refresh(
-    machine: Machine, flake_file: Path, lock_file: Path, old: bytes, new: str
-) -> None:
-    """Write the new URL and update the forma lock entry, or restore both files."""
+def update_lock(machine: Machine, lock_file: Path) -> None:
+    """Update the forma lock entry, or restore the lock."""
     lock_bytes = lock_file.read_bytes() if lock_file.exists() else None
     try:
-        flake_file.write_bytes(new.encode())
         result = subprocess.run(
             [
                 "nix",
@@ -181,7 +153,6 @@ def refresh(
                 f"nix flake update forma failed with exit status {result.returncode}"
             )
     except BaseException:
-        flake_file.write_bytes(old)
         if lock_bytes is None:
             lock_file.unlink(missing_ok=True)
         else:

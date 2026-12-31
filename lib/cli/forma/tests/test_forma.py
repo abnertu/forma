@@ -1189,60 +1189,23 @@ class FormaTests(unittest.TestCase):
             ["deploy --plan", "deploy --update"],
         )
 
-    def release_remote(self, *tags):
-        """A local repository with one annotated release tag per commit."""
-        repo = self.root / "forma-releases"
-        repo.mkdir()
-        identity = ["-c", "user.name=t", "-c", "user.email=t@t"]
-
-        def git(*args):
-            return subprocess.run(
-                ["git", "-C", str(repo), *identity, *args],
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout.strip()
-
-        git("init", "-q")
-        commits = {}
-        for tag in tags:
-            git("commit", "-q", "--allow-empty", "-m", tag)
-            git("tag", "-a", tag, "-m", tag)
-            commits[tag] = git("rev-parse", "HEAD")
-
-        return str(repo), commits
-
-    def released_tag(self):
-        return "v" + self.run_forma("--version").stdout.split()[1]
-
     def test_install_into_an_empty_directory_creates_a_machine_flake(self):
         env = self.prepare_install()
-        tag = self.released_tag()
-        remote, commits = self.release_remote("v0.0.1", tag)
-        env["FORMA_TEST_RELEASE_REMOTE"] = remote
-        for revision, url in (
-            (commits[tag], f"github:abnertu/forma/{tag}"),
-            (commits["v0.0.1"], "github:abnertu/forma"),
+        tag = "github:abnertu/forma/v0.9.0"
+        for name, args, url in (
+            ("tagged", ("--forma-input", tag), tag),
+            ("default", (), "github:abnertu/forma"),
         ):
             with self.subTest(url=url):
-                machine = self.root / f"machine-{revision}"
+                machine = self.root / name
                 result = self.run_forma(
-                    "--dir",
-                    str(machine),
-                    "install",
-                    "--yes",
-                    FORMA_TEST_REVISION=revision,
-                    **env,
+                    "--dir", str(machine), "install", "--yes", *args, **env
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(
                     f'inputs.forma.url = "{url}";', (machine / "flake.nix").read_text()
                 )
-                self.assertEqual(
-                    "not the" in result.stderr, url == "github:abnertu/forma"
-                )
 
-        machine = self.root / f"machine-{commits[tag]}"
         self.assertIn("forma.lib.mkFlake", (machine / "flake.nix").read_text())
         self.assertIn("users.users.alice", (machine / "configuration.nix").read_text())
         self.assertIn(
@@ -1282,10 +1245,6 @@ class FormaTests(unittest.TestCase):
             '{\n  description = "machine";\n  ' + line + "\n  outputs = _: { };\n}\n"
         )
         (self.flake / "flake.lock").write_text(self.lock(rev, ref))
-        remote, commits = self.release_remote("v0.9.0", "v0.10.0")
-        env = {"FORMA_TEST_RELEASE_REMOTE": remote}
-
-        return env, commits
 
     def deploys(self):
         return [call.rstrip() for call in self.recorded() if call.startswith("deploy")]
@@ -1301,101 +1260,73 @@ class FormaTests(unittest.TestCase):
             for name in ("flake.nix", "flake.lock")
         }
 
-    def test_upgrade_self_moves_a_release_pin_then_plans_and_switches(self):
-        for form in ("inputs.forma.url = {};", "inputs = {{ forma.url = {}; }};"):
-            with self.subTest(form=form):
-                shutil.rmtree(self.root / "forma-releases", ignore_errors=True)
+    def test_upgrade_self_keeps_the_url_and_refreshes_its_lock(self):
+        for url, ref, form in (
+            ("github:abnertu/forma", None, "inputs.forma.url = {};"),
+            (
+                "github:abnertu/forma/v0.9.0",
+                "v0.9.0",
+                "inputs = {{ forma.url = {}; }};",
+            ),
+        ):
+            with self.subTest(url=url):
                 self.calls.unlink(missing_ok=True)
-                env, commits = self.upgrade_machine(
-                    "github:abnertu/forma/v0.9.0", "a" * 40, "v0.9.0", form
-                )
-                before = (self.flake / "flake.nix").read_text()
+                self.upgrade_machine(url, "a" * 40, ref, form)
+                before = (self.flake / "flake.nix").read_bytes()
                 new_lock = self.root / "new.lock"
-                new_lock.write_text(self.lock(commits["v0.10.0"], "v0.10.0"))
+                new_lock.write_text(self.lock("b" * 40, ref))
                 result = self.run_forma(
-                    "upgrade", "self", "--yes", FAKE_LOCK=str(new_lock), **env
+                    "upgrade", "self", "--yes", FAKE_LOCK=str(new_lock)
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(
-                    (self.flake / "flake.nix").read_text(),
-                    before.replace("/v0.9.0", "/v0.10.0"),
-                )
+                self.assertEqual((self.flake / "flake.nix").read_bytes(), before)
                 self.assertEqual(len(self.updates()), 1)
                 self.assertIn(f"--flake {self.flake}", self.updates()[0])
                 self.assertIn("a" * 12, result.stderr)
-                self.assertIn(commits["v0.10.0"][:12], result.stderr)
+                self.assertIn("b" * 12, result.stderr)
                 self.assertEqual(self.deploys(), ["deploy --plan", "deploy"])
 
-    def test_upgrade_self_follows_a_branch_pin(self):
-        env, _ = self.upgrade_machine("github:abnertu/forma", "a" * 40)
-        before = (self.flake / "flake.nix").read_bytes()
-        result = self.run_forma("upgrade", "self", "--yes", **env)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((self.flake / "flake.nix").read_bytes(), before)
-        self.assertEqual(len(self.updates()), 1)
-        self.assertEqual(self.deploys(), ["deploy --plan", "deploy"])
-
     def test_upgrade_self_without_yes_only_plans_when_not_interactive(self):
-        env, _ = self.upgrade_machine("github:abnertu/forma/v0.9.0", "a" * 40, "v0.9.0")
-        result = self.run_forma("upgrade", "self", **env)
+        self.upgrade_machine("github:abnertu/forma", "a" * 40)
+        result = self.run_forma("upgrade", "self")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("/v0.10.0", (self.flake / "flake.nix").read_text())
+        self.assertEqual(len(self.updates()), 1)
         self.assertEqual(self.deploys(), ["deploy --plan"])
 
-    def test_upgrade_self_at_the_newest_release_keeps_the_flake(self):
-        env, commits = self.upgrade_machine(
-            "github:abnertu/forma/v0.10.0", "a" * 40, "v0.10.0"
-        )
-        (self.flake / "flake.lock").write_text(self.lock(commits["v0.10.0"], "v0.10.0"))
-        before = self.snapshot()
-        result = self.run_forma("upgrade", "self", "--yes", **env)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.snapshot(), before)
-        self.assertEqual(self.updates(), [])
-        self.assertEqual(self.deploys(), ["deploy --plan", "deploy"])
-
     def test_upgrade_self_restores_the_flake_on_failure(self):
-        env, _ = self.upgrade_machine("github:abnertu/forma/v0.9.0", "a" * 40, "v0.9.0")
-        with (self.flake / "flake.nix").open("a") as flake:
-            flake.write("# uncommitted edit\n")
-
+        self.upgrade_machine("github:abnertu/forma", "a" * 40)
         before = self.snapshot()
         broken = self.root / "broken.lock"
         broken.write_text("partial")
-        for case in (
-            {"FAKE_UPDATE_STATUS": "1", "FAKE_LOCK": str(broken)},
-            {"FORMA_TEST_RELEASE_REMOTE": str(self.root / "absent")},
-        ):
-            with self.subTest(case=sorted(case)):
-                result = self.run_forma("upgrade", "self", "--yes", **(env | case))
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(self.snapshot(), before)
-                self.assertEqual(self.deploys(), [])
+        result = self.run_forma(
+            "upgrade", "self", "--yes", FAKE_UPDATE_STATUS="1", FAKE_LOCK=str(broken)
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.deploys(), [])
 
     def test_upgrade_self_refuses_before_changing_the_flake(self):
         for url, ref, form in (
             ("path:/src/forma", None, "inputs.forma.url = {};"),
             ("github:other/forma", None, "inputs.forma.url = {};"),
             ("github:abnertu/forma", None, "inputs.forma.url = {0}; forma.url = {0};"),
-            ("github:abnertu/forma/v0.11.0", "v0.11.0", "inputs.forma.url = {};"),
             ("github:abnertu/forma", "broken-lock", "inputs.forma.url = {};"),
         ):
             with self.subTest(url=url, form=form):
-                shutil.rmtree(self.root / "forma-releases", ignore_errors=True)
-                env, _ = self.upgrade_machine(url, "a" * 40, ref, form)
+                self.upgrade_machine(url, "a" * 40, ref, form)
                 if ref == "broken-lock":
                     (self.flake / "flake.lock").write_text("{ not json")
 
                 before = self.snapshot()
-                result = self.run_forma("upgrade", "self", "--yes", **env)
+                result = self.run_forma("upgrade", "self", "--yes")
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertEqual(self.snapshot(), before)
                 self.assertEqual(self.updates(), [])
                 self.assertEqual(self.deploys(), [])
 
     def test_upgrade_self_points_to_upgrade_system_for_missing_packages(self):
-        env, _ = self.upgrade_machine("github:abnertu/forma", "a" * 40)
-        result = self.run_forma("upgrade", "self", "--yes", SWITCH_STATUS="3", **env)
+        self.upgrade_machine("github:abnertu/forma", "a" * 40)
+        result = self.run_forma("upgrade", "self", "--yes", SWITCH_STATUS="3")
         self.assertEqual(result.returncode, 3)
         self.assertIn("forma upgrade system", result.stderr)
 
@@ -2826,8 +2757,6 @@ class FormaTests(unittest.TestCase):
         env = self.prepare_install()
         self.aur_setup({"foo": False})
         self.aur_commit("foo", "1.0-1")
-        remote, _ = self.release_remote("v0.9.0", "v0.10.0")
-        env["FORMA_TEST_RELEASE_REMOTE"] = remote
         machine = self.root / "restored"
         result = self.run_forma(
             "--dir",
@@ -3069,9 +2998,9 @@ class FormaTests(unittest.TestCase):
         self.assertNotIn("evil", line)
 
     def test_upgrade_self_offers_upgrade_system_for_missing_packages(self):
-        env, _ = self.upgrade_machine("github:abnertu/forma", "a" * 40)
+        self.upgrade_machine("github:abnertu/forma", "a" * 40)
         status, output = self.run_forma_answering(
-            ["upgrade", "self"], "y\ny\n", SWITCH_STATUS="3", **env
+            ["upgrade", "self"], "y\ny\n", SWITCH_STATUS="3"
         )
         self.assertEqual(status, 0, output)
         self.assertIn("Run forma upgrade system now?", output)
@@ -3492,8 +3421,6 @@ class FormaTests(unittest.TestCase):
 
     def test_install_from_a_repository_clones_upgrades_and_updates(self):
         env = self.prepare_install()
-        remote, _ = self.release_remote("v0.9.0", "v0.10.0")
-        env["FORMA_TEST_RELEASE_REMOTE"] = remote
         machine = self.root / "restored"
         result = self.run_forma(
             "--dir",
@@ -3506,7 +3433,7 @@ class FormaTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((machine / ".git").is_dir())
-        self.assertIn("/v0.10.0", (machine / "flake.nix").read_text())
+        self.assertIn("/v0.9.0", (machine / "flake.nix").read_text())
         self.assertEqual(
             (machine / "configuration.nix").read_text(), "# restored machine\n"
         )
@@ -3515,8 +3442,6 @@ class FormaTests(unittest.TestCase):
 
     def test_install_from_a_repository_refuses_before_writing(self):
         env = self.prepare_install()
-        remote, _ = self.release_remote("v0.9.0", "v0.10.0")
-        env["FORMA_TEST_RELEASE_REMOTE"] = remote
         repository = self.machine_repository()
         occupied = self.root / "occupied"
         occupied.mkdir()
@@ -3530,6 +3455,8 @@ class FormaTests(unittest.TestCase):
                 ["git", "-C", str(flakeless), *identity, *git_args], check=True
             )
 
+        # The fake nix writes its call log there.
+        self.calls.touch()
         before = sorted(p.name for p in self.root.iterdir())
         for machine, args, extra in (
             (occupied, ("--repo", repository), {}),
@@ -3539,15 +3466,7 @@ class FormaTests(unittest.TestCase):
             (
                 self.root / "fresh",
                 ("--repo", repository),
-                {"FORMA_TEST_RELEASE_REMOTE": str(self.root / "absent")},
-            ),
-            (
-                self.root / "fresh",
-                (),
-                {
-                    "FORMA_TEST_RELEASE_REMOTE": str(self.root / "absent"),
-                    "FORMA_TEST_REVISION": "b" * 40,
-                },
+                {"FAKE_UPDATE_STATUS": "1"},
             ),
         ):
             with self.subTest(machine=machine.name, args=args, extra=sorted(extra)):
@@ -3601,8 +3520,6 @@ class FormaTests(unittest.TestCase):
     def new_machine(self):
         """A machine flake that a first `forma install --yes` created; no commit."""
         env = self.prepare_install()
-        remote, _ = self.release_remote(self.released_tag())
-        env["FORMA_TEST_RELEASE_REMOTE"] = remote
         machine = self.root / "created"
         result = self.run_forma("--dir", str(machine), "install", "--yes", **env)
         self.assertEqual(result.returncode, 0, result.stderr)
