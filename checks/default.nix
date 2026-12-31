@@ -67,7 +67,7 @@
         ];
       }
       ''
-        python ${../platforms/arch/deployment/tests/test_deployment.py} ${../platforms/arch/deployment/deploy.sh} ${../platforms/arch/deployment/home/switch.sh}
+        python ${../platforms/arch/deployment/tests/test_deployment.py} ${../platforms/arch/deployment/deploy.sh} ${../platforms/arch/deployment/home/switch.sh} ${../lib/cli/output.sh}
         touch "$out"
       '';
   arch-switch-interface = pkgs.runCommand "arch-switch-interface-check" { } ''
@@ -84,6 +84,7 @@
         fileset = lib.fileset.unions [
           ../Justfile
           ../lib/cli/nix.sh
+          ../lib/cli/output.sh
           ./tests/test_cli.py
         ];
       };

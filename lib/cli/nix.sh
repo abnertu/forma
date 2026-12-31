@@ -1,10 +1,13 @@
 # shellcheck shell=bash
 # Sourced by Just recipes before Nix builds the runtime progress module.
 # Callers choose privilege and the preserved environment; helpers add diagnostics.
+
+# shellcheck source=lib/cli/output.sh
+source "${BASH_SOURCE[0]%/*}/output.sh"
+
 nix_progress_init() {
   nix_progress_args=(--log-format raw)
-  if [[ -t 2 && ${TERM:-dumb} != dumb && ! -v NO_COLOR && -z ${CI:-} ]] &&
-    [[ ${1:-0} == 0 ]]; then
+  if decorated 2 "${1:-0}"; then
     nix_progress_args=(--log-format bar-with-logs)
   fi
 }

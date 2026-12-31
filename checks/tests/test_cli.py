@@ -50,7 +50,9 @@ class RecipeTests(unittest.TestCase):
             .read_text()
             .replace("#!/usr/bin/env bash", f"#!{shutil.which('bash')}")
         )
-        shutil.copyfile(SOURCE / "lib/cli/nix.sh", self.project / "lib/cli/nix.sh")
+        for name in ("nix.sh", "output.sh"):
+            shutil.copyfile(SOURCE / "lib/cli" / name, self.project / "lib/cli" / name)
+
         self.bin = self.root / "bin"
         self.bin.mkdir()
         path = self.bin / "nix"

@@ -5,5 +5,6 @@ pkgs.writeShellApplication {
   text = ''
     readonly activation_package=${activationPackage}
   ''
+  + builtins.readFile ../../../../lib/cli/output.sh
   + builtins.readFile ./switch.sh;
 }

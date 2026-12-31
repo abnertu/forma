@@ -12,8 +12,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HOME = Path(sys.argv.pop()).read_text()
-DEPLOY = Path(sys.argv.pop()).read_text()
+# As in the packages, each program starts with the shared output functions.
+OUTPUT = Path(sys.argv.pop()).read_text()
+HOME = OUTPUT + Path(sys.argv.pop()).read_text()
+DEPLOY = OUTPUT + Path(sys.argv.pop()).read_text()
 
 
 def registration(root):

@@ -11,5 +11,6 @@ pkgs.writeShellApplication {
     readonly deployment_name=${pkgs.lib.escapeShellArg deploymentName}
     readonly toplevel=${toplevel}
   ''
+  + builtins.readFile ../../lib/cli/output.sh
   + builtins.readFile ./deploy.sh;
 }

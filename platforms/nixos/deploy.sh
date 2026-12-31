@@ -41,13 +41,6 @@ as_root() {
     sudo "$@"
   fi
 }
-heading_style='' heading_end=''
-# The CLI styles its headings by the same rule; verbose output stays plain.
-if [[ -t 2 && ${TERM:-dumb} != dumb && ! -v NO_COLOR && -z ${CI:-} ]] &&
-  ((verbose_seen == 0)); then
-  heading_style=$'\e[1;36m' heading_end=$'\e[0m'
-fi
-heading() { printf '\n%s%s%s\n' "$heading_style" "$1" "$heading_end" >&2; }
 debug=()
 stc=()
 if ((verbose_seen)); then

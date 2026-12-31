@@ -24,7 +24,7 @@ if ((plan)); then
   else
     line="~ Home Manager activates a new generation ($activation_package)" style=33
   fi
-  if [[ -t 1 && ${TERM:-dumb} != dumb && ! -v NO_COLOR && -z ${CI:-} && -z ${VERBOSE:-} ]]; then
+  if decorated 1 "${VERBOSE:+1}"; then
     printf '\033[%sm%s\033[0m\n' "$style" "$line"
   else
     printf '%s\n' "$line"

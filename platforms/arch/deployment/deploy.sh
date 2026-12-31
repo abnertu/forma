@@ -70,14 +70,7 @@ while (($#)); do
       ;;
   esac
 done
-heading_style='' heading_end=''
-# The CLI styles its headings by the same rule; verbose output stays plain.
-if [[ -t 2 && ${TERM:-dumb} != dumb && ! -v NO_COLOR && -z ${CI:-} ]] &&
-  ((verbose_seen == 0)); then
-  heading_style=$'\e[1;36m' heading_end=$'\e[0m'
-fi
 # Brackets mark a stage; arch-switch numbers its steps without them.
-heading() { printf '\n%s%s%s\n' "$heading_style" "$1" "$heading_end" >&2; }
 if ((plan_seen)); then
   heading '[1/2] Plan: Arch system'
   "$arch_switch" "${arch_switch_args[@]}"
