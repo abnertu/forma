@@ -41,10 +41,10 @@ The renewal ends with `arch-switch`, before the home stage. After the home stage
 2. Run `forma plan`. Each withdrawal line has the form `~ <resource> (withdrawn, <action>)`.
 3. Run `forma switch`.
 
-![Revert the declaration, plan, switch, probe both and plan again](assets/demo-withdraw.gif)
+![Declare a file and a service, deploy them, revert the commit and deploy again: both are gone](assets/demo.gif)
 
-The recording reverts a commit that declared one file and one service. The switch removes both, and the next plan is empty.
-The recording runs in a disposable Arch container, which has no kernel of its own.
+The recording deploys one file and one service, and then reverts the commit that declared them. The second switch removes both.
+The recording runs in a temporary Arch container, which has no kernel of its own.
 
 A withdrawn resource returns to its state before Forma. A service account is disabled and stays, and `wheel` stays. [Native files](native-files.md) and [Packages](packages.md) give the rules for each kind.
 

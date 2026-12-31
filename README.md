@@ -14,16 +14,13 @@ Declare an Arch Linux or NixOS machine in one typed Nix policy. Forma applies it
 </div>
 <!-- rumdl-enable MD033 MD041 -->
 
-![Show the declared file and service, build, plan, switch, plan again and probe both](docs/assets/demo.gif)
+![Declare a file and a service, deploy them, revert the commit and deploy again: both are gone](docs/assets/demo.gif)
 
-A commit declares one file and one service. `forma build` builds that declaration, and `forma switch` deploys it.
+A commit declares one file and one service, and `forma switch` deploys them.
+A revert of that commit is enough to undo both: the next switch removes the file and the service.
 
-![Revert the declaration, plan, switch, probe both and plan again](docs/assets/demo-withdraw.gif)
-
-A revert of that commit withdraws both: Forma removes the file and the service, and the next plan is empty.
-
-Both recordings run in a temporary Arch container, which has no kernel of its own.
-Dependencies were cached, and the base packages were installed before the recording.
+The recording runs in a temporary Arch container, which has no kernel of its own.
+Before the recording, the base packages were installed, and the dependencies and the first build were cached.
 
 ## What it does
 
@@ -35,9 +32,7 @@ Dependencies were cached, and the base packages were installed before the record
 
 The `minimal`, `runner` and `workstation` roles give the baselines. NixOS runs the `minimal` and `workstation` roles.
 
-![Desktop preview](docs/assets/preview.png)
-
-The `workstation` role: Hyprland with the Noctalia shell.
+The `workstation` role adds a desktop: Hyprland with the Noctalia shell.
 
 ## Install
 
