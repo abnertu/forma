@@ -36,13 +36,13 @@ let
   resolve =
     name:
     let
-      skill = if registry ? ${name} then root name else throw "unknown AI skill selection '${name}'";
+      skill = root name;
     in
     lib.throwIfNot (builtins.pathExists "${skill}/SKILL.md")
       "AI skill '${name}' is selected but ${skill}/SKILL.md is missing"
       skill;
 in
 {
-  inherit registry resolve;
+  inherit registry;
   selected = lib.mapAttrs (name: _: resolve name) (builtins.removeAttrs registry exclude);
 }
