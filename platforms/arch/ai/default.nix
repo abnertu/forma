@@ -8,6 +8,8 @@
   artifacts,
   llamaSwap,
   tailscale,
+  # The units that core declares.
+  coreUnits ? [ ],
 }:
 let
   paths = import ./paths.nix;
@@ -279,6 +281,7 @@ in
     builtins.toJSON (
       resources
       // {
+        inherit coreUnits;
         group = "ai";
         label = "AI services";
         assets = if llama then assets else null;

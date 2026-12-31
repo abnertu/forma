@@ -324,6 +324,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             self.systemd.daemon_reload()
 
         self.reload_withdrawn(set())
+        self.restart_withdrawn(set())
         self.purge_units(network=True)
         # Last: removing a package can remove the network that a session uses.
         self.withdraw_packages(purge=True)

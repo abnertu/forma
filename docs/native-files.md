@@ -72,19 +72,20 @@ A unit without content is a packaged unit. Nacre records whether it was enabled 
 | --- | --- |
 | `wantedBy` | Nacre enables and starts an authored unit only when a target wants it. |
 | `package` | Name the declared Arch package that supplies a packaged unit. The plan can show its unit before installation. `nacre upgrade system` restarts the running unit after this package changes when `restartIfChanged` is `true`. |
-| `overrideStrategy` | `asDropin` writes `<unit>.d/overrides.conf` over the packaged unit. A drop-in never enables, starts or stops its unit. |
+| `overrideStrategy` | `asDropin` writes `<unit>.d/overrides.conf` over the packaged unit. A drop-in never enables, starts or stops its unit. Its restart and reload options apply while the unit runs. |
 | `restartTriggers` | A change of these values restarts the running unit once. |
 | `restartFiles`, `reloadFiles` | Name the `environment.etc` entries that the unit reads. A change of their content restarts or reloads the running unit once. On Arch, so does the repair of content that drifted. A drift of only the mode or the group does neither. |
 | `restartIfChanged` | Set it to `false` to keep a running unit when its file changes. On Arch, `false` also keeps a running packaged unit through an upgrade of its `package`. |
 | `reloadTriggers` | A change of these values reloads the running unit once. A restart takes precedence. With `restartIfChanged = false`, a changed unit file reloads the unit too. |
 | `unitConfig`, `serviceConfig`, `timerConfig`, `socketConfig`, `pathConfig` | Section keys. A list repeats its key. An empty string resets it. |
 
-Nacre reloads systemd after each unit-file change. These rules apply when a declaration goes away:
+Nacre reloads systemd after each change of a unit file or of a drop-in, also of one in `environment.etc`. These rules apply when a declaration goes away:
 
 - An authored unit stops, is disabled, and its file goes away.
 - A drop-in goes away, and systemd reloads.
 - A packaged unit returns to its state before Nacre. Nacre disables it, stops it, or both, when it was disabled or inactive before. `nacre plan` lists each change.
-- A packaged unit with reload triggers that keeps running reloads after the withdrawn files go away. Thus it drops the withdrawn configuration. `nacre plan` lists the reload.
+- A packaged unit that keeps running drops the withdrawn configuration after the files go away. With restart triggers it restarts. With only reload triggers it reloads. `nacre plan` lists the restart or the reload.
+- `NetworkManager.service` and `tailscaled.service` do not restart, because this can end the session of the deployment. Nacre names the unit. Restart it by hand.
 
 A changed socket restarts with its service. Nacre stops the socket and the units that it triggers, then starts the socket and the units that ran. This interrupts the service, even when the service sets `restartIfChanged = false`. An `Accept=yes` socket restarts and keeps its open connections.
 

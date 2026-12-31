@@ -1431,6 +1431,7 @@ class EtcTests(EtcHarness):
             "label": "Demo",
             "assets": None,
             "checks": [],
+            "coreUnits": [],
             "serve": [],
             **declare("group.service"),
         }
@@ -1474,6 +1475,7 @@ class EtcTests(EtcHarness):
             "label": "Demo",
             "assets": None,
             "checks": [],
+            "coreUnits": [],
             "serve": [],
             "etc": [],
             "units": [],
@@ -1605,6 +1607,38 @@ class EtcTests(EtcHarness):
         self.assertTrue(self.native.unit("demo.socket")["active"])
         self.assertTrue(self.native.unit(service)["active"])
         self.assertEqual(self.native.restarts["demo.socket"], 0)
+        self.assertFalse(self.marker("restart-demo.socket").exists())
+
+    def test_withdrawn_socket_after_an_interrupted_restart(self):
+        """The saved service starts again only beside a socket from before Nacre."""
+        marker = self.marker("restart-demo.socket")
+        for before in (True, False):
+            with self.subTest(before=before):
+                socket = self.native.unit("demo.socket")
+                service = self.native.unit("demo.service")
+                socket.update(enabled=before, active=before)
+                self.native.triggers["demo.socket"] = ["demo.service"]
+                self.manifest["units"] = [unit("demo.socket", triggers="t-1")]
+                self.deploy()
+                # A restart that stopped after its stops.
+                socket["active"] = service["active"] = False
+                marker.write_text('["demo.service"]\n')
+                self.manifest["units"] = []
+                planned = "~ restart demo.socket, as before Nacre" in self.plan()
+                self.assertEqual(planned, before)
+                self.deploy()
+                self.assertEqual(socket, {"enabled": before, "active": before})
+                self.assertEqual(service["active"], before)
+                self.assertFalse(marker.exists())
+
+    def test_withdrawn_authored_socket_after_an_interrupted_restart_stays_away(self):
+        service = self.socket()
+        self.native.unit("demo.socket")["active"] = False
+        self.native.unit(service)["active"] = False
+        self.marker("restart-demo.socket").write_text(f'["{service}"]\n')
+        self.manifest["units"] = self.manifest["etc"] = []
+        self.deploy()
+        self.assertFalse(self.native.unit("demo.socket")["active"])
         self.assertFalse(self.marker("restart-demo.socket").exists())
 
     def test_plan_names_the_service_that_a_socket_restart_stops(self):
@@ -1744,22 +1778,139 @@ class EtcTests(EtcHarness):
                 self.deploy()
                 self.assertEqual(seen, [False])
 
-    def test_withdrawn_unit_that_stops_is_never_reloaded(self):
+    def test_withdrawn_running_packaged_unit_restarts_after_its_files_go(self):
+        name = "before.conf.d/60-nix-config.conf"
+        seen: list[bool] = []
+        systemctl = self.native.systemctl
+
+        def record(rest):
+            if rest[0] == "restart" and rest[1] == "before.service":
+                seen.append(self.path(name).exists())
+
+            return systemctl(rest)
+
+        self.native.systemctl = record
+        for withdrawal in ("deploy", "uninstall"):
+            with self.subTest(withdrawal=withdrawal):
+                self.native.unit("before.service").update(enabled=True, active=True)
+                self.manifest["etc"] = [entry(name, "[Demo]\n")]
+                self.manifest["units"] = [
+                    unit("before.service", triggers="t-1", reloads="r-1")
+                ]
+                self.deploy()
+                seen.clear()
+                self.manifest["etc"] = []
+                self.manifest["units"] = []
+                if withdrawal == "deploy":
+                    self.assertIn(
+                        "~ restart before.service, as before Nacre", self.plan()
+                    )
+                    self.deploy()
+                else:
+                    self.core().purge()
+
+                # Restarted once, after the drop-in went; never stopped.
+                self.assertEqual(seen, [False])
+                self.assertEqual(self.native.reloads["before.service"], 0)
+                self.assertEqual(
+                    self.native.unit("before.service"),
+                    {"enabled": True, "active": True},
+                )
+                self.deploy()
+                self.assertEqual(seen, [False])
+
+    def test_withdrawn_restart_repeats_only_when_it_did_not_happen(self):
+        """A restart that ends the run took place; one that fails did not."""
+        restart = ("systemctl", "restart", "before.service")
+        run = self.native.run
+
+        def ends(*args, **kwargs):
+            result = run(*args, **kwargs)
+            if args == restart:
+                raise SystemExit(129)
+
+            return result
+
+        def fails(*args, **kwargs):
+            if args == restart:
+                raise Conflict("injected native failure")
+
+            return run(*args, **kwargs)
+
+        for effect, error, repeats in ((ends, SystemExit, 0), (fails, Conflict, 1)):
+            with self.subTest(effect=effect.__name__):
+                self.native.unit("before.service").update(enabled=True, active=True)
+                self.manifest["units"] = [unit("before.service", triggers="t-1")]
+                self.deploy()
+                self.manifest["units"] = []
+                with (
+                    patch.object(self.native, "run", side_effect=effect),
+                    self.assertRaises(error),
+                ):
+                    self.deploy()
+
+                self.native.calls.clear()
+                self.deploy()
+                self.assertEqual(self.native.calls.count(restart), repeats)
+                self.assertEqual(list((self.root / STATE).glob("*.pending")), [])
+
+    def test_withdrawn_remote_access_unit_keeps_running_without_a_restart(self):
+        """A restart of the network that carries the session ends the run."""
+        for withdrawal in ("deploy", "uninstall"):
+            with self.subTest(withdrawal=withdrawal):
+                self.native.unit("NetworkManager.service").update(
+                    enabled=True, active=True
+                )
+                self.manifest["units"] = [unit("NetworkManager.service", triggers="1")]
+                self.deploy()
+                self.native.calls.clear()
+                self.manifest["units"] = []
+                if withdrawal == "deploy":
+                    self.assertIn(
+                        "- NetworkManager.service keeps its withdrawn configuration "
+                        "until its next restart",
+                        self.plan(),
+                    )
+                    self.deploy()
+                else:
+                    self.core().purge()
+
+                self.assertFalse(
+                    [
+                        call
+                        for call in self.systemctl("restart", "stop", "disable")
+                        if "NetworkManager.service" in call
+                    ]
+                )
+                self.assertIn(
+                    "NetworkManager.service keeps its withdrawn configuration",
+                    self.output.getvalue(),
+                )
+                self.assertFalse(
+                    [line for line in self.plan() if "NetworkManager" in line]
+                )
+
+    def test_withdrawn_unit_that_stops_is_never_reloaded_or_restarted(self):
         authored = "systemd/system/demo.service"
         self.manifest["etc"] = [entry(authored, "[Service]\n", unit="demo.service")]
         # demo.service is authored; started.service did not run before Nacre.
         self.manifest["units"] = [
-            unit("demo.service", reloads="r-1"),
-            unit("started.service", reloads="r-1"),
+            unit("demo.service", triggers="t-1", reloads="r-1"),
+            unit("started.service", triggers="t-1", reloads="r-1"),
         ]
         self.deploy()
         self.manifest["etc"] = []
         self.manifest["units"] = []
         lines = self.plan()
-        self.assertFalse([line for line in lines if line.startswith("~ reload")], lines)
+        self.assertFalse(
+            [line for line in lines if line.startswith(("~ reload", "~ restart"))],
+            lines,
+        )
         self.deploy()
         self.assertEqual(self.native.reloads["demo.service"], 0)
         self.assertEqual(self.native.reloads["started.service"], 0)
+        self.assertEqual(self.native.restarts["demo.service"], 0)
+        self.assertEqual(self.native.restarts["started.service"], 0)
         self.assertFalse(self.native.unit("started.service")["active"])
 
     def runtime_state(self):

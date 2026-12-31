@@ -428,6 +428,10 @@ class Etc[R: Resources](Store[R]):
             self.systemd.disable(unit, now=True)
             self.actions += 1
 
+        if unit is not None and not record["dropin"]:
+            # An interrupted socket restart must not start the unit again.
+            self.clear(restart_action(unit))
+
         if self.state(record["path"]) is not None:
             if unit is not None:
                 # Before the removal, so an interrupted run still reloads systemd.

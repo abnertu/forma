@@ -16,8 +16,11 @@ from nix_adapter import (
 )
 
 from engine.assets import AssetChecks
+from engine.receipts import STATE
 from engine.routes import Routes
 from engine.schema import Check, Group, GroupRequest
+from engine.store import reload_action, restart_action
+from engine.units import withdrawn_entry
 
 # A service can load for a while before it answers.
 CHECK_TRIES = 10
@@ -141,8 +144,29 @@ class GroupAdapter(Routes, AssetChecks[Group]):
             self.withdraw(record)
 
         self.reload_systemd()
-        self.reload_withdrawn({unit["name"] for unit in units})
+        declared = {unit["name"] for unit in units}
+        if not purge:
+            self.hand_over(declared)
+
+        self.reload_withdrawn(declared)
+        self.restart_withdrawn(declared)
         self.forget_withdrawn_units({unit["name"]: unit for unit in units})
+
+    def hand_over(self, declared: set[str]) -> None:
+        """Leave the restart or reload of a unit that core declares now to core.
+
+        Core writes its files later, so the unit must not restart without them.
+        """
+        core = set(self.desired["coreUnits"])
+        for action, names in (
+            (restart_action, self.restarts_withdrawn(declared)),
+            (reload_action, self.reloads_withdrawn(declared)),
+        ):
+            for name in core.intersection(names):
+                # Core has no marker prefix. The text can name units to start.
+                text = self.files.read(self.marker(action(name)))
+                self.files.write(f"{STATE}/{action(name)}.pending", text)
+                self.record_applied(withdrawn_entry(name))
 
     def reload_systemd(self) -> None:
         if self.pending("units"):
@@ -206,4 +230,8 @@ class GroupAdapter(Routes, AssetChecks[Group]):
         for unit in self.desired["units"]:
             changes += self.plan_restart(unit)
 
-        return changes + self.plan_withdrawn_units() + self.plan_routes()
+        return (
+            changes
+            + self.plan_withdrawn_units(frozenset(self.desired["coreUnits"]))
+            + self.plan_routes()
+        )

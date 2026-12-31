@@ -99,7 +99,21 @@ def group(version="1"):
         ],
         "checks": [{"name": "demo", "url": "http://127.0.0.1:8080/"}],
         "serve": [{"port": 443, "target": TARGET}],
+        "coreUnits": [],
     }
+
+
+def restarting(version="1"):
+    """`group`, with a proxy that restarts in place of a reload."""
+    manifest = group(version)
+    manifest["units"][1].update(
+        triggers=manifest["units"][1]["reloads"],
+        reloads=None,
+        restartFiles=["proxy/site"],
+        reloadFiles=[],
+    )
+
+    return manifest
 
 
 def undeclared():
@@ -398,6 +412,21 @@ class GroupTests(Harness):
         self.machine.deploy(undeclared())
         self.assertEqual(self.host.serve, {})
 
+    def test_unit_that_moves_to_core_restarts_there_with_the_files_of_core(self):
+        for name, declared in (("restart", restarting()), ("reload", group())):
+            with self.subTest(name):
+                self.machine = self.new_machine()
+                self.host = self.machine.host
+                start_proxy(self.machine)
+                self.machine.deploy(declared)
+                self.host.calls.clear()
+                self.machine.deploy({**undeclared(), "coreUnits": ["proxy.service"]})
+                self.assertEqual(self.restarts(), [])
+                # Core restarts or reloads a declared unit with this marker.
+                self.assertTrue(
+                    self.path(f"{STATE}/{name}-proxy.service.pending").exists()
+                )
+
 
 def install(machine):
     machine.deploy(group())
@@ -506,6 +535,17 @@ class InterruptedTests(Harness):
 
     def test_withdrawal_beside_a_proxy_that_ran_before(self):
         self.assert_recovers([start_proxy, install], withdraw, withdraw)
+
+    def test_withdrawal_beside_a_proxy_that_restarts(self):
+        def install_restarting(machine):
+            machine.deploy(restarting())
+
+        start_proxy(self.machine)
+        before = self.machine.native_state()["running"]
+        install_restarting(self.machine)
+        withdraw(self.machine)
+        self.assertEqual(self.machine.native_state()["running"], before)
+        self.assert_recovers([start_proxy, install_restarting], withdraw, withdraw)
 
     def test_return_after_an_interrupted_withdrawal_beside_a_proxy(self):
         self.assert_recovers([start_proxy, install], withdraw, install)

@@ -20,6 +20,22 @@ from engine.store import (
 
 # Units that carry the deploying session; purge stops them last.
 NETWORK_UNITS = frozenset({"NetworkManager.service", "tailscaled.service"})
+# What a withdrawn network unit that ran before Nacre does.
+KEEPS_CONFIGURATION = "keeps its withdrawn configuration until its next restart"
+
+
+def withdrawn_entry(name: str) -> UnitEntry:
+    """A unit that Nacre no longer declares: it has no reason to restart."""
+    return {
+        "name": name,
+        "start": False,
+        "package": None,
+        "triggers": None,
+        "reloads": None,
+        "restartFiles": [],
+        "reloadFiles": [],
+        "restartIfChanged": False,
+    }
 
 
 class Units[R: Resources](Etc[R]):
@@ -79,6 +95,7 @@ class Units[R: Resources](Etc[R]):
 
             self.settle(unit)
 
+        self.restart_withdrawn(set(declared))
         self.forget_withdrawn_units(declared)
 
     def restart_and_settle(self, unit: UnitEntry) -> None:
@@ -428,6 +445,10 @@ class Units[R: Resources](Etc[R]):
             done = "disabled" if verb == "disable" else "stopped"
             self.result("+", done, f" {name}, as before Nacre")
 
+        if not self.state_records[key]["active"]:
+            # It stays stopped, also after an interrupted socket restart.
+            self.clear(restart_action(name))
+
         self.drop_state(key)
 
     def withdraw_units(self) -> None:
@@ -436,47 +457,112 @@ class Units[R: Resources](Etc[R]):
         for key in self.state_withdrawn("unit", declared, purge=False):
             self.restore_unit(key)
 
-    def plan_withdrawn_units(self) -> list[Change]:
-        """The changes of `withdraw_units` and `reload_withdrawn`."""
+    def plan_withdrawn_units(
+        self, handed: frozenset[str] = frozenset()
+    ) -> list[Change]:
+        """The changes of the withdrawn units, in the order that they happen.
+
+        Core restarts or reloads the `handed` units.
+        """
+
+        def when(name: str) -> str:
+            return "after core converges" if name in handed else "as before Nacre"
+
         units = self.desired["units"]
+        declared = {unit["name"] for unit in units}
         started = {unit["name"] for unit in units if unit["start"]}
         changes = [
             Change("~", f"{verb} {self.state_records[key]['name']}, as before Nacre")
             for key in self.state_withdrawn("unit", started, purge=False)
             for verb in self.unit_changes(key)
         ]
+        changes += [
+            Change("~", f"reload {name}, {when(name)}")
+            for name in self.reloads_withdrawn(declared)
+        ]
 
         return changes + [
-            Change("~", f"reload {name}, as before Nacre")
-            for name in self.reloads_withdrawn({unit["name"] for unit in units})
+            Change("-", f"{name} {KEEPS_CONFIGURATION}")
+            if name in NETWORK_UNITS
+            else Change("~", f"restart {name}, {when(name)}")
+            for name in self.restarts_withdrawn(declared)
         ]
 
-    def reloads_withdrawn(self, declared: set[str]) -> list[str]:
-        """The withdrawn packaged units with reload triggers that keep running."""
-        return [
-            name
-            for name in sorted(self.receipt["reloads"].keys() | self.reload_markers())
-            if name not in declared
-            # An authored unit file stops before it goes away.
-            and not any(
-                record["unit"] == name and not record["dropin"]
-                for record in self.records.values()
-            )
-            and self.systemctl_ok("is-active", "--quiet", name)
-            and (
-                f"unit:{name}" not in self.state_records
-                or "stop" not in self.unit_changes(f"unit:{name}")
-            )
-        ]
+    def ran_before(self, name: str) -> bool:
+        """Whether a withdrawn unit ran before Nacre, so it stays active."""
+        # An authored unit file stops before it goes away.
+        authored = any(
+            record["unit"] == name and not record["dropin"]
+            for record in self.records.values()
+        )
 
-    def reload_markers(self) -> set[str]:
-        """The units with a pending reload."""
-        prefix = f"{self.marker_prefix}{reload_action('')}"
+        # Without a record, its withdrawal is done or was never Nacre's.
+        before = self.state_records.get(f"unit:{name}", {"active": True})
+
+        return not authored and before["active"]
+
+    def keeps_running(self, name: str) -> bool:
+        """Whether a withdrawn unit runs and its withdrawal does not stop it."""
+        return self.ran_before(name) and self.systemctl_ok("is-active", "--quiet", name)
+
+    def marked_units(self, action: str) -> set[str]:
+        """The units with a pending `action`, such as `reload-`."""
+        prefix = f"{self.marker_prefix}{action}"
 
         return {
             marker.name.removeprefix(prefix).removesuffix(".pending")
             for marker in self.files.path(STATE).glob(f"{prefix}*.pending")
         }
+
+    def reloads_withdrawn(self, declared: set[str]) -> list[str]:
+        """The withdrawn units with reload triggers that keep running.
+
+        A unit that restarts needs no reload.
+        """
+        names = self.receipt["reloads"].keys() | self.marked_units(reload_action(""))
+        restarts = set(self.restarts_withdrawn(declared)) - NETWORK_UNITS
+
+        return [
+            name
+            for name in sorted(names - declared - restarts)
+            if self.keeps_running(name)
+        ]
+
+    def restarts_withdrawn(self, declared: set[str]) -> list[str]:
+        """The withdrawn units with restart triggers that keep running."""
+        names = self.receipt["triggers"].keys() | self.marked_units(restart_action(""))
+        names |= set(
+            filter(self.lost_restart, self.marked_units(invocation_action("")))
+        )
+
+        return [
+            name
+            for name in sorted(names - declared)
+            if self.keeps_running(name)
+            or (self.saved_triggered(name) is not None and self.ran_before(name))
+        ]
+
+    def restart_withdrawn(self, declared: set[str]) -> None:
+        """Restart each withdrawn unit that keeps running, after its files went.
+
+        It then drops the configuration that Nacre withdrew. The restart of a
+        network unit can end the session and with it the run, before the
+        optional modules and the home. So the operator restarts that one.
+        """
+        for name in self.restarts_withdrawn(declared):
+            if name in NETWORK_UNITS:
+                self.result("-", name, f" {KEEPS_CONFIGURATION}")
+                continue
+
+            if (saved := self.saved_triggered(name)) is not None:
+                # As in restart_units: the units of the interrupted restart.
+                self.start_socket(name, saved)
+                self.clear(restart_action(name))
+            else:
+                self.restart_and_settle(withdrawn_entry(name))
+
+            self.actions += 1
+            self.result("+", "restarted", f" {name}, as before Nacre")
 
     def reload_withdrawn(self, declared: set[str]) -> None:
         """Reload each withdrawn unit that keeps running, after its files went.

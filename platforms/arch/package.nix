@@ -62,6 +62,7 @@ let
     config = aiConfig;
     artifacts = aiArtifacts;
     tailscale = config.services.tailscale.enable;
+    coreUnits = map (unit: unit.name) arch.units;
   };
   # One manifest per adapter; checks validate them against the Python schemas.
   manifests = {

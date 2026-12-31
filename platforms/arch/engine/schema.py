@@ -26,7 +26,7 @@ class EtcEntry(TypedDict):
 
 
 class UnitEntry(TypedDict):
-    """An enabled unit that is not a drop-in."""
+    """An enabled unit. A drop-in is one only with triggers."""
 
     name: str
     package: str | None
@@ -103,6 +103,8 @@ class Group(Resources):
     assets: Assets | None
     checks: list[Check]
     serve: list[Route]
+    # The units that core declares. Core converges after a group withdraws.
+    coreUnits: list[str]
 
 
 class GroupRequest(Group, total=False):
