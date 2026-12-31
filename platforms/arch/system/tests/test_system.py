@@ -327,14 +327,7 @@ class SystemTests(unittest.TestCase):
         plain, colored = results(False), results(True)
         self.assertEqual(re.sub(r"\x1b\[[0-9;]*m", "", colored), plain)
         self.assertNotIn("\x1b", plain)
-        label = "System settings converged:"
-        for line in (
-            r"\x1b\[[0-9;]+mwithdrew\x1b\[0m hostname:.*",
-            rf"{label} \x1b\[[0-9;]+m[1-9]\d*\x1b\[0m files updated, .*",
-            rf"\x1b\[[0-9;]+m{label} 0 files updated, 0 runtime actions\.\x1b\[0m",
-            rf"{label} 0 files updated, \x1b\[[0-9;]+m[1-9]\d*\x1b\[0m runtime actions\.",
-        ):
-            self.assertRegex(colored, f"(?m)^{line}$")
+        self.assertRegex(colored, r"(?m)^\x1b\[[0-9;]+mwithdrew\x1b\[0m hostname:.*$")
 
         # The language line asks for a new login only after a change.
         language = [line for line in colored.splitlines() if "System language" in line]

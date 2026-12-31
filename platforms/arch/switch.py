@@ -18,9 +18,8 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import NoReturn, cast
 
-from host_engine import Progress
-from host_engine.cli import OPTIONAL_NOT_READY
-from host_engine.plan import styled
+from host_engine import OPTIONAL_NOT_READY, Progress
+from host_engine.output import converged_line
 
 # forma owns the module; the package keeps the layout of the repository.
 sys.path.append(str(Path(__file__).resolve().parents[2] / "lib/cli/forma/forma"))
@@ -348,9 +347,7 @@ class Switch(PatchedBuilds):
                 self.native("systemctl", "--user", "enable", service)
                 actions += 1
 
-        count = styled(str(actions), "1", color=self.color and actions > 0)
-        line = f"User services converged: 0 files updated, {count} runtime actions."
-        self.say(line if actions else self.styled(line, "="))
+        self.say(converged_line("User services", 0, actions, color=self.color))
 
 
 def parse(args: list[str]) -> tuple[str, bool, str | None]:

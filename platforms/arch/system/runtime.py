@@ -11,21 +11,18 @@ from pathlib import Path
 from typing import Any, cast
 
 from host_engine import (
+    SYSTEMD_BASES,
     AdapterContext,
     BaseAdapter,
     Change,
     Conflict,
     Files,
     Native,
+    check_discard_support,
+    get_hostname,
     ini,
     locale_gen,
     replace_keys,
-)
-from host_engine.files import SYSTEMD_BASES
-from host_engine.plan import STYLES, styled
-from host_engine.system import (
-    check_discard_support,
-    get_hostname,
     set_hostname,
 )
 from hotspot import Hotspot, hotspot_drifted, withdraw_hotspot
@@ -119,23 +116,6 @@ class System(BaseAdapter[SystemRequest]):
             context=context,
         )
         self._receipt: Receipt | None = None
-
-    def result(self, kind: str, words: str, rest: str = "") -> None:
-        """Print a result line whose `words` have the plan style of `kind`: `+`
-        for an applied change, `-` for what the operator must know or do."""
-        print(styled(words, STYLES[kind], color=self.context.color) + rest)
-
-    def converged(self, label: str, updates: int) -> None:
-        """Print the counts of a phase: one above 0 stands out, and a line of
-        zeros steps back."""
-        color = self.context.color
-        files, actions = (
-            styled(str(count), "1", color=color and count > 0)
-            for count in (updates, self.actions)
-        )
-        line = f"{label} converged: {files} files updated, {actions} runtime actions."
-        quiet = color and not updates and not self.actions
-        print(styled(line, STYLES["="], color=quiet))
 
     @property
     def phases(self) -> dict[str, Callable[[], None]]:

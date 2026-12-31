@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from host_engine import Progress
-from host_engine.plan import STYLES, styled
+from host_engine.output import STYLES, decorated, plan_line, styled
 
 from .config import Config
 from .sudo import SudoRefresh
@@ -58,14 +58,7 @@ class Runner:
         self.unanswered: set[str] = set()
         self.refresh = SudoRefresh(str(self.bin / "sudo"), config["sudoRefresh"])
         # Its own lines and each adapter have colors on an interactive terminal.
-        self.color = (
-            not verbose
-            and sys.stdout.isatty()
-            and sys.stderr.isatty()
-            and os.environ.get("TERM", "dumb") != "dumb"
-            and "NO_COLOR" not in os.environ
-            and not os.environ.get("CI")
-        )
+        self.color = decorated(sys.stdout, verbose=verbose) and decorated(sys.stderr)
 
     # Native commands own the terminal while they run.
     def native(
@@ -112,7 +105,7 @@ class Runner:
 
     def plan_line(self, kind: str, text: str) -> None:
         """Print a plan line, colored by its kind on a terminal."""
-        self.say(self.styled(f"{kind} {text}", kind))
+        self.say(plan_line(kind, text, color=self.color))
 
     def skip(self, name: str, reason: str) -> None:
         """Report that optional module `name` is skipped, and why."""

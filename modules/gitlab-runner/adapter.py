@@ -11,8 +11,14 @@ from typing import TypedDict, cast
 
 sys.dont_write_bytecode = True
 
-from host_engine import AdapterContext, Change, Conflict, run_adapter_cli, validate
-from host_engine.plan import Kind
+from host_engine import (
+    AdapterContext,
+    Change,
+    Conflict,
+    Kind,
+    run_adapter_cli,
+    validate,
+)
 
 # One reconciliation can include several independently bounded native operations.
 COMMAND_TIMEOUT = 3600
