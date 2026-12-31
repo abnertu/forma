@@ -587,12 +587,8 @@ class System(BaseAdapter[SystemRequest]):
             Hotspot(self, hotspot).converge()
 
         self.converged("System settings", self.updates)
-        if d["locale"] is not None:
-            line = "System language applies to new login sessions."
-            if language_changed:
-                self.result("-", line)
-            else:
-                print(line)
+        if language_changed:
+            self.result("-", "System language applies to new login sessions.")
 
     def absent_locales(self, names: list[str]) -> list[str]:
         """The locales of `names` that `locale -a` does not list."""
