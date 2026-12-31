@@ -74,7 +74,7 @@ class BuildChecksTest(unittest.TestCase):
 
     def run_script(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [sys.executable, SCRIPT, self.record, *arguments],
+            [sys.executable, SCRIPT, *arguments],
             env=os.environ
             | {
                 "PATH": f"{self.root}:{os.environ['PATH']}",
@@ -85,12 +85,15 @@ class BuildChecksTest(unittest.TestCase):
             check=False,
         )
 
+    def recorded(self, *names: str) -> subprocess.CompletedProcess[str]:
+        return self.run_script("--record", str(self.record), *names)
+
     def built(self) -> list[str]:
         return json.loads(self.state.read_text())["built"]
 
     def test_a_recorded_check_is_reused_and_stays_recorded(self) -> None:
         self.record.write_text("/nix/store/a.drv\n/nix/store/old.drv\n")
-        result = self.run_script("a", "b")
+        result = self.recorded("a", "b")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.built(), ["/nix/store/b.drv"])
         self.assertIn("reused a\n", result.stdout)
@@ -103,14 +106,16 @@ class BuildChecksTest(unittest.TestCase):
             with self.subTest(scenario):
                 self.record.unlink(missing_ok=True)
                 self.nix(**{scenario: ["/nix/store/b.drv"]})
-                self.assertNotEqual(self.run_script("a", "b", "c").returncode, 0)
+                result = self.recorded("a", "b", "c")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertTrue(result.stdout.endswith("building c\nfailed b\n"))
                 self.assertEqual(
                     self.record.read_text(), "/nix/store/a.drv\n/nix/store/c.drv\n"
                 )
 
-    def test_fresh_builds_each_check_and_leaves_the_record(self) -> None:
+    def test_without_a_record_each_check_builds(self) -> None:
         self.record.write_text("/nix/store/a.drv\n")
-        self.assertEqual(self.run_script("--fresh", "a", "b").returncode, 0)
+        self.assertEqual(self.run_script("a", "b").returncode, 0)
         self.assertEqual(self.built(), ["/nix/store/a.drv", "/nix/store/b.drv"])
         self.assertEqual(self.record.read_text(), "/nix/store/a.drv\n")
 
@@ -118,7 +123,7 @@ class BuildChecksTest(unittest.TestCase):
         self.record.write_text("/nix/store/a.drv\n")
         for names in ((), ("a", "unknown")):
             with self.subTest(names):
-                self.assertNotEqual(self.run_script(*names).returncode, 0)
+                self.assertNotEqual(self.recorded(*names).returncode, 0)
                 self.assertEqual(self.built(), [])
                 self.assertEqual(self.record.read_text(), "/nix/store/a.drv\n")
 

@@ -1,6 +1,9 @@
 # pyright: standard
 """Run the development recipes with fake Nix: the log format follows the terminal,
-and `check` builds every check group even after one fails."""
+and `check` builds every check group even after one fails.
+
+The derivation of the check NAME is NAME.drv. CLI_TEST_FAIL names a check whose
+build fails, and CLI_TEST_BROKEN one whose evaluation fails."""
 
 import errno
 import json
@@ -20,19 +23,30 @@ FAKE = r"""
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
 with open(os.environ["CLI_TEST_LOG"], "a") as log:
     log.write(json.dumps({"command": name, "args": args}) + "\n")
+failing = os.environ.get("CLI_TEST_FAIL", "none")
+if name == "nix-store":
+    if "--query" in args:
+        print(args[-1] + "-out")
+    raise SystemExit(f"{failing}.drv-out" in args)
+if "--apply" in args:
+    names = re.findall(r'"([^"]+)"', args[-1])
+    if os.environ.get("CLI_TEST_BROKEN") in names:
+        raise SystemExit("error: fixture evaluation")
+    print(json.dumps({check: check + ".drv" for check in names}))
+    raise SystemExit(0)
 if args[:1] == ["eval"]:
     print(os.environ.get("CLI_TEST_GROUPS", "{}"))
     raise SystemExit(0)
 print("fixture stdout")
 print("fixture stderr", file=sys.stderr)
-failing = os.environ.get("CLI_TEST_FAIL")
-if failing and any(arg.endswith("." + failing) for arg in args):
+if f"{failing}.drv^*" in args:
     raise SystemExit(1)
 raise SystemExit(int(os.environ.get("CLI_TEST_EXIT", "0")))
 """
@@ -55,11 +69,18 @@ class RecipeTests(unittest.TestCase):
         for name in ("nix.sh", "output.sh"):
             shutil.copyfile(SOURCE / "lib/cli" / name, self.project / "lib/cli" / name)
 
+        (self.project / "scripts").mkdir()
+        shutil.copyfile(
+            SOURCE / "scripts/build_checks.py",
+            self.project / "scripts/build_checks.py",
+        )
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        path = self.bin / "nix"
-        path.write_text(f"#!{sys.executable}\n" + FAKE)
-        path.chmod(0o755)
+        for name in ("nix", "nix-store"):
+            path = self.bin / name
+            path.write_text(f"#!{sys.executable}\n" + FAKE)
+            path.chmod(0o755)
+
         self.log = self.root / "commands.jsonl"
 
     def invoke(self, *args, terminal=False, environment=None):
@@ -107,6 +128,14 @@ class RecipeTests(unittest.TestCase):
     def calls(self, name="nix"):
         return [call for call in read_calls(self.log) if call["command"] == name]
 
+    def built(self):
+        """The checks of each build, in order."""
+        return [
+            [arg.removesuffix(".drv^*") for arg in call["args"] if ".drv^" in arg]
+            for call in self.calls()
+            if "build" in call["args"]
+        ]
+
     def test_terminal_log_format_and_plain_modes(self):
         for environment, expected in (
             ({}, "bar-with-logs"),
@@ -115,10 +144,13 @@ class RecipeTests(unittest.TestCase):
             ({"TERM": "dumb"}, "raw"),
         ):
             with self.subTest(environment=environment):
-                result = self.invoke("build", terminal=True, environment=environment)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                argv = self.calls()[0]["args"]
-                self.assertEqual(argv[argv.index("--log-format") + 1], expected)
+                for recipe in ("build", "check-fast"):
+                    result = self.invoke(recipe, terminal=True, environment=environment)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    argv = next(
+                        call["args"] for call in self.calls() if "build" in call["args"]
+                    )
+                    self.assertEqual(argv[argv.index("--log-format") + 1], expected)
 
     def test_check_builds_each_group_and_fails_after_a_failed_group(self):
         groups = {"vm": ["vm-a", "vm-b"], "package": ["pkg"], "other": ["o-1", "o-2"]}
@@ -126,15 +158,32 @@ class RecipeTests(unittest.TestCase):
             "check",
             environment={"CLI_TEST_GROUPS": json.dumps(groups), "CLI_TEST_FAIL": "pkg"},
         )
-        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        built = [
-            sorted(arg.rsplit(".", 1)[1] for arg in call["args"] if "#checks." in arg)
-            for call in self.calls()
-            if call["args"][:1] != ["eval"]
-        ]
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertEqual(
-            sorted(built), [["o-1", "o-2"], ["pkg"], ["vm-a"], ["vm-b"]], result.stderr
+            self.built(), [["o-1", "o-2"], ["pkg"], ["vm-a"], ["vm-b"]], result.stderr
         )
+        self.assertEqual(result.stdout.splitlines()[-1], "failed pkg")
+
+    def test_check_names_a_batch_that_does_not_evaluate_and_builds_the_next(self):
+        groups = {"vm": ["vm-a"], "package": ["pkg"], "other": ["o-1", "o-2"]}
+        result = self.invoke(
+            "check",
+            environment={
+                "CLI_TEST_GROUPS": json.dumps(groups),
+                "CLI_TEST_BROKEN": "o-2",
+            },
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(self.built(), [["pkg"], ["vm-a"]], result.stderr)
+        self.assertEqual(
+            result.stdout.splitlines()[-2:],
+            [f"failed {name}: its batch did not evaluate" for name in ("o-1", "o-2")],
+        )
+
+    def test_check_fast_ends_with_the_name_of_a_failed_check(self):
+        result = self.invoke("check-fast", environment={"CLI_TEST_FAIL": "source-lint"})
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[-1], "failed source-lint")
 
     def test_check_fails_without_building_on_a_missing_or_empty_group(self):
         for groups in (
@@ -146,9 +195,7 @@ class RecipeTests(unittest.TestCase):
                     "check", environment={"CLI_TEST_GROUPS": json.dumps(groups)}
                 )
                 self.assertNotEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(
-                    [c for c in self.calls() if c["args"][:1] != ["eval"]], []
-                )
+                self.assertEqual(self.built(), [])
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ Run `just docs` after a change to an option declaration, `forma --help`, the pac
 
 ## Checks
 
-`just check` builds every flake check. It runs one Nix process for the other checks, one for the package checks and one for each VM check. A failed group does not stop the next group; the recipe fails at the end and names each failed group.
+`just check` builds every flake check. It runs one Nix build for the other checks, one for the package checks and one for each VM check. One build of all checks needs too much memory. A failed build does not stop the next one.
 
 `just check` does not evaluate the other flake outputs. The `Evaluate Flake Outputs` job of Validate evaluates them on each change. To evaluate them locally, run `nix flake check --no-build` after `just check`. It evaluates with a read-only store, so it fails while a generated file of a check is missing from the store. A whole-flake evaluation needs about 16 GB of memory.
 
@@ -23,6 +23,8 @@ Validate skips a check that passed before with the same derivation. `scripts/bui
 - Publish Release uses no record. To build each check on request, run `gh workflow run validate.yml -f fresh=true`.
 
 `just check-fast` builds the format, lint, type, interface and reference checks.
+
+Both recipes and Validate build through `scripts/build_checks.py`. After a failure, the last lines are `failed NAME` for each failed check.
 
 `just fmt` formats the files of each language in place. Paths limit the run, as in `just fmt docs lib`. `source-format` and `source-lint` run the same formatters and the linters. `powershell-source` does both for PowerShell, and runs again only after a change to a PowerShell file. `source-gate` gives the formatters and the linters eight violations, and fails when one passes. `just check-hyprland` runs the tests of the Hyprland configuration.
 

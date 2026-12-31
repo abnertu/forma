@@ -116,6 +116,7 @@ in
           ../Justfile
           ../lib/cli/nix.sh
           ../lib/cli/output.sh
+          ../scripts/build_checks.py
           ./tests/test_cli.py
         ];
       };

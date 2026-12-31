@@ -40,10 +40,10 @@ runs:
         record="$RUNNER_TEMP/passed-checks"
         mapfile -t checks < <(jq -r '.[]' <<<"$CHECKS")
         options=()
-        if [[ $FRESH == true ]]; then options+=(--fresh); fi
+        if [[ $FRESH != true ]]; then options+=(--record "$record"); fi
         before=$(sha256sum "$record" 2>/dev/null || true)
         status=0
-        python3 scripts/build_checks.py "$record" "${options[@]}" "${checks[@]}" 2>&1 |
+        python3 scripts/build_checks.py "${options[@]}" "${checks[@]}" 2>&1 |
           tee "$RUNNER_TEMP/check.log" || status=$?
         if [[ -s $record && $(sha256sum "$record") != "$before" ]]; then
           echo "changed=true" >>"$GITHUB_OUTPUT"

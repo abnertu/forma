@@ -6,33 +6,17 @@ default:
 
 # Build every flake check, one Nix process for each check group and VM check.
 # Validate also evaluates every flake output; see docs/development.md.
-check:
+check: (build-checks "--all")
+
+# Build the named checks, and end with the name of each one that failed.
+[no-exit-message]
+[private]
+build-checks *arguments:
     #!/usr/bin/env bash
     set -euo pipefail
     source {{ quote(justfile_directory() + "/lib/cli/nix.sh") }}
-    flake={{ quote(justfile_directory()) }}
-    groups=$(nix eval --no-update-lock-file --json "$flake#lib.checkGroups")
-    # One line for each batch: the other checks, the package checks, then each VM check.
-    # A missing or empty group fails, as in Validate.
-    lines=$(python3 -c 'import json, sys
-    groups = json.load(sys.stdin)
-    empty = [name for name in ("other", "package", "vm") if not groups.get(name)]
-    if empty:
-        sys.exit("empty check groups: " + ", ".join(empty))
-    for batch in [groups["other"], groups["package"], *([name] for name in groups["vm"])]:
-        print(" ".join(batch))' <<<"$groups")
-    mapfile -t batches <<<"$lines"
-    failed=()
-    for batch in "${batches[@]}"; do
-      read -ra names <<<"$batch"
-      printf '==> %s\n' "$batch" >&2
-      nix_run build --no-update-lock-file --no-link --keep-going \
-        "${names[@]/#/$flake#checks.x86_64-linux.}" || failed+=("$batch")
-    done
-    if ((${#failed[@]})); then
-      printf 'failed: %s\n' "${failed[@]}" >&2
-      exit 1
-    fi
+    nix_progress_init
+    exec python3 scripts/build_checks.py "${nix_progress_args[@]}" {{ arguments }}
 
 # Format the files of each language; the paths limit the run.
 [no-cd]
@@ -41,18 +25,7 @@ fmt *paths:
     nix fmt -- "$@"
 
 # Check formatting and stable interfaces without building the full home.
-check-fast:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    source {{ quote(justfile_directory() + "/lib/cli/nix.sh") }}
-    nix_exec build --no-link \
-      .#checks.x86_64-linux.source-format \
-      .#checks.x86_64-linux.source-lint \
-      .#checks.x86_64-linux.powershell-source \
-      .#checks.x86_64-linux.source-gate \
-      .#checks.x86_64-linux.python-types \
-      .#checks.x86_64-linux.system-settings-interface \
-      .#checks.x86_64-linux.docs-reference
+check-fast: (build-checks "source-format source-lint powershell-source source-gate python-types system-settings-interface docs-reference")
 
 # Evaluate the machine policy that the installer writes for each probe.
 check-install:
