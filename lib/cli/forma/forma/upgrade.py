@@ -28,7 +28,7 @@ MISSING_PACKAGES = 3
 
 
 def locked(lock: Path) -> tuple[str, str]:
-    """The locked revision of the forma input, and its original ref."""
+    """The locked revision of the forma input, and the ref or commit that it names."""
     if not lock.is_file():
         return "", ""
 
@@ -38,7 +38,8 @@ def locked(lock: Path) -> tuple[str, str]:
         name = nodes[data["root"]].get("inputs", {}).get("forma")
         node: dict[str, Any] = nodes.get(name, {}) if isinstance(name, str) else {}
         rev: str = node.get("locked", {}).get("rev", "")
-        ref: str = node.get("original", {}).get("ref", "")
+        original: dict[str, str] = node.get("original", {})
+        ref = original.get("ref") or original.get("rev", "")[:12]
     except (ValueError, KeyError, AttributeError, TypeError) as error:
         raise Refusal(f"{lock} is not a readable flake lock: {error}") from error
 
@@ -124,9 +125,16 @@ def refresh_input(machine: Machine) -> None:
 
     old = describe(*locked(lock_file))
     update_lock(machine, lock_file)
-    new = describe(*locked(lock_file))
+    rev, ref = locked(lock_file)
+    new = describe(rev, ref)
     if old == new:
         print(f"Forma is current: {new}", file=sys.stderr)
+        if ref:
+            print(
+                f"The forma input names {ref}. If this is a tag or a commit, "
+                f"it does not move. To upgrade, change the input in {flake_file}.",
+                file=sys.stderr,
+            )
     else:
         print(f"Forma: {pair(old, new, sys.stderr)}", file=sys.stderr)
 
