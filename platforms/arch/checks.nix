@@ -141,7 +141,10 @@ in
     touch "$out"
   '';
   # The interruption tests repeat a deployment for each point where it can stop.
+  # Together they call fsync about 100,000 times. On a busy disk that takes 20
+  # minutes, so their temporary roots stay in memory.
   engine-tests = pkgs.runCommand "engine-tests" { nativeBuildInputs = [ adapterPython ]; } ''
+    export TMPDIR=/dev/shm
     python ${./.}/engine/tests/test_group.py
     touch "$out"
   '';
@@ -203,6 +206,8 @@ in
         ];
       }
       ''
+        # The fake deployments call fsync for each file, as in engine-tests.
+        export TMPDIR=/dev/shm
         # The lifecycle tests load the set-up of test_arch_switch.py too.
         export MAKEPKG_DOWNLOAD=${./makepkg_download.py}
         CORE_SOURCE=${./core} python ${./tests}/test_arch_switch.py ${arch-switch.program}
