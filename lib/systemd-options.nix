@@ -36,7 +36,8 @@ let
       default = "asfile";
       description = ''
         `asfile` writes the whole unit. `asDropin` writes `<unit>.d/overrides.conf`
-        over the packaged unit and never enables, starts or stops it.
+        over the packaged unit, or no file without unit options. It never enables,
+        starts or stops the unit. Its restart and reload options apply while the unit runs.
       '';
     };
     restartTriggers = mkOption {

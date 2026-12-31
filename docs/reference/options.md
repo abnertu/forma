@@ -2335,7 +2335,8 @@ Whether Nacre manages this unit. A disabled unit is withdrawn like a removed one
 ### `systemd.paths.<name>.overrideStrategy`
 
 `asfile` writes the whole unit. `asDropin` writes `<unit>.d/overrides.conf`
-over the packaged unit and never enables, starts or stops it.
+over the packaged unit, or no file without unit options. It never enables,
+starts or stops the unit. Its restart and reload options apply while the unit runs.
 
 - Type: `one of "asfile", "asDropin"`
 - Default: `"asfile"`
@@ -2486,7 +2487,8 @@ Environment variables of the service. Never put secrets here.
 ### `systemd.services.<name>.overrideStrategy`
 
 `asfile` writes the whole unit. `asDropin` writes `<unit>.d/overrides.conf`
-over the packaged unit and never enables, starts or stops it.
+over the packaged unit, or no file without unit options. It never enables,
+starts or stops the unit. Its restart and reload options apply while the unit runs.
 
 - Type: `one of "asfile", "asDropin"`
 - Default: `"asfile"`
@@ -2630,7 +2632,8 @@ Whether Nacre manages this unit. A disabled unit is withdrawn like a removed one
 ### `systemd.sockets.<name>.overrideStrategy`
 
 `asfile` writes the whole unit. `asDropin` writes `<unit>.d/overrides.conf`
-over the packaged unit and never enables, starts or stops it.
+over the packaged unit, or no file without unit options. It never enables,
+starts or stops the unit. Its restart and reload options apply while the unit runs.
 
 - Type: `one of "asfile", "asDropin"`
 - Default: `"asfile"`
@@ -2774,7 +2777,8 @@ Whether Nacre manages this unit. A disabled unit is withdrawn like a removed one
 ### `systemd.timers.<name>.overrideStrategy`
 
 `asfile` writes the whole unit. `asDropin` writes `<unit>.d/overrides.conf`
-over the packaged unit and never enables, starts or stops it.
+over the packaged unit, or no file without unit options. It never enables,
+starts or stops the unit. Its restart and reload options apply while the unit runs.
 
 - Type: `one of "asfile", "asDropin"`
 - Default: `"asfile"`
@@ -2897,7 +2901,8 @@ Whether Nacre manages this unit. A disabled unit is withdrawn like a removed one
 ### `systemd.units.<name>.overrideStrategy`
 
 `asfile` writes the whole unit. `asDropin` writes `<unit>.d/overrides.conf`
-over the packaged unit and never enables, starts or stops it.
+over the packaged unit, or no file without unit options. It never enables,
+starts or stops the unit. Its restart and reload options apply while the unit runs.
 
 - Type: `one of "asfile", "asDropin"`
 - Default: `"asfile"`

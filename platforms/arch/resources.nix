@@ -21,6 +21,13 @@ let
     unit = name;
     dropin = dropin unit;
   }) (lib.filterAttrs (_: unit: unit.text != null) enabled);
+  # The unit of a drop-in that environment.etc declares, or null.
+  dropinUnit =
+    name:
+    let
+      match = builtins.match "systemd/system/([^/]+)\\.d/[^/]+\\.conf" name;
+    in
+    if match == null then null else builtins.head match;
   etcFiles = lib.mapAttrsToList (name: entry: {
     inherit name;
     path = "/etc/${name}";
@@ -29,8 +36,8 @@ let
     target = if entry.kind == "target" then entry.target else null;
     inherit (entry) mode group adopt;
     replaces = entry.replaces or [ ];
-    unit = null;
-    dropin = false;
+    unit = dropinUnit name;
+    dropin = dropinUnit name != null;
     restartIfChanged = false;
   }) (lib.filterAttrs (_: entry: entry.enable && entry.kind != null) files);
   hash =
@@ -38,13 +45,22 @@ let
 in
 {
   etc = etcFiles ++ unitFiles;
-  units = lib.mapAttrsToList (name: unit: {
-    inherit name;
-    package = if unit.text == null then unit.package else null;
-    # A packaged unit always runs; an authored one only when a target wants it.
-    start = unit.text == null || unit.wantedBy != [ ];
-    triggers = hash unit.restartTriggers;
-    reloads = hash unit.reloadTriggers;
-    inherit (unit) restartFiles reloadFiles restartIfChanged;
-  }) (lib.filterAttrs (_: unit: !dropin unit) enabled);
+  units =
+    lib.mapAttrsToList
+      (name: unit: {
+        inherit name;
+        package = if unit.text == null && !dropin unit then unit.package else null;
+        # A packaged unit always runs; an authored one only when a target wants it.
+        # A drop-in never starts its unit.
+        start = !dropin unit && (unit.text == null || unit.wantedBy != [ ]);
+        triggers = hash unit.restartTriggers;
+        reloads = hash unit.reloadTriggers;
+        inherit (unit) restartFiles reloadFiles restartIfChanged;
+      })
+      (
+        # A drop-in unit reaches the engine only for its restarts and reloads.
+        lib.filterAttrs (
+          _: unit: !dropin unit || unit.restartTriggers != [ ] || unit.reloadTriggers != [ ]
+        ) enabled
+      );
 }

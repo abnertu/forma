@@ -129,6 +129,14 @@ let
   grubProtected = grubWith grubLoader;
   grubMessages =
     loader: lib.filter (lib.hasPrefix "boot.grub.password") (systemMessages (grubWith loader));
+  # A drop-in restarts or reloads its unit and never enables it, as on Arch.
+  dropinService =
+    (systemWith {
+      systemd.services.fixture-dropin = {
+        overrideStrategy = "asDropin";
+        reloadTriggers = [ "one" ];
+      };
+    } { }).systemd.services.fixture-dropin;
   # The desktop fixture's Noctalia with the Nacre patch on or off.
   desktopNoctalia =
     patch:
@@ -155,6 +163,9 @@ assert lib.assertMsg (lib.any (lib.hasInfix "needs GRUB;") (
 assert lib.assertMsg (lib.any (lib.hasInfix "would wait for the password") (
   grubMessages (grubLoader // { default = "saved"; })
 )) "NixOS accepts a default that waits for the password";
+assert lib.assertMsg (
+  dropinService.wantedBy == [ ] && dropinService.reloadTriggers == [ "one" ]
+) "a drop-in without text enables its unit on NixOS, or loses its triggers";
 assert lib.assertMsg (failed [ ] == [ ]) "the NixOS fixture fails: ${toString (failed [ ])}";
 assert lib.assertMsg (missing == [ ]) "missing NixOS messages: ${toString missing}";
 pkgs.runCommand "nixos-policy" { } "touch $out"

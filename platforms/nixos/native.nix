@@ -44,6 +44,7 @@ let
       + lib.optionalString (unit.reloadTriggers != [ ]) "X-ReloadIfChanged=true\n"
     );
   authored = unit: unit.text != null;
+  dropin = unit: unit.overrideStrategy == "asDropin";
   etcEntries = lib.filterAttrs (_: entry: entry.enable && entry.kind != null) checked.environment.etc;
   packaged = lib.filterAttrs (_: unit: !authored unit) units;
   # A packaged unit takes NixOS's typed unit options, which merge with the
@@ -70,16 +71,17 @@ in
               text = unit.text + lib.optionalString (switchKeys name unit != "") "\n${switchKeys name unit}";
               inherit (unit) wantedBy;
             }
-            // lib.optionalAttrs (unit.overrideStrategy == "asDropin") { overrideStrategy = "asDropin"; }
+            // lib.optionalAttrs (dropin unit) { overrideStrategy = "asDropin"; }
           ) (lib.filterAttrs (_: authored) units)
           // lib.mapAttrs (name: _: { wantedBy = [ (target name) ]; }) (
-            lib.filterAttrs (name: _: !(typed ? ${suffixOf name})) packaged
+            lib.filterAttrs (name: unit: !(typed ? ${suffixOf name}) && !dropin unit) packaged
           );
       }
     ]
     ++ lib.mapAttrsToList (name: unit: {
       ${typed.${suffixOf name}}.${baseOf name} = {
-        wantedBy = [ (target name) ];
+        # A drop-in never enables its unit.
+        wantedBy = lib.optional (!dropin unit) (target name);
         inherit (unit) restartTriggers reloadTriggers;
       }
       // lib.optionalAttrs (suffixOf name == "service" && !unit.restartIfChanged) {

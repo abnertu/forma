@@ -214,7 +214,7 @@ in
       type = types.listOf types.attrs;
       internal = true;
       readOnly = true;
-      description = "Enabled non-drop-in units for the core manifest: name, start and trigger hash.";
+      description = "Enabled units for the core manifest: name, start and trigger hash. A drop-in unit is one only with triggers.";
     };
     etc = mkOption {
       type = types.listOf types.attrs;

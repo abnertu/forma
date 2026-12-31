@@ -505,6 +505,44 @@ assert
     "systemd.units.\"fstrim.timer\".wantedBy needs an authored unit; a packaged unit or drop-in keeps its own [Install]"
     "systemd.units.\"getty-extra.service\".wantedBy needs an authored unit; a packaged unit or drop-in keeps its own [Install]"
   ];
+# A drop-in in environment.etc belongs to its unit, so its change reloads
+# systemd. A drop-in unit reaches the engine only to restart or reload.
+assert
+  let
+    inherit
+      ((evaluate [
+        {
+          environment.etc."systemd/system/demo.timer.d/60-nix-config.conf".text = "[Timer]\n";
+          environment.etc."systemd/demo.conf.d/60-nix-config.conf".text = "[Demo]\n";
+          systemd.services = lib.genAttrs [ "quiet" "demo" ] (name: {
+            overrideStrategy = "asDropin";
+            package = "systemd";
+            reloadFiles = lib.optional (name == "demo") "systemd/demo.conf.d/60-nix-config.conf";
+          });
+        }
+      ]).config.arch
+      )
+      etc
+      units
+      ;
+    unitOf =
+      name: lib.getAttrs [ "unit" "dropin" ] (lib.findFirst (entry: entry.name == name) null etc);
+    demo = lib.findFirst (unit: unit.name == "demo.service") null units;
+  in
+  unitOf "systemd/system/demo.timer.d/60-nix-config.conf" == {
+    unit = "demo.timer";
+    dropin = true;
+  }
+  &&
+    unitOf "systemd/demo.conf.d/60-nix-config.conf" == {
+      unit = null;
+      dropin = false;
+    }
+  && !demo.start
+  && demo.package == null
+  && demo.triggers == null
+  && demo.reloads != null
+  && !(lib.any (unit: unit.name == "quiet.service") units);
 assert etcText [ { environment.etc.${mainConf}.text = "plain\n"; } ] mainConf == "plain\n";
 assert
   etcText [ { environment.etc.${mainConf}.text = lib.mkDefault "default\n"; } ] mainConf
