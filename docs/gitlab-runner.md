@@ -19,7 +19,7 @@ Each filename identifies an instance. The first file's directory bounds all sele
 Keep dependencies within that directory. Forma copies only those public files and preserves their relative paths.
 Never declare tokens, registration files or private keys. Read the [controller configuration format](https://github.com/abnertu/gitlab-runnerctl/blob/main/docs/configuration.md) for public TOML fields.
 
-The configured package and app supply every declared file on every invocation. Flake checks validate the complete public configuration independently of deployment enablement.
+The configured package and app supply every declared file on every invocation. Flake checks validate the public configuration, also while `services.gitlabRunner.enable` is `false`.
 
 ```bash
 nix run .#runnerctl -- validate
@@ -30,7 +30,7 @@ Disabled deployment does not capture the public-file closure of the Runners. It 
 
 ## Deployment
 
-Enable native reconciliation explicitly:
+Enable the deployment of the Runners explicitly:
 
 ```nix
 services.gitlabRunner.enable = true;
@@ -40,14 +40,14 @@ virtualization.podman.enable = true;
 
 Enabled deployment requires at least one instance file. The virtualization module owns shared Podman packages. The Runner module adds its remaining requirements.
 
-Review `forma plan` before deployment. Routine `switch` rejects missing packages. Use `forma upgrade system` to install them before reconciliation.
+Review `forma plan` before deployment. Routine `switch` rejects missing packages. Use `forma upgrade system` to install them before the Runners deploy.
 
 Runner preflight inspects public policy without creating accounts, starting services or accessing registration contents.
-Plans report unobserved runtime checks as deferred. Reconciliation rechecks each instance after package convergence and before its mutation.
+Plans report unobserved runtime checks as deferred. `runnerctl reconcile` checks each instance again after the package step and before it changes the instance.
 
 The controller owns service accounts, subordinate IDs, sockets, units, images, locks and recovery markers.
 Forma runs declared instances in name order. Controller failures stop deployment before Home Manager activation.
-An unreachable declared GitLab health endpoint fails reconciliation. Registration absence does not skip deployment.
+An unreachable declared GitLab health endpoint fails the deployment. Registration absence does not skip deployment.
 
 A declared CA uses the directory `/etc/containers/certs.d/<GitLab host>`.
 If that directory exists with another owner, group or mode, preflight stops the deployment before any Runner change.
@@ -115,7 +115,7 @@ For each instance, `purge` does these steps:
 - It removes the declared CA copies. It also removes the registry certificate directory that the controller created, if the directory holds nothing else.
 
 Purge keeps the account with linger, the subordinate allocations, `config.toml` with the registration, images, volumes and caches.
-Stopping the service can remove its disposable manager container. Purge keeps containers that the Runner did not create.
+Stopping the service can remove its temporary manager container. Purge keeps containers that the Runner did not create.
 The runner stays registered in GitLab. Declare the instance again to start it with the same registration.
 
 A failed purge stops the deployment. Correct the cause that it reports, then deploy again.

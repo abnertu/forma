@@ -264,7 +264,7 @@ in
       default = { };
       description = ''
         Optional privileged adapters from features or machine flakes.
-        arch-switch runs preflight, plan and convergence for ready adapters.
+        arch-switch runs the preflight, plan and converge phases of ready adapters.
         Only adapters that set `purge` run a purge phase.
       '';
       type = types.attrsOf (

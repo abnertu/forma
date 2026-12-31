@@ -19,7 +19,7 @@ _forma() {
   commands=(
     'install:write configuration.nix for this machine, then plan and upgrade system'
     'plan:show what switch would change; changes nothing'
-    'switch:converge Arch, then activate the home generation'
+    'switch:make Arch match the policy, then activate the home generation'
     'upgrade:upgrade system packages or Forma itself'
     'uninstall:stop managing this Arch machine; withdraw what Forma manages'
     'forget:leave one drifted record unmanaged; changes no file'

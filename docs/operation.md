@@ -46,7 +46,7 @@ The renewal ends with `arch-switch`, before the home stage. After the home stage
 The recording reverts a commit that declared one file and one service. The switch removes both, and the next plan is empty.
 The recording runs in a disposable Arch container, which has no kernel of its own.
 
-A withdrawn resource returns to its state before Forma. [Native files](native-files.md) and [Packages](packages.md) give the rules for each kind.
+A withdrawn resource returns to its state before Forma. A service account is disabled and stays, and `wheel` stays. [Native files](native-files.md) and [Packages](packages.md) give the rules for each kind.
 
 ## Upgrade Forma
 

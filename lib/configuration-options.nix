@@ -264,7 +264,7 @@ in
         "nixos"
       ];
       default = "arch";
-      description = "Platform that realizes the configuration on the host.";
+      description = "Platform that applies the configuration on the host.";
     };
     username = mkOption {
       type = named;

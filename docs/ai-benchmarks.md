@@ -114,11 +114,11 @@ The following runs kept both selected models resident:
 
 Speed dropped sharply near 32K. That experiment used 16K agent context and 4K completion context. Larger contexts stay configurable, at a measured cost. These final samples exceeded 50 tok/s, with little margin at long context.
 
-That configuration declared 6,144 MiB (agent) and 3,072 MiB (completion), within its 11,264 MiB budget. Sunshine streaming was not measured. Thus these results make no claim about frame stability.
+That configuration declared 6,144 MiB (agent) and 3,072 MiB (completion), within its 11,264 MiB budget. Sunshine streaming was not measured. So these results make no claim about frame stability.
 
 ## Observations
 
-- The previous Qwen3.6 with `enable_thinking=false` answered `17 * 23` directly. With `true`, it used all of a 256-token limit before it answered. Both decoded at ~21 tok/s. Thus thinking off did not fix slow decoding.
+- The previous Qwen3.6 with `enable_thinking=false` answered `17 * 23` directly. With `true`, it used all of a 256-token limit before it answered. Both decoded at ~21 tok/s. So thinking off did not fix slow decoding.
 - The chosen 4B answered directly through the plain alias. Through the thinking alias, it answered correctly after reasoning. Repeated requests used the prompt cache again. A synthetic tool call produced the expected `lookup_symbol` call.
 - The previous model only partly fit in VRAM. The gains came from fully offloaded smaller models, Vulkan on this card, flash attention and a shorter context. One slot per backend lets both models work at once.
 - The original GGUF has no MTP tensors, and the target was met without MTP.

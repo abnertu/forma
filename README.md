@@ -20,8 +20,8 @@ Dependencies were cached, and the base packages were installed before the record
 
 - One typed policy describes an Arch Linux or NixOS machine. Other distributions are out of scope.
 - [Nix](https://nixos.org/) validates the policy and builds a fixed deployment with its [Home Manager](https://github.com/nix-community/home-manager) generation.
-- On Arch, adapters make packages, files, units, accounts and settings match the policy. Then that exact home activates.
-- A removed declaration returns its resource to the state before Forma.
+- On Arch, adapters make packages, files, units, accounts and settings match the policy. Then the home generation of that build activates.
+- A removed declaration returns its resource to the state before Forma. [Withdraw a resource](docs/operation.md#withdraw-a-resource) names what stays.
 - Machine policy lives in a separate flake. Credentials and mutable application data stay outside Git and the Nix store.
 
 The `minimal`, `runner` and `workstation` roles give the baselines. NixOS runs the `minimal` and `workstation` roles.

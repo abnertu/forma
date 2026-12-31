@@ -384,7 +384,7 @@ forma noctalia deploy --dry-run
 forma noctalia deploy
 ```
 
-Deploy builds and activates the selected home. Then it verifies declared Noctalia values. On Arch, this command does not converge Arch state. Forma supplies the machine checkout as `--repo` and forwards input overrides.
+Deploy builds and activates the selected home. Then it verifies declared Noctalia values. On Arch, this command changes no Arch state. Forma supplies the machine checkout as `--repo` and forwards input overrides.
 
 On NixOS, the home is part of the system generation. Deploy builds the system and switches to it, as `nixos-rebuild switch` does:
 

@@ -180,7 +180,7 @@ Commit `configuration.nix` on a branch. Then run `forma switch`.
 Until that switch, `forma checkhealth` warns that the checkout differs from the last switch.
 Later `forma upgrade system` runs move the date forward, as on any machine.
 A revision without one literal `arch.snapshot` line keeps its declaration.
-Without the option, its first deployment upgrades the base packages from the live mirrors and can stop once at the kernel gate.
+Without the option, its first deployment upgrades the base packages from the live mirrors and can stop once with exit 75, until you boot the new kernel.
 With a date in another form, its first deployment installs the packages of that date and can downgrade them.
 
 ### On a booted system

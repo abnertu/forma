@@ -1,6 +1,6 @@
 # System settings
 
-The system adapter owns the locale, console, hostname and hotspot. The core adapter owns the time zone link, the systemd drop-ins and the remaining native resources. Their Nix-generated manifests define both convergence and uninstall. Home Manager does not own these `/etc` files.
+The system adapter owns the locale, console, hostname and hotspot. The core adapter owns the time zone link, the systemd drop-ins and the remaining native resources. Their manifests, which Nix generates, define both the deployment and the uninstall. Home Manager does not own these `/etc` files.
 
 | Options | Native resources |
 | --- | --- |
@@ -157,7 +157,7 @@ Withdrawal removes the drop-in and the key files. On Arch, an sshd that ran befo
 
 `services.powerpanel` manages `/etc/pwrstatd.conf`, the `powerpanel` AUR package and `pwrstatd.service`. A power failure starts a shutdown at once only with `powerfailShutdown`. Otherwise, a Battery Low event starts it, as `lowbattThreshold` and `runtimeThreshold` define. Before you change the policy, inspect `powerfailShutdown`, `lowbattThreshold`, `runtimeThreshold` and `lowbattShutdown`.
 
-The deployment user joins `power`. Thus it can run `pwrstat -status` and `pwrstat -config` without root. A changed daemon configuration restarts a running service once, through `restartTriggers`.
+The deployment user joins `power`. So it can run `pwrstat -status` and `pwrstat -config` without root. A changed daemon configuration restarts a running service once, through `restartTriggers`.
 
 ## Wi-Fi hotspot
 

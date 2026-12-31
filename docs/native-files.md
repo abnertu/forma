@@ -131,7 +131,7 @@ Forma invokes `adapter MANIFEST PHASE` as root for `preflight`, `plan` and `conv
 Set `arch.extensions.<name>.purge = true` when the adapter has more withdrawal work. Each deployment records the adapter, manifest and Python of each extension under GC roots in `/nix/var/nix/gcroots/nix-config/`. These rules apply:
 
 - When an extension leaves the declaration, the next deployment runs its recorded purge phase, if it opted in. Then the record and roots go away.
-- This phase runs after all preflights and before the package step. Thus it can use a package that the same deployment removes.
+- This phase runs after all preflights and before the package step. So it can use a package that the same deployment removes.
 - Uninstall runs the purge phase of opted-in adapters before it withdraws the built-in resources, in extension-name order. It does not check preparation readiness or dependencies.
 - Every hook failure, including exit 20, stops the run. To drop a broken extension without its purge phase, run `forma forget extension:<name>`.
 

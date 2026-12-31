@@ -1,6 +1,6 @@
 # Local AI
 
-Forma serves declared GGUF models through pinned native llama.cpp and llama-swap. Nix generates routing, Caddy and systemd policy. Before convergence, the Arch adapter validates prepared artifacts, ownership and service readiness. Binaries and models stay at declared native paths outside the store.
+Forma serves declared GGUF models through pinned native llama.cpp and llama-swap. Nix generates routing, Caddy and systemd policy. Before it changes a service, the Arch adapter validates prepared artifacts, ownership and service readiness. Binaries and models stay at declared native paths outside the store.
 
 ```text
 Tailnet HTTPS → Tailscale Serve → loopback Caddy → loopback llama-swap → loopback llama-server
@@ -282,11 +282,11 @@ Specify stop tokens for the selected model. When the prefix is ambiguous, add a 
 ```bash
 forma ai prepare          # build and verify every declared artifact
 forma ai prepare build    # only the pinned llama.cpp
-forma ai prepare model    # only download and fully verify the declared models
+forma ai prepare model    # only download and verify the declared models
 ```
 
-- `build` builds the declared runtime and patches with native C++, ROCm and Vulkan tools. It installs them into a versioned directory and atomically selects that directory through `current`.
-- `model` stages models by identity. It fully verifies SHA-256 before atomic publication and records a root-owned receipt.
+- `build` builds the declared runtime and patches with native C++, ROCm and Vulkan tools. It installs them into a versioned directory and selects that directory with one rename of the `current` link.
+- `model` stages models by identity. It verifies the SHA-256 checksum, then moves the file into place with one rename and records a root-owned receipt.
 - Routine deployment compares that identity and metadata. It does not hash the GGUF again.
 - Resolve an unknown staging state, a selector mismatch or a checksum mismatch manually.
 - Downloads use `hf download --local-dir`. To resume matching staged downloads, run `forma ai prepare model` again. It verifies them before publication.

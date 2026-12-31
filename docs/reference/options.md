@@ -18,7 +18,7 @@ as an empty lock. An AUR package without an entry is not installed or upgraded.
 ### `arch.extensions`
 
 Optional privileged adapters from features or machine flakes.
-arch-switch runs preflight, plan and convergence for ready adapters.
+arch-switch runs the preflight, plan and converge phases of ready adapters.
 Only adapters that set `purge` run a purge phase.
 
 - Type: `attribute set of (submodule)`
@@ -227,7 +227,7 @@ Groups that the deployment user joins for features.
 
 ### `deployment.platform`
 
-Platform that realizes the configuration on the host.
+Platform that applies the configuration on the host.
 
 - Type: `one of "arch", "nixos"`
 - Default: `"arch"`

@@ -28,14 +28,14 @@ Validate skips a check that passed before with the same derivation. `scripts/bui
 
 ## Container test
 
-`just container-test` runs the checked-in install script and [container configuration](../checks/container/configuration.nix) in a disposable systemd Arch container. It verifies these behaviors:
+`just container-test` runs the checked-in install script and [container configuration](../checks/container/configuration.nix) in a temporary systemd Arch container. It verifies these behaviors:
 
 - Missing-package rejection and update.
 - A patched package build from a fixture PKGBUILD, and no rebuild on a second update.
 - An AUR build of a fixture split base at its locked commit, and the removal of its package after withdrawal.
 - A manual `makepkg` download that restarts on a slow local host, and the makepkg agents before deployment, after it and after uninstall.
 - A run of the installed Codex under `--strict-config` against the deployed llama.cpp profile and a fake endpoint.
-- Quiet repeat convergence and an unchanged plan.
+- A second deployment that changes nothing, and an unchanged plan.
 - A withdrawal generation that removes declared files, a unit, a drop-in and a sysctl value.
 - Uninstall, and a second uninstall that changes nothing.
 - Installation of a new minimal machine.
@@ -60,7 +60,7 @@ Each step prints its duration. The installation of a new machine prints three du
 | Test Deployment Lifecycle | deployment changes in pushes to `main` and pull requests, weekly, request | `just container-test` |
 | Test ISO Installation | installer changes in pushes to `main` and pull requests, request | fresh and restore ISO installations; with the `patched_noctalia` input, as in Publish Release, the fresh one builds the patched Noctalia |
 | Build Patched Packages | changes of the patched packages and the lock in pushes to `main` and pull requests, weekly, request | `just check-patched` for each package |
-| Publish Release | request; on a branch it runs the gates only, and a pushed tag starts nothing for now | all four workflows above, then the release |
+| Publish Release | request; on a branch it runs the four workflows only, and a pushed tag starts nothing for now | all four workflows above, then the release |
 | Update Flake Lock | daily for the patched packages and WinBoat, weekly for the rest, request | the Arch releases of Noctalia and gnome-keyring, the flake inputs and `checks/arch.json`; it lands each update that passes the first four workflows. It prepares a new WinBoat on a branch and never lands it |
 
 ## Automatic updates
@@ -138,7 +138,7 @@ No check installs a Windows guest. To land the release:
 
 The [Runner VM fixture](../modules/gitlab-runner/tests/native-vm.nix) exercises real accounts, subordinate allocations, user services, sockets and rootless containers.
 It uses local HTTPS health and a deterministic image containing the locked Nixpkgs Runner binary.
-Its TLS private key exists only inside the disposable guest.
+Its TLS private key exists only inside the temporary guest.
 
 The fixture simulates Arch package inventories, unrelated adapters and home activation inside a NixOS VM.
 It does not verify Arch package installation, official image contents, registration or GitLab jobs.

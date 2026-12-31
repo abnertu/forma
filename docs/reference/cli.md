@@ -19,7 +19,7 @@ Setup
 
 Deployment
   plan                     show what switch would change; changes nothing
-  switch                   converge Arch, then activate the home generation
+  switch                   make Arch match the policy, then activate the home generation
   upgrade system           review AUR changes, move arch.snapshot to yesterday, then switch and upgrade packages
                            without a terminal, AUR changes wait for forma upgrade aur
   upgrade self [--yes]     lock the newest commit of the checkout's Forma input, plan, then switch
