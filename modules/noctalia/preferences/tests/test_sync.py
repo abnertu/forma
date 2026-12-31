@@ -651,6 +651,15 @@ class SyncTests(Fixture):
         with self.assertRaisesRegex(RuntimeError, "Another TOML"):
             self.instance.deploy(replace=True)
 
+    def test_deploy_accepts_the_file_of_the_session_lock(self):
+        (self.config / "nix-config-session-lock.toml").write_bytes(
+            sync.encode(
+                {"theme": {"templates": {"user": self.session_lock_template()}}}
+            )
+        )
+        self.instance.deploy(replace=True)
+        self.assertEqual(self.exported, {"theme": {"mode": "dark"}})
+
     def test_activation_uses_built_artifact_after_other_source_changes(self):
         self.mutate_after_build = True
         self.instance.deploy()

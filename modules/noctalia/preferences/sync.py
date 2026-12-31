@@ -505,7 +505,7 @@ class Sync:
             if path.name == "config.toml":
                 continue
 
-            data = parse(read(path))
+            data = without_lock_template(parse(read(path)))
             require(
                 not data.get("include"),
                 "Included configuration needs manual ownership review",
