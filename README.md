@@ -1,6 +1,6 @@
 # Forma
 
-Declare an Arch Linux or NixOS machine in one typed Nix policy. Each deployment makes the system match the declaration, including removals.
+Declare an Arch Linux or NixOS machine in one typed Nix policy. Forma applies it, and undoes what you remove from it.
 
 [![Validate](https://github.com/abnertu/forma/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/abnertu/forma/actions/workflows/validate.yml?query=branch%3Amain)
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org/)
@@ -11,16 +11,16 @@ A commit declares one file and one service. `forma build` builds that declaratio
 
 ![Revert the declaration, plan, switch, probe both and plan again](docs/assets/demo-withdraw.gif)
 
-A revert of that commit withdraws both, and the next plan is empty.
+A revert of that commit withdraws both: Forma removes the file and the service, and the next plan is empty.
 
-Both recordings run in a disposable Arch container, which has no kernel of its own.
+Both recordings run in a temporary Arch container, which has no kernel of its own.
 Dependencies were cached, and the base packages were installed before the recording.
 
 ## What it does
 
 - One typed policy describes an Arch Linux or NixOS machine. Other distributions are out of scope.
 - [Nix](https://nixos.org/) validates the policy and builds a fixed deployment with its [Home Manager](https://github.com/nix-community/home-manager) generation.
-- On Arch, adapters converge packages, files, units, accounts and settings. Then that exact home activates.
+- On Arch, adapters make packages, files, units, accounts and settings match the policy. Then that exact home activates.
 - A removed declaration returns its resource to the state before Forma.
 - Machine policy lives in a separate flake. Credentials and mutable application data stay outside Git and the Nix store.
 
@@ -48,7 +48,7 @@ Edit the machine flake in `~/.config/forma`. Then deploy the change:
 
 ```bash
 forma plan    # list each change; change nothing
-forma switch  # build the deployment, converge the system, activate the home
+forma switch  # build the deployment, apply it to the system, activate the home
 ```
 
 A routine switch installs no package. Run `forma upgrade system` to install and upgrade packages.

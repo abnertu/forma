@@ -1,6 +1,6 @@
 # Forma inputs, public machine-flake API, fixture outputs and repository checks.
 {
-  description = "Forma: declarative installation and deployment of Arch Linux and NixOS machines from one typed Nix policy";
+  description = "Declare an Arch Linux or NixOS machine in one typed Nix policy. Forma applies it, and undoes what you remove from it.";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     # The NixOS desktop stack, at the versions that the bundled configuration targets.
