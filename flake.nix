@@ -41,15 +41,15 @@
       flake = false;
     };
 
-    nix-adapter = {
-      url = "github:abnertu/nix-adapter?ref=v0.10.2";
+    host-engine = {
+      url = "github:abnertu/host-engine";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     gitlab-runner = {
-      url = "github:abnertu/gitlab-runnerctl?ref=v0.12.0";
+      url = "github:abnertu/gitlab-runnerctl";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nix-adapter.follows = "nix-adapter";
+      inputs.host-engine.follows = "host-engine";
     };
   };
 
@@ -60,8 +60,8 @@
       inherit (inputs.nixpkgs) lib;
       system = "x86_64-linux";
       pkgs = inputs.nixpkgs.legacyPackages.${system};
-      nixAdapter = inputs.nix-adapter.packages.${system}.nix-adapter;
-      adapterPython = inputs.nix-adapter.packages.${system}.adapterPython;
+      hostEngine = inputs.host-engine.packages.${system}.host-engine;
+      adapterPython = inputs.host-engine.packages.${system}.adapterPython;
       # Checks and the container test use the fixture machine, which enables
       # every feature, so they never depend on any real machine's configuration.
       fixture = ./checks/fixtures/configuration.nix;
@@ -239,7 +239,7 @@
         };
         python-types = import ./checks/python-types.nix {
           inherit lib pkgs;
-          inherit nixAdapter;
+          inherit hostEngine;
         };
         arch-home = home.activationPackage;
         nixos-policy = import ./checks/nixos.nix { inherit lib pkgs inputs; };
@@ -365,7 +365,7 @@
           (pkgs.python3.withPackages (pythonPackages: [
             pythonPackages.jinja2
             pythonPackages.rich
-            nixAdapter
+            hostEngine
           ]))
           pkgs.pyright
           pkgs.just

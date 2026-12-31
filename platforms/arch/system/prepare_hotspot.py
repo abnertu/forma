@@ -21,8 +21,8 @@ from pathlib import Path
 from types import FrameType
 from typing import NoReturn, TextIO, TypedDict, cast
 
+from host_engine import Conflict, Files
 from hotspot import connection_names
-from nix_adapter import Conflict, Files
 from schema import Hotspot
 
 USAGE = "usage: hotspot-prepare\n  Create the declared hotspot connection; prompts for its password."

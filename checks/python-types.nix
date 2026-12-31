@@ -2,14 +2,14 @@
 {
   lib,
   pkgs,
-  nixAdapter,
+  hostEngine,
 }:
 let
   python = pkgs.python3.withPackages (packages: [
     packages.jinja2
     packages.pygobject3
     packages.rich
-    nixAdapter
+    hostEngine
   ]);
   source = lib.fileset.toSource {
     root = ../.;

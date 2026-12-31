@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import grub
 import grubpassword
-from engine.etc import FileState
-from engine.receipts import Receipt
-from engine.schema import EtcEntry
-from engine.units import Units
-from nix_adapter import Change, Conflict
+from host_engine import Change, Conflict
+from host_engine.resources import EtcEntry, FileState, Receipt, Units
+from owner import FORMA
 from receipts import INSTALL_LINE, NIX_CONF, RECEIPT_LINE
 from schema import Block, CoreRequest
 
@@ -19,6 +17,7 @@ PACMAN_CONF = "/etc/pacman.conf"
 
 
 class CoreStore(Units[CoreRequest]):
+    owner = FORMA
     receipt_name = "core"
     # A host whose nix.conf block marks receipts but whose receipt is gone.
     lost_receipt = False
@@ -50,9 +49,9 @@ class CoreStore(Units[CoreRequest]):
         if path in (grub.DROPIN, grubpassword.DROPIN):
             self.mark("grub")
 
-    def forma_created(self, entry: EtcEntry, current: FileState) -> bool:
+    def owner_created(self, entry: EtcEntry, current: FileState) -> bool:
         """Also a file identical to its declaration, on a lost-receipt host."""
-        return super().forma_created(entry, current) or (
+        return super().owner_created(entry, current) or (
             self.lost_receipt and current[0] == self.desired_content(entry)
         )
 

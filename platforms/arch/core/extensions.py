@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from nix_adapter import Conflict
+from host_engine import Conflict
 from receipts import (
     GCROOTS,
 )

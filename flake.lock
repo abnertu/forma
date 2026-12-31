@@ -18,24 +18,23 @@
     },
     "gitlab-runner": {
       "inputs": {
-        "nix-adapter": [
-          "nix-adapter"
+        "host-engine": [
+          "host-engine"
         ],
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1798439066,
-        "narHash": "sha256-etqeWpC2/pvpsCuS1y1Z0Sbbce1nMz26w47zSg5phE8=",
+        "lastModified": 1798707724,
+        "narHash": "sha256-yy45h3P+HxR1SqNLoaBTidFhDGzBUpzZouapZ5d5y+8=",
         "owner": "abnertu",
         "repo": "gitlab-runnerctl",
-        "rev": "41be9be71b79dab37023ab507ed37dfd5dda452e",
+        "rev": "4022c9f59448098d96d26d639c96ef4df9de3096",
         "type": "github"
       },
       "original": {
         "owner": "abnertu",
-        "ref": "v0.12.0",
         "repo": "gitlab-runnerctl",
         "type": "github"
       }
@@ -77,6 +76,26 @@
         "type": "github"
       }
     },
+    "host-engine": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798706809,
+        "narHash": "sha256-fEh1AUcTmfnJkVdMNtvsNkUdLO6vBzXVMf4oCm+orsM=",
+        "owner": "abnertu",
+        "repo": "host-engine",
+        "rev": "4fa970fa506031f3960decc65ea177ba4f658cf9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "abnertu",
+        "repo": "host-engine",
+        "type": "github"
+      }
+    },
     "matt-pocock-skills": {
       "flake": false,
       "locked": {
@@ -90,27 +109,6 @@
       "original": {
         "owner": "mattpocock",
         "repo": "skills",
-        "type": "github"
-      }
-    },
-    "nix-adapter": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798680908,
-        "narHash": "sha256-pwN/dkA1l2oxqtglN+5VimQhyNSJu25zIuZ3PYhIlhM=",
-        "owner": "abnertu",
-        "repo": "nix-adapter",
-        "rev": "57e97b61d7141032721708d5d735a1d683fd5cb5",
-        "type": "github"
-      },
-      "original": {
-        "owner": "abnertu",
-        "ref": "v0.10.2",
-        "repo": "nix-adapter",
         "type": "github"
       }
     },
@@ -184,8 +182,8 @@
         "gitlab-runner": "gitlab-runner",
         "herdr-compose": "herdr-compose",
         "home-manager": "home-manager",
+        "host-engine": "host-engine",
         "matt-pocock-skills": "matt-pocock-skills",
-        "nix-adapter": "nix-adapter",
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "nvim-config": "nvim-config",

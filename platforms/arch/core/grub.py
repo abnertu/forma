@@ -4,7 +4,7 @@ import re
 import shlex
 from pathlib import Path
 
-from nix_adapter import Conflict, Files
+from host_engine import Conflict, Files
 
 DEFAULTS = "/etc/default/grub"
 DROPIN = "/etc/default/grub.d/zz-nix-config-kernel-params.cfg"

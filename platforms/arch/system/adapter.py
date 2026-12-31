@@ -8,7 +8,7 @@ import sys
 sys.dont_write_bytecode = True
 
 import runtime
-from nix_adapter import run_adapter_cli, validate
+from host_engine import run_adapter_cli, validate
 from schema import SystemRequest
 
 

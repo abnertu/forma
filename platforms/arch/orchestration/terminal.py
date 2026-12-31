@@ -9,8 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from nix_adapter import Progress
-from nix_adapter.plan import STYLES, styled
+from host_engine import Progress
+from host_engine.plan import STYLES, styled
 
 from .config import Config
 from .sudo import SudoRefresh

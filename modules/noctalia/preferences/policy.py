@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from typing import Any, cast
 
-from nix_adapter import dump_toml, parse_toml
+from host_engine import dump_toml, parse_toml
 
 # A parsed TOML document.
 Settings = dict[str, Any]

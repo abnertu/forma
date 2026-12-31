@@ -11,7 +11,7 @@ import hashlib
 import json
 from typing import Any, TypedDict, cast
 
-from nix_adapter import Conflict, Files
+from host_engine import Conflict, Files
 
 STATE = "/var/lib/nix-config/arch"
 RECEIPT = f"{STATE}/receipts/system.json"

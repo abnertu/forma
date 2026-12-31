@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import cast
 
-from engine.receipts import file_key
-from nix_adapter import Conflict
+from host_engine import Conflict
+from host_engine.resources import file_key
 from schema import Repository
 from store import PACMAN_CONF, CoreStore
 

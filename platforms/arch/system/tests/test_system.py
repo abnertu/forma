@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from nix_adapter import (
+from host_engine import (
     AdapterContext,
     Conflict,
     FakeNative,
@@ -839,7 +839,7 @@ class SystemTests(unittest.TestCase):
             return original(source, target)
 
         with (
-            patch("nix_adapter.files.os.replace", side_effect=replace),
+            patch("host_engine.files.os.replace", side_effect=replace),
             self.assertRaises(OSError),
         ):
             self.system.converge()

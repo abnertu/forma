@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-from engine.schema import Resources
+from host_engine.resources import Resources
 
 
 class Block(TypedDict):

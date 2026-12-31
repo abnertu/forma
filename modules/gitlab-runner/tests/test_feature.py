@@ -99,8 +99,8 @@ class FeatureTests(unittest.TestCase):
                 patch.object(
                     sys, "argv", [entry["adapter"], entry["manifest"], "plan"]
                 ),
-                patch("nix_adapter.native.COMMAND_DIRECTORY", NATIVE_BIN),
-                patch("nix_adapter.cli.os.geteuid", return_value=0),
+                patch("host_engine.native.COMMAND_DIRECTORY", NATIVE_BIN),
+                patch("host_engine.cli.os.geteuid", return_value=0),
                 contextlib.redirect_stdout(stdout),
             ):
                 self.assertEqual(packaged.main(), 0)

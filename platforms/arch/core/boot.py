@@ -8,8 +8,8 @@ from pathlib import Path
 
 import grub
 import grubpassword
-from engine.receipts import file_key
-from nix_adapter import Conflict, Files
+from host_engine import Conflict, Files
+from host_engine.resources import file_key
 from schema import Block, GrubPassword
 from store import CoreStore
 

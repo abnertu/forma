@@ -10,7 +10,7 @@
 }:
 let
   cfg = config.workstation.noctalia;
-  adapterPython = inputs.nix-adapter.packages.${pkgs.stdenv.hostPlatform.system}.adapterPython;
+  adapterPython = inputs.host-engine.packages.${pkgs.stdenv.hostPlatform.system}.adapterPython;
   preferences = pkgs.runCommand "noctalia-preferences" { } ''
     mkdir -p "$out"
     ${adapterPython}/bin/python ${./policy.py} ${cfg.baselineFile} "$out/config.toml" \

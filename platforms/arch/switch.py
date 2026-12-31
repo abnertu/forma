@@ -18,9 +18,9 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import NoReturn, cast
 
-from nix_adapter import Progress
-from nix_adapter.cli import OPTIONAL_NOT_READY
-from nix_adapter.plan import styled
+from host_engine import Progress
+from host_engine.cli import OPTIONAL_NOT_READY
+from host_engine.plan import styled
 
 # forma owns the module; the package keeps the layout of the repository.
 sys.path.append(str(Path(__file__).resolve().parents[2] / "lib/cli/forma/forma"))

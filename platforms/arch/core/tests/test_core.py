@@ -7,6 +7,7 @@ import copy
 import hashlib
 import importlib.util
 import io
+import itertools
 import json
 import os
 import shlex
@@ -18,7 +19,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from nix_adapter import Conflict, FakeNative, FakeProcess, Files
+from host_engine import Conflict, FakeNative, FakeProcess, Files
 
 RUNTIME_PATH = Path(__file__).resolve().parents[1] / "runtime.py"
 sys.path[:0] = [str(RUNTIME_PATH.parent), str(RUNTIME_PATH.parents[1])]
@@ -28,7 +29,7 @@ runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
 import accounts  # noqa: E402
 import grubpassword  # noqa: E402
-from engine.group import GroupAdapter  # noqa: E402
+from group import Group  # noqa: E402
 
 GRUB_POLICY = json.loads(Path(sys.argv.pop()).read_text())
 
@@ -1337,6 +1338,19 @@ class EtcTests(EtcHarness):
         self.deploy()
         self.assertFalse(self.path("sysctl.d/99-nix-config.conf").exists())
 
+    def test_only_the_marker_makes_an_unrecorded_file_forma_s(self):
+        ours, theirs = "sysctl.d/99-nix-config.conf", "sysctl.d/99-config.conf"
+        for name in (ours, theirs):
+            self.existing(name, "a = 1\n")
+
+        self.manifest["etc"] = [entry(ours, "a = 2\n"), entry(theirs, "a = 2\n")]
+        self.deploy()
+        self.assertFalse(self.original(ours).exists())
+        self.manifest["etc"] = []
+        self.deploy()
+        self.assertFalse(self.path(ours).exists())
+        self.assertEqual(self.path(theirs).read_text(), "a = 1\n")
+
     def test_lost_receipt_records_an_identical_file_as_forma_created(self):
         name = "systemd/system/getty@tty1.service.d/overrides.conf"
         self.manifest["etc"] = [
@@ -1454,7 +1468,7 @@ class EtcTests(EtcHarness):
         }
 
         def converge_group():
-            adapter = GroupAdapter(group, self.files, self.native)
+            adapter = Group(group, self.files, self.native)
             adapter.withdraw_undeclared()
             adapter.converge()
 
@@ -1503,12 +1517,12 @@ class EtcTests(EtcHarness):
         def deploy(core, group):
             """Plan and deploy both; return the lines about the unit."""
             self.manifest["units"] = core
-            adapter = GroupAdapter(group, self.files, self.native)
+            adapter = Group(group, self.files, self.native)
             changes = [f"{change.kind} {change.text}" for change in adapter.plan()]
             lines = [line for line in self.plan() + changes if "proxy.service" in line]
-            GroupAdapter(group, self.files, self.native).withdraw_undeclared()
+            Group(group, self.files, self.native).withdraw_undeclared()
             self.deploy()
-            GroupAdapter(group, self.files, self.native).converge()
+            Group(group, self.files, self.native).converge()
 
             return [line for line in lines if "start" in line or "reload" in line]
 
@@ -2030,18 +2044,20 @@ class EtcTests(EtcHarness):
 
     def test_withdrawn_remote_access_unit_keeps_running_without_a_restart(self):
         """A restart of the network that carries the session ends the run."""
-        for withdrawal in ("deploy", "uninstall"):
-            with self.subTest(withdrawal=withdrawal):
-                self.native.unit("NetworkManager.service").update(
-                    enabled=True, active=True
-                )
-                self.manifest["units"] = [unit("NetworkManager.service", triggers="1")]
+        for name, withdrawal in itertools.product(
+            ("NetworkManager.service", "tailscaled.service"), ("deploy", "uninstall")
+        ):
+            with self.subTest(name=name, withdrawal=withdrawal):
+                self.output.truncate(0)
+                self.output.seek(0)
+                self.native.unit(name).update(enabled=True, active=True)
+                self.manifest["units"] = [unit(name, triggers="1")]
                 self.deploy()
                 self.native.calls.clear()
                 self.manifest["units"] = []
                 if withdrawal == "deploy":
                     self.assertIn(
-                        "- NetworkManager.service keeps its withdrawn configuration "
+                        f"- {name} keeps its withdrawn configuration "
                         "until its next restart",
                         self.plan(),
                     )
@@ -2053,16 +2069,14 @@ class EtcTests(EtcHarness):
                     [
                         call
                         for call in self.systemctl("restart", "stop", "disable")
-                        if "NetworkManager.service" in call
+                        if name in call
                     ]
                 )
                 self.assertIn(
-                    "NetworkManager.service keeps its withdrawn configuration",
+                    f"{name} keeps its withdrawn configuration",
                     self.output.getvalue(),
                 )
-                self.assertFalse(
-                    [line for line in self.plan() if "NetworkManager" in line]
-                )
+                self.assertFalse([line for line in self.plan() if name in line])
 
     def test_withdrawn_unit_that_stops_is_never_reloaded_or_restarted(self):
         authored = "systemd/system/demo.service"

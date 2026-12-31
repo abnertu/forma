@@ -120,8 +120,8 @@ Assign one owner to each resource. Feature modules state requirements through pl
 - Use `lib.mkDefault` for baselines. Ordinary user definitions override them. Never use import order for precedence.
 - Keep registries explicit. Package and service inventories live in their owning Nix source.
 - Declare each Arch adapter manifest as a `TypedDict` in `schema.py` or in the single-file adapter.
-- Describe the native resources of a feature in Nix, and let `platforms/arch/engine/` converge them. Add a resource type to the engine before you write an adapter for one feature.
-- Keep feature names out of the engine. Its input states results, never steps, conditions or commands.
+- Describe the native resources of a feature in Nix, and let `host_engine.resources` of [host-engine](https://github.com/abnertu/host-engine) converge them. Add a resource type there before you write an adapter for one feature.
+- Forma writes the input of the engine. Its input states results, never steps, conditions or commands.
 - Validate manifest keys at the adapter entry point. The `adapter-manifests` check validates generated manifests to prevent drift between Nix and Python.
 - Use pyright strict for production Python. Add `# pyright: standard` to each test file.
 - Nix generates static, public policy.

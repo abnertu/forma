@@ -18,7 +18,7 @@ let
   deploymentName = "${hostName}-${config.role}";
   homeConfigurationName = "${config.deployment.username}@${hostName}";
   forma = import ../lib/cli/forma { inherit lib pkgs; };
-  adapterPython = inputs.nix-adapter.packages.${system}.adapterPython;
+  adapterPython = inputs.host-engine.packages.${system}.adapterPython;
   homeConfigurations = lib.mapAttrs' (
     username: _:
     lib.nameValuePair "${username}@${hostName}" (mkHomeConfiguration {

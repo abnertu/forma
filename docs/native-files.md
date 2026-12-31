@@ -126,7 +126,7 @@ Declare system units with [`systemd.units` and `systemd.services`](#system-units
 }
 ```
 
-Forma invokes `adapter MANIFEST PHASE` as root for `preflight`, `plan` and `converge`. In each phase, Forma can append `--verbose` or `--color`. The adapter must accept both. Exit 20 means preparation has never completed. [nix-adapter](https://github.com/abnertu/nix-adapter) provides the base adapter classes. Extensions converge after built-in optional modules. Declare their units with `systemd.services` and their files with `environment.etc`, so the core adapter withdraws them. List the paths that the adapter writes itself in `reservedPaths`.
+Forma invokes `adapter MANIFEST PHASE` as root for `preflight`, `plan` and `converge`. In each phase, Forma can append `--verbose` or `--color`. The adapter must accept both. Exit 20 means preparation has never completed. [host-engine](https://github.com/abnertu/host-engine) provides the base adapter classes. Extensions converge after built-in optional modules. Declare their units with `systemd.services` and their files with `environment.etc`, so the core adapter withdraws them. List the paths that the adapter writes itself in `reservedPaths`.
 
 Set `arch.extensions.<name>.purge = true` when the adapter has more withdrawal work. Each deployment records the adapter, manifest and Python of each extension under GC roots in `/nix/var/nix/gcroots/nix-config/`. These rules apply:
 

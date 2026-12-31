@@ -68,7 +68,7 @@ def core(manifest, phase):
     desired = json.loads(manifest.read_text())
     source = Path(desired["source"])
     sys.path[:0] = [str(source), str(source.parent)]
-    from nix_adapter import Files
+    from host_engine import Files
 
     # The path is known only at run time.
     from runtime import Core  # pyright: ignore[reportMissingImports]

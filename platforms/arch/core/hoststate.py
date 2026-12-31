@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from nix_adapter import Change, Conflict
+from host_engine import Change, Conflict
 from receipts import (
     SYSCTL_DIRS,
 )

@@ -9,7 +9,7 @@ Forma evaluates machine policy into a fixed deployment with the selected Home Ma
 | Machine | A separate flake based on `templates/machine/` | Identity, existing login accounts, hardware, features and personal home modules |
 | Packages | `modules/packages/` | The `packages.<name>` option, the catalog, the inventory option and the platform-neutral resolution |
 | Package inventories | Each feature module, `profiles/*/packages.nix` | The logical names that a feature or profile lists as required or default |
-| Platform | `platforms/arch/`, Arch adapters built on [nix-adapter](https://github.com/abnertu/nix-adapter) | Arch package names and managers, native files, system accounts, services and privileged adapters |
+| Platform | `platforms/arch/`, Arch adapters built on [host-engine](https://github.com/abnertu/host-engine) | Arch package names and managers, native files, system accounts, services and privileged adapters |
 | NixOS platform | `platforms/nixos/` | The NixOS module that realizes the checked configuration, the embedded homes and the deployment program |
 | Firewall | `modules/firewall/` | The `inet nix-config` nftables table and its units on both platforms; features add rules through `networking.firewall` |
 | Feature realization on NixOS | Each feature module, through `nixos.modules` | The NixOS module of a feature that needs D-Bus, polkit or udev wiring |
@@ -29,7 +29,7 @@ Role definitions at priority 1100 yield to machine `lib.mkDefault` baselines at 
 
 Nix generates home files, units, drop-ins, routing and Caddy configuration. Native adapters handle ownership, safe file adoption, accounts, locks, pending markers, package operations, service state and recovery. Machine-owned adapters join through `arch.extensions`.
 
-`platforms/arch/engine/` converges typed resources that Nix describes as JSON: files, units, address checks, Tailscale Serve routes and prepared assets. Core uses it for files and units. A **group** is a set of these resources that becomes ready, converges and goes away together, with its own receipt. AI is a group, so its module holds no convergence code.
+`host_engine.resources` of host-engine converges typed resources that Nix describes as JSON: files, units, address checks, Tailscale Serve routes and prepared assets. Core uses it for files and units. A **group** is a set of these resources that becomes ready, converges and goes away together, with its own receipt. AI is a group, so its module holds no convergence code. `platforms/arch/owner.py` gives the engine the names of Forma on a host.
 
 The [Runner feature](docs/gitlab-runner.md) also contributes through `arch.extensions`.
 Its configured controller owns native instance state. Operator outputs remain available independently of deployment enablement.

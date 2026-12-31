@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import TypedDict
 
-from nix_adapter import validate
+from host_engine import validate
 
 
 class Manifest(TypedDict):

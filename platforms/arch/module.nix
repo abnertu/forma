@@ -14,7 +14,7 @@ let
   # the interpreter of the adapters, as platforms/common.nix gives it to
   # package.nix. It has its own derivation: the drop-in names it, the core
   # manifest holds the drop-in, and arch-switch holds that manifest.
-  adapterPython = inputs.nix-adapter.packages.${pkgs.stdenv.hostPlatform.system}.adapterPython;
+  adapterPython = inputs.host-engine.packages.${pkgs.stdenv.hostPlatform.system}.adapterPython;
   makepkgDownload = pkgs.runCommand "makepkg-download" { } ''
     mkdir "$out"
     cp ${./makepkg_download.py} "$out/makepkg_download.py"

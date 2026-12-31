@@ -21,7 +21,7 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import TypedDict
 
-from nix_adapter import Progress
+from host_engine import Progress
 
 USAGE = "usage: llama-prepare [--build-only | --model-only]"
 ROOT_HINT = (

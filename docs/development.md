@@ -88,6 +88,13 @@ The inputs `matt-pocock-skills`, `obsidian-skills` and `vercel-skills` hold inst
 2. Read the changes of the skills.
 3. Run `just check`, then commit the lock.
 
+The inputs `host-engine` and `gitlab-runner` stay too, because their code runs as root on a host. To move them:
+
+1. Run `nix flake update host-engine gitlab-runner`.
+2. Read the changes of both repositories between the old and the new commit.
+3. Run `just check` and `just container-test`.
+4. Commit the lock with `fix` or `feat`, so that the changelog names the change.
+
 When a release contains every patch of a package, an issue asks you to remove the patched build. Until then, the build follows Arch without a patch.
 
 When the update of a patched package stops, do the step that the issue names:

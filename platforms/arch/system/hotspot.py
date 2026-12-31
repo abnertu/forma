@@ -7,7 +7,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Any, cast
 
-from nix_adapter import Change, Conflict
+from host_engine import Change, Conflict
 from schema import Hotspot as HotspotSettings
 
 if TYPE_CHECKING:

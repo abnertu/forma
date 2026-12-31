@@ -14,7 +14,7 @@
 let
   inherit (config) arch;
   inherit (config.deployment) username;
-  # The adapters and the engine that they share, without tests.
+  # The adapters, and the owner that they share, without tests.
   source = lib.fileset.toSource {
     root = ./.;
     fileset =
@@ -22,14 +22,16 @@ let
         (lib.fileset.unions (
           map (lib.fileset.fileFilter (file: file.hasExt "py")) [
             ./core
-            ./engine
             ./system
+          ]
+          ++ [
+            ./group.py
+            ./owner.py
           ]
         ))
         (
           lib.fileset.unions [
             ./core/tests
-            ./engine/tests
             ./system/tests
           ]
         );
@@ -92,7 +94,7 @@ in
           manifest = manifests.system;
         };
         ai = {
-          adapter = "${source}/engine/adapter.py";
+          adapter = "${source}/group.py";
           manifest = manifests.ai;
         };
       }

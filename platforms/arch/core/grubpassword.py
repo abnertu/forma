@@ -17,7 +17,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import grub
-from nix_adapter import Conflict, Files
+from host_engine import Conflict, Files
 
 DROPIN = "/etc/default/grub.d/zz-nix-config-password.cfg"
 # 41_custom sources this file at each boot.

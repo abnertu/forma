@@ -10,8 +10,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from hotspot import Hotspot, hotspot_drifted, withdraw_hotspot
-from nix_adapter import (
+from host_engine import (
     AdapterContext,
     BaseAdapter,
     Change,
@@ -22,13 +21,14 @@ from nix_adapter import (
     locale_gen,
     replace_keys,
 )
-from nix_adapter.files import SYSTEMD_BASES
-from nix_adapter.plan import STYLES, styled
-from nix_adapter.system import (
+from host_engine.files import SYSTEMD_BASES
+from host_engine.plan import STYLES, styled
+from host_engine.system import (
     check_discard_support,
     get_hostname,
     set_hostname,
 )
+from hotspot import Hotspot, hotspot_drifted, withdraw_hotspot
 from schema import Console, Locale, SystemRequest
 from state import (
     ADOPTED,

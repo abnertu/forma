@@ -11,8 +11,8 @@ from typing import TypedDict, cast
 
 sys.dont_write_bytecode = True
 
-from nix_adapter import AdapterContext, Change, Conflict, run_adapter_cli, validate
-from nix_adapter.plan import Kind
+from host_engine import AdapterContext, Change, Conflict, run_adapter_cli, validate
+from host_engine.plan import Kind
 
 # One reconciliation can include several independently bounded native operations.
 COMMAND_TIMEOUT = 3600

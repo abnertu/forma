@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from nix_adapter import Change, Conflict
+from host_engine import Change, Conflict
 from store import NOLOGIN, CoreStore
 
 # Forma's systemd-sysusers file: its nix-config name makes it Forma's.

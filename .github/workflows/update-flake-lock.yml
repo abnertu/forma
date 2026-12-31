@@ -145,10 +145,11 @@ jobs:
         run: |
           exec 2> >(tee "$RUNNER_TEMP/error" >&2)
           # An input that is not here stays. The skills of other authors stay,
-          # because no check can judge changed instructions for agents.
+          # because no check can judge changed instructions for agents. The code
+          # of host-engine and gitlab-runner runs as root, so a person reviews it.
           # docs/development.md tells how to move them.
           nix flake update nixpkgs nixpkgs-unstable home-manager nvim-config \
-            herdr-compose abnertu-skills nix-adapter gitlab-runner
+            herdr-compose abnertu-skills
           python3 scripts/arch_pin.py update
           git diff
           if git diff --quiet; then exit 0; fi

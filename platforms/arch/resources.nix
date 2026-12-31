@@ -1,5 +1,5 @@
 # Render environment.etc entries and systemd.units into the entries that the
-# engine converges (engine/schema.py Resources).
+# engine converges (`Resources` of host_engine.resources).
 { lib }:
 { files, units }:
 let

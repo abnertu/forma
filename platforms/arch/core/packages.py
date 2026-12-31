@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from engine.receipts import STATE
-from engine.store import upgrade_action
-from nix_adapter import Change, Conflict
+from host_engine import Change, Conflict
+from host_engine.resources import upgrade_action
+from owner import FORMA
 from store import NOLOGIN, CoreStore
 
 # The pending action of an AUR build; arch-switch reads its marker
@@ -227,7 +227,7 @@ class Packages(CoreStore):
             self.drop_state(key)
 
         # A first build that failed left a marker and no record.
-        for marker in self.files.path(STATE).glob(f"{AUR_ACTION}*.pending"):
+        for marker in self.files.path(FORMA.state).glob(f"{AUR_ACTION}*.pending"):
             name = marker.name.removeprefix(AUR_ACTION).removesuffix(".pending")
             if purge or name not in self.desired["aurLock"]:
                 self.clear(aur_action(name))

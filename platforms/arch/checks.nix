@@ -66,18 +66,15 @@ in
             spec.loader.exec_module(module)
             return module
 
-        from nix_adapter import validate
+        from host_engine import resources, validate
 
         for directory, schema, manifest in (
             ("${./.}/core", "CoreRequest", "${arch-switch.manifests.core}"),
             ("${./system}", "SystemRequest", "${arch-switch.manifests.system}"),
-            ("${./engine}", "GroupRequest", "${arch-switch.manifests.ai}"),
             ("${../../modules/gitlab-runner}", "Manifest", "${runnerManifest}"),
             ("${dirOf arch-switch.program}/orchestration", "Config", "${arch-switch}/share/arch-switch/config.json"),
         ):
             data = json.load(open(manifest))
-            # A schema can import the engine beside its directory.
-            sys.path[0] = "${./.}"
             entry = {"Manifest": "/adapter.py", "Config": "/config.py"}.get(schema, "/schema.py")
             module = load(directory + entry, schema)
             validate(getattr(module, schema), data, manifest)
@@ -87,18 +84,23 @@ in
                     validate(module.Patched, entry, manifest + " patched")
                 for entry in data["groups"]:
                     validate(module.Group, entry, manifest + " groups")
-            if schema == "GroupRequest":
-                validate(module.Assets, data["assets"], manifest + " assets")
-                for key, kind in (
-                    ("etc", module.EtcEntry), ("units", module.UnitEntry),
-                    ("checks", module.Check), ("serve", module.Route),
-                ):
-                    for entry in data[key]:
-                        validate(kind, entry, f"{manifest} {key}")
+
+        manifest = "${arch-switch.manifests.ai}"
+        data = json.load(open(manifest))
+        validate(resources.GroupRequest, data, manifest)
+        validate(resources.Assets, data["assets"], manifest + " assets")
+        for key, kind in (
+            ("etc", resources.EtcEntry), ("units", resources.UnitEntry),
+            ("checks", resources.Check), ("serve", resources.Route),
+        ):
+            for entry in data[key]:
+                validate(kind, entry, f"{manifest} {key}")
 
         # Each /etc file that the core and system adapters write is reserved,
         # and each drop-in directory that they read is a text path.
-        # Each adapter imports its own sibling modules, such as schema.
+        # Each adapter imports its own sibling modules, such as schema. Core also
+        # imports the owner beside its directory.
+        sys.path[0] = "${./.}"
         sys.path.insert(0, "${./.}/core")
         accounts = load("${./.}/core/accounts.py", "accounts")
         grub = load("${./.}/core/grub.py", "grub")
@@ -141,8 +143,6 @@ in
             failed.append(f"core manifest settings block is not at {receipts.NIX_CONF}")
         # The engine starts a packet filter before it withdraws the old one. It
         # knows the unit by its text, and the files of the unit by reloadFiles.
-        from engine.etc import named_units
-
         core = json.load(open("${arch-switch.manifests.core}"))
         texts = {
             entry["unit"]: entry["text"]
@@ -152,12 +152,12 @@ in
         filters = [
             name for name, unit in units.items()
             if unit["start"]
-            and "network-pre.target" in named_units(texts.get(name), "Before")
+            and "network-pre.target" in resources.named_units(texts.get(name), "Before")
         ]
         if not filters:
             failed.append("no declared unit of the core manifest is a packet filter")
         for name in filters:
-            fallbacks = named_units(texts[name], "OnFailure")
+            fallbacks = resources.named_units(texts[name], "OnFailure")
             if not fallbacks:
                 failed.append(f"the packet filter {name} has no OnFailure unit")
             for reader in (name, *sorted(fallbacks)):
@@ -175,17 +175,12 @@ in
       inherit (pkgs) lib;
     };
     pkgs.writeText "system-settings-interface" "passed";
+  # The tests of the engine, on the Python and the nixpkgs that Forma deploys.
+  # The CI of host-engine runs them on its own nixpkgs only.
+  inherit (inputs.host-engine.checks.${pkgs.stdenv.hostPlatform.system}) resources-tests;
   core-tests = pkgs.runCommand "core-tests" { nativeBuildInputs = [ adapterPython ]; } ''
     SWITCH_SOURCE=${arch-switch.program} COMMON_SOURCE=${commonSource} \
       python ${./.}/core/tests/test_core.py ${grubPolicy}
-    touch "$out"
-  '';
-  # The interruption tests repeat a deployment for each point where it can stop.
-  # Together they call fsync about 100,000 times. On a busy disk that takes 20
-  # minutes, so their temporary roots stay in memory.
-  engine-tests = pkgs.runCommand "engine-tests" { nativeBuildInputs = [ adapterPython ]; } ''
-    export TMPDIR=/dev/shm
-    python ${./.}/engine/tests/test_group.py
     touch "$out"
   '';
   system-settings-tests =
@@ -214,7 +209,7 @@ in
   ai-services-tests =
     pkgs.runCommand "ai-services-tests" { nativeBuildInputs = [ adapterPython ]; }
       ''
-        python ${./ai}/tests/test_ai.py ${./.}/engine ${arch-switch.manifests.ai} \
+        python ${./ai}/tests/test_ai.py ${./.}/group.py ${arch-switch.manifests.ai} \
           ${aiChanged} ${aiWithoutProxy} ${aiUndeclared} ${./ai/package-caddy.Caddyfile}
         python ${./ai}/tests/test_dmem_guard.py ${./ai}/dmem_guard.py
         touch "$out"
@@ -244,7 +239,7 @@ in
         ];
       }
       ''
-        # The fake deployments call fsync for each file, as in engine-tests.
+        # The fake deployments call fsync for each file, so they run in memory.
         export TMPDIR=/dev/shm
         # The lifecycle tests load the set-up of test_arch_switch.py too.
         export MAKEPKG_DOWNLOAD=${./makepkg_download.py}

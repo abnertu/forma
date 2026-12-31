@@ -11,10 +11,10 @@ from collections.abc import Callable
 
 from accounts import SYSUSERS, Accounts
 from boot import Boot
-from engine.receipts import STATE
 from extensions import Extensions
+from host_engine import Change, Conflict
 from hoststate import HostState
-from nix_adapter import Change, Conflict
+from owner import FORMA
 from packages import Packages
 from receipts import KINDS
 from repositories import Repositories
@@ -336,7 +336,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             if link.is_symlink():
                 link.unlink()
 
-        state = self.files.path(STATE)
+        state = self.files.path(FORMA.state)
         if state.exists():
             shutil.rmtree(state)
 

@@ -1,8 +1,8 @@
 # pyright: standard
 """Run the engine on the AI group that Nix generates.
 
-The rules of a group have their own tests in ../../engine/tests. These cases
-check what the AI group declares: `test_ai.py ENGINE GROUP CHANGED
+The rules of a group have their own tests in host-engine. These cases
+check what the AI group declares: `test_ai.py ADAPTER GROUP CHANGED
 WITHOUT_PROXY UNDECLARED PACKAGE_CADDYFILE`.
 """
 
@@ -15,11 +15,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ENGINE, PROXY, CHANGED, ROUTER, UNDECLARED, PACKAGE = map(Path, sys.argv[1:7])
+ADAPTER, PROXY, CHANGED, ROUTER, UNDECLARED, PACKAGE = map(Path, sys.argv[1:7])
 del sys.argv[1:]
-sys.path[:0] = [str(ENGINE.parent), str(ENGINE / "tests")]
+sys.path[:0] = [str(ADAPTER.parent)]
 
-from fakes import Machine  # noqa: E402
+from group import Group  # noqa: E402
+from host_engine.resources.testing import Machine  # noqa: E402
 
 GROUP, OTHER, ROUTER_ONLY, EMPTY = (
     json.loads(path.read_text()) for path in (PROXY, CHANGED, ROUTER, UNDECLARED)
@@ -62,6 +63,7 @@ class AITests(unittest.TestCase):
         self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.machine = Machine(
+            Group,
             root,
             GROUP,
             {

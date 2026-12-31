@@ -58,8 +58,8 @@ class AdapterTests(unittest.TestCase):
         }
         self.scenario = {}
         self.addCleanup(patch.stopall)
-        patch("nix_adapter.native.COMMAND_DIRECTORY", NATIVE_BIN).start()
-        patch("nix_adapter.cli.os.geteuid", return_value=0).start()
+        patch("host_engine.native.COMMAND_DIRECTORY", NATIVE_BIN).start()
+        patch("host_engine.cli.os.geteuid", return_value=0).start()
 
     def invoke(self, phase, *flags, code=0):
         manifest = self.root / "manifest.json"
