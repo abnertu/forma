@@ -85,13 +85,13 @@ On Arch, `forma upgrade system` compiles the package, as it does for [the patche
 
 ### Git credentials
 
-`programs.git.credentialStore` selects where Git Credential Manager keeps the credentials of Git over HTTPS:
+[`programs.git.credentialStore`](reference/options.md#programsgitcredentialstore) selects where Git Credential Manager keeps the credentials of Git over HTTPS. The reference states its default.
 
-| Value | Store | Default |
-| --- | --- | --- |
-| `gnome-keyring` | The keyring of the deployment user | On a desktop with the keyring |
-| `pass` | Pass, encrypted with GPG | With `programs.pass.enable`, without the keyring |
-| `none` | Forma writes no credential setting | Otherwise |
+| Value | Store |
+| --- | --- |
+| `gnome-keyring` | The keyring of the deployment user |
+| `pass` | Pass, encrypted with GPG |
+| `none` | Forma writes no credential setting |
 
 The option applies to accounts with the `dev` profile. Other accounts than the deployment user use Pass or nothing, because nothing opens their keyring. Your own Git settings win. A helper in `~/.gitconfig` runs in addition; set the option to `none` to use only that helper.
 

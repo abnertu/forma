@@ -20,11 +20,11 @@ environment.etc."resolv.conf" = {
 
 | Option | Behavior |
 | --- | --- |
-| `text`, `source`, `target` | The content: text, the bytes of a store file, or a symlink to an absolute native path. A definition with a higher priority wins. Equal priorities fail evaluation. |
-| `mode` | A symlink keeps the default. |
-| `group` | The owner is always root. A symlink keeps the default. |
-| `adopt` | Replace an existing file or symlink that differs. Forma saves the original. |
-| `enable` | Set it to `false` to withdraw the file. |
+| [`text`](reference/options.md#environmentetcnametext), [`source`](reference/options.md#environmentetcnamesource), [`target`](reference/options.md#environmentetcnametarget) | The content: text, the bytes of a store file, or a symlink to an absolute native path. A definition with a higher priority wins. Equal priorities fail evaluation. |
+| [`mode`](reference/options.md#environmentetcnamemode) | A symlink keeps the default. |
+| [`group`](reference/options.md#environmentetcnamegroup) | The owner is always root. A symlink keeps the default. |
+| [`adopt`](reference/options.md#environmentetcnameadopt) | Replace an existing file or symlink that differs. Forma saves the original. |
+| [`enable`](reference/options.md#environmentetcnameenable) | Set it to `false` to withdraw the file. |
 
 Never put secrets in an entry. Its content lands in the Nix store and the deployment manifest.
 
@@ -70,14 +70,14 @@ A unit without content is a packaged unit. Forma records whether it was enabled 
 
 | Option | Behavior |
 | --- | --- |
-| `wantedBy` | Forma enables and starts an authored unit only when a target wants it. |
-| `package` | Name the declared Arch package that supplies a packaged unit. The plan can show its unit before installation. `forma upgrade system` restarts the running unit after this package changes when `restartIfChanged` is `true`. |
-| `overrideStrategy` | `asDropin` writes `<unit>.d/overrides.conf` over the packaged unit. A drop-in never enables, starts or stops its unit. Its restart and reload options apply while the unit runs. |
-| `restartTriggers` | A change of these values restarts the running unit once. |
-| `restartFiles`, `reloadFiles` | Name the `environment.etc` entries that the unit reads. A change of their content restarts or reloads the running unit once. On Arch, so does the repair of content that drifted. A drift of only the mode or the group does neither. |
-| `restartIfChanged` | Set it to `false` to keep a running unit when its file changes. On Arch, `false` also keeps a running packaged unit through an upgrade of its `package`. |
-| `reloadTriggers` | A change of these values reloads the running unit once. A restart takes precedence. With `restartIfChanged = false`, a changed unit file reloads the unit too. |
-| `unitConfig`, `serviceConfig`, `timerConfig`, `socketConfig`, `pathConfig` | Section keys. A list repeats its key. An empty string resets it. |
+| [`wantedBy`](reference/options.md#systemdunitsnamewantedby) | Forma enables and starts an authored unit only when a target wants it. |
+| [`package`](reference/options.md#systemdunitsnamepackage) | Name the declared Arch package that supplies a packaged unit. The plan can show its unit before installation. `forma upgrade system` restarts the running unit after this package changes when `restartIfChanged` is `true`. |
+| [`overrideStrategy`](reference/options.md#systemdunitsnameoverridestrategy) | `asDropin` writes `<unit>.d/overrides.conf` over the packaged unit. A drop-in never enables, starts or stops its unit. Its restart and reload options apply while the unit runs. |
+| [`restartTriggers`](reference/options.md#systemdunitsnamerestarttriggers) | A change of these values restarts the running unit once. |
+| [`restartFiles`](reference/options.md#systemdunitsnamerestartfiles), [`reloadFiles`](reference/options.md#systemdunitsnamereloadfiles) | Name the `environment.etc` entries that the unit reads. A change of their content restarts or reloads the running unit once. On Arch, so does the repair of content that drifted. A drift of only the mode or the group does neither. |
+| [`restartIfChanged`](reference/options.md#systemdunitsnamerestartifchanged) | Set it to `false` to keep a running unit when its file changes. On Arch, `false` also keeps a running packaged unit through an upgrade of its `package`. |
+| [`reloadTriggers`](reference/options.md#systemdunitsnamereloadtriggers) | A change of these values reloads the running unit once. A restart takes precedence. With `restartIfChanged = false`, a changed unit file reloads the unit too. |
+| [`unitConfig`](reference/options.md#systemdservicesnameunitconfig), [`serviceConfig`](reference/options.md#systemdservicesnameserviceconfig), [`timerConfig`](reference/options.md#systemdtimersnametimerconfig), [`socketConfig`](reference/options.md#systemdsocketsnamesocketconfig), [`pathConfig`](reference/options.md#systemdpathsnamepathconfig) | Section keys. A list repeats its key. An empty string resets it. |
 
 Forma reloads systemd after each change of a unit file or of a drop-in, also of one in `environment.etc`. These rules apply when a declaration goes away:
 

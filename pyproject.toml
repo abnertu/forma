@@ -2,6 +2,7 @@
 name = "forma-tools"
 version = "0.1.0"
 requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
 dependencies = ["rich"]
 
 [tool.pyright]

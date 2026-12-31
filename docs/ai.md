@@ -124,9 +124,9 @@ With `programs.ai.enable`, the AI module installs these AUR packages, each with 
 
 | Package | Option |
 | --- | --- |
-| Claude Code (`claude-code`) | `programs.ai.claude.enable` |
-| Claude Desktop (`claude-desktop`, only with the desktop) | `programs.ai.claudeDesktop.enable` |
-| Codex (`openai-codex-bin`) | `programs.ai.codex.enable` |
+| Claude Code (`claude-code`) | [`programs.ai.claude.enable`](reference/options.md#programsaiclaudeenable) |
+| Claude Desktop (`claude-desktop`, only with the desktop) | [`programs.ai.claudeDesktop.enable`](reference/options.md#programsaiclaudedesktopenable) |
+| Codex (`openai-codex-bin`) | [`programs.ai.codex.enable`](reference/options.md#programsaicodexenable) |
 
 Install newly declared native tools with `forma upgrade system`.
 
