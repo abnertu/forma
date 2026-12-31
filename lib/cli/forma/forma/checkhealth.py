@@ -41,9 +41,8 @@ MIRROR_MAX_AGE = 86400
 
 @dataclass(frozen=True)
 class Finding:
-    """One checkhealth line: a problem, or the healthy state when there is none."""
+    """The result of a check: a problem, or the healthy state when there is none."""
 
-    label: str
     problem: str | None
     fine: str
 
@@ -157,54 +156,69 @@ class Checkout:
 
 
 def checkhealth(machine: Machine) -> int:
-    """Print one line for each check; return 1 if any found a problem."""
+    """Print one line for each check; return 1 if any found a problem.
+
+    On a terminal, a row names the running check.
+    """
+    # Both load rich, which the other commands do not need.
+    from host_engine import Progress
+
+    from .look import LOOK
+
     checkout = Checkout(machine)
-    checks: list[Callable[[Checkout], Finding]] = (
+    checks: list[tuple[str, Callable[[Checkout], Finding]]] = (
         [
-            check_system_revision,
-            check_booted_kernel,
-            check_failed_units,
-            check_idle_units,
-            check_lock,
-            check_keyring,
-            check_noctalia,
-            check_backups,
-            check_development,
-            check_guest,
+            ("switch", check_system_revision),
+            ("kernel", check_booted_kernel),
+            ("failed", check_failed_units),
+            ("started", check_idle_units),
+            ("lock", check_lock),
+            ("keyring", check_keyring),
+            ("noctalia", check_noctalia),
+            ("leftover", check_backups),
+            ("develop", check_development),
+            ("guest", check_guest),
         ]
         if on_nixos()
         else [
-            check_switch,
-            check_pending,
-            check_kernel,
-            check_failed_units,
-            check_idle_units,
-            check_lock,
-            check_keyring,
-            check_noctalia,
-            check_backups,
-            check_development,
-            check_packages,
-            check_patched,
-            check_mirrors,
-            check_aur,
-            check_guest,
+            ("switch", check_switch),
+            ("pending", check_pending),
+            ("kernel", check_kernel),
+            ("failed", check_failed_units),
+            ("started", check_idle_units),
+            ("lock", check_lock),
+            ("keyring", check_keyring),
+            ("noctalia", check_noctalia),
+            ("leftover", check_backups),
+            ("develop", check_development),
+            ("packages", check_packages),
+            ("patched", check_patched),
+            ("mirrors", check_mirrors),
+            ("aur", check_aur),
+            ("guest", check_guest),
         ]
     )
     problems = 0
-    for check in checks:
-        finding = check(checkout)
-        problems += finding.problem is not None
-        state, style = (
-            ("warn", Style.ATTENTION) if finding.problem else ("ok", Style.GOOD)
-        )
-        text = hints(finding.problem or finding.fine, sys.stdout)
-        padding = " " * (5 - len(state))
-        print(
-            f"{styled(state, style, color=decorated(sys.stdout))}{padding} {finding.label:<9} {text}",
-            # A pipe also gets each line when its check ends.
-            flush=True,
-        )
+    with (
+        Progress(look=LOOK) as progress,
+        progress.task(checks[0][0], transient=True) as task,
+    ):
+        for label, check in checks:
+            task.rename(label)
+            finding = check(checkout)
+            problems += finding.problem is not None
+            state, style = (
+                ("warn", Style.ATTENTION) if finding.problem else ("ok", Style.GOOD)
+            )
+            text = hints(finding.problem or finding.fine, sys.stdout)
+            padding = " " * (5 - len(state))
+            # The row stops for the line, or a redraw could wipe it.
+            with task.external_output():
+                print(
+                    f"{styled(state, style, color=decorated(sys.stdout))}{padding} {label:<9} {text}",
+                    # A pipe also gets each line when its check ends.
+                    flush=True,
+                )
 
     return 1 if problems else 0
 
@@ -224,7 +238,7 @@ def check_switch(checkout: Checkout) -> Finding:
     else:
         problem = None
 
-    return Finding("switch", problem, f"checkout matches the last switch ({current})")
+    return Finding(problem, f"checkout matches the last switch ({current})")
 
 
 def check_system_revision(checkout: Checkout) -> Finding:
@@ -262,9 +276,7 @@ def check_system_revision(checkout: Checkout) -> Finding:
     if problem and dirty and built != head:
         problem += "; the checkout also has uncommitted changes"
 
-    return Finding(
-        "switch", problem, f"the current system is from the checkout ({head})"
-    )
+    return Finding(problem, f"the current system is from the checkout ({head})")
 
 
 def check_booted_kernel(_: Checkout) -> Finding:
@@ -277,7 +289,7 @@ def check_booted_kernel(_: Checkout) -> Finding:
         else None
     )
 
-    return Finding("kernel", problem, "the booted kernel is current")
+    return Finding(problem, "the booted kernel is current")
 
 
 def check_pending(_: Checkout) -> Finding:
@@ -289,7 +301,7 @@ def check_pending(_: Checkout) -> Finding:
         else None
     )
 
-    return Finding("pending", problem, "no interrupted work")
+    return Finding(problem, "no interrupted work")
 
 
 def check_kernel(_: Checkout) -> Finding:
@@ -298,7 +310,7 @@ def check_kernel(_: Checkout) -> Finding:
     missing = kernel and not (ROOT / "usr/lib/modules" / kernel).is_dir()
     problem = f"running {kernel} has no installed modules; reboot" if missing else None
 
-    return Finding("kernel", problem, f"running {kernel}")
+    return Finding(problem, f"running {kernel}")
 
 
 def check_failed_units(_: Checkout) -> Finding:
@@ -309,7 +321,7 @@ def check_failed_units(_: Checkout) -> Finding:
     ]
     problem = f"failed units: {' '.join(failed)}" if failed else None
 
-    return Finding("failed", problem, "no failed units")
+    return Finding(problem, "no failed units")
 
 
 def check_idle_units(_: Checkout) -> Finding:
@@ -321,19 +333,19 @@ def check_idle_units(_: Checkout) -> Finding:
         else None
     )
 
-    return Finding("started", problem, "every enabled home unit has started")
+    return Finding(problem, "every enabled home unit has started")
 
 
 def check_lock(_: Checkout) -> Finding:
     """Whether the session lock holds now and at the next start of the session."""
     if not (ROOT / "etc/nix-config/session-start").exists():
-        return Finding("lock", None, "the session lock is off")
+        return Finding(None, "the session lock is off")
 
     # Only the session that tty1 starts has the lock.
     getty = ROOT / "etc/systemd/system/getty@tty1.service.d/overrides.conf"
     name = pwd.getpwuid(os.getuid()).pw_name
     if getty.exists() and f"User={name}" not in getty.read_text().splitlines():
-        return Finding("lock", None, "the session lock is for another account")
+        return Finding(None, "the session lock is for another account")
 
     skip = Path.home() / ".local/state/nix-config/session-lock-skip"
     state = (query("passwd", "--status") or "").split()[1:2]
@@ -355,7 +367,7 @@ def check_lock(_: Checkout) -> Finding:
     elif command and "--locked-cmd" not in command:
         problem = "this session started unlocked; the next one starts locked"
 
-    return Finding("lock", problem, "the session starts locked")
+    return Finding(problem, "the session starts locked")
 
 
 def check_keyring(_: Checkout) -> Finding:
@@ -365,7 +377,7 @@ def check_keyring(_: Checkout) -> Finding:
     """
     service = ROOT / "etc/pam.d/passwd"
     if not service.exists() or "pam_gnome_keyring" not in service.read_text():
-        return Finding("keyring", None, "the keyring is off")
+        return Finding(None, "the keyring is off")
 
     # The question starts no service, in contrast to one to the name itself.
     owner = query(
@@ -374,7 +386,7 @@ def check_keyring(_: Checkout) -> Finding:
         *("GetConnectionUnixProcessID", "s", "org.freedesktop.secrets"),
     )
     if not owner:
-        return Finding("keyring", None, "no program has asked for a secret")
+        return Finding(None, "no program has asked for a secret")
 
     program = (query("ps", "-o", "comm=", "-p", owner.split()[-1]) or "").strip()
     locked = query(
@@ -397,7 +409,7 @@ def check_keyring(_: Checkout) -> Finding:
             "or give the keyring the login password"
         )
 
-    return Finding("keyring", problem, "the login keyring is open")
+    return Finding(problem, "the login keyring is open")
 
 
 def check_noctalia(checkout: Checkout) -> Finding:
@@ -409,7 +421,7 @@ def check_noctalia(checkout: Checkout) -> Finding:
         else "Noctalia preferences are unmanaged"
     )
 
-    return Finding("noctalia", uncaptured, fine)
+    return Finding(uncaptured, fine)
 
 
 def check_backups(_: Checkout) -> Finding:
@@ -419,7 +431,7 @@ def check_backups(_: Checkout) -> Finding:
         f"backups beside managed files: {' '.join(leftovers)}" if leftovers else None
     )
 
-    return Finding("leftover", problem, "no backups beside managed files")
+    return Finding(problem, "no backups beside managed files")
 
 
 def check_development(_: Checkout) -> Finding:
@@ -437,7 +449,7 @@ def check_development(_: Checkout) -> Finding:
         else "no development links"
     )
 
-    return Finding("develop", problem, fine)
+    return Finding(problem, fine)
 
 
 def check_packages(checkout: Checkout) -> Finding:
@@ -445,7 +457,7 @@ def check_packages(checkout: Checkout) -> Finding:
     try:
         rows = checkout.manifest("packages")
     except Unread as error:
-        return Finding("packages", str(error), "")
+        return Finding(str(error), "")
 
     found = duplicates(rows, State.probe())
     # A home row shares its name with a declared row and has no native name.
@@ -457,7 +469,7 @@ def check_packages(checkout: Checkout) -> Finding:
         else None
     )
 
-    return Finding("packages", problem, "no package has two managers")
+    return Finding(problem, "no package has two managers")
 
 
 def check_aur(checkout: Checkout) -> Finding:
@@ -465,12 +477,12 @@ def check_aur(checkout: Checkout) -> Finding:
     try:
         rows = checkout.manifest("aur")
     except Unread as error:
-        return Finding("aur", str(error), "")
+        return Finding(str(error), "")
 
     try:
         lock = read_lock(lock_path(checkout.machine))
     except Refusal as error:
-        return Finding("aur", str(error), "")
+        return Finding(str(error), "")
 
     declared = {
         row["native"] or row["name"]: row["hold"]
@@ -495,7 +507,7 @@ def check_aur(checkout: Checkout) -> Finding:
         else []
     )
 
-    return Finding("aur", "; ".join(problems) or None, "AUR packages match aur.lock")
+    return Finding("; ".join(problems) or None, "AUR packages match aur.lock")
 
 
 def installed_version(name: str) -> str | None:
@@ -510,7 +522,7 @@ def check_patched(checkout: Checkout) -> Finding:
     try:
         patched = cast(list[dict[str, str]], checkout.value("patched", "patched"))
     except Unread as error:
-        return Finding("patched", str(error), "")
+        return Finding(str(error), "")
 
     problems: list[str] = []
     for package in patched:
@@ -544,7 +556,6 @@ def check_patched(checkout: Checkout) -> Finding:
             )
 
     return Finding(
-        "patched",
         "; ".join(problems) or None,
         "patched packages match the declaration"
         if patched
@@ -555,20 +566,17 @@ def check_patched(checkout: Checkout) -> Finding:
 def check_guest(_: Checkout) -> Finding:
     """Whether the report of a WinBoat guest names a problem."""
     if guest.installed() is None:
-        return Finding("guest", None, "WinBoat is not installed")
+        return Finding(None, "WinBoat is not installed")
 
     try:
         report = guest.read_report()
     except guest.Refused as error:
-        return Finding(
-            "guest", f"refused the report {guest.report_path()}: {error}", ""
-        )
+        return Finding(f"refused the report {guest.report_path()}: {error}", "")
 
     if report is None:
-        return Finding("guest", None, "no WinBoat guest left a report")
+        return Finding(None, "no WinBoat guest left a report")
 
     return Finding(
-        "guest",
         f"{'; '.join(report.problems + report.notes)}; "
         "read C:\\OEM\\nix-config\\result.json in the WinBoat guest"
         if report.problems
@@ -587,10 +595,10 @@ def check_mirrors(checkout: Checkout) -> Finding:
     try:
         mirrors = cast(list[str], checkout.value("mirrors", "mirrors"))
     except Unread as error:
-        return Finding("mirrors", str(error), "")
+        return Finding(str(error), "")
 
     if not mirrors:
-        return Finding("mirrors", None, "no mirror is declared")
+        return Finding(None, "no mirror is declared")
 
     roots = [mirror.split("$repo", 1)[0].rstrip("/") for mirror in mirrors]
     with ThreadPoolExecutor(max_workers=len(roots)) as pool:
@@ -605,7 +613,6 @@ def check_mirrors(checkout: Checkout) -> Finding:
     advice = "replace it" if len(problems) == 1 else "replace them"
 
     return Finding(
-        "mirrors",
         f"{'; '.join(problems)}; {advice} in arch.mirrors" if problems else None,
         "each declared mirror answers and synced within a day",
     )

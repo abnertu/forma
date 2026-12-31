@@ -35,6 +35,9 @@ FLAG_BASE = {
 # Takes colors, once the environment of a test drops NO_COLOR.
 TERMINAL = "xterm-256color"
 SGR = re.compile(r"\033\[([0-9;]*)m")
+# The running row of host-engine: it hides the cursor, and at its end it shows
+# the cursor and erases its line.
+ROW = re.compile(r"\033\[\?25l.*?\033\[\?25h\r\033\[1A\033\[2K", re.DOTALL)
 if not NIX:
     raise RuntimeError("nix is required for installer fixtures")
 
@@ -304,6 +307,7 @@ class FormaTests(unittest.TestCase):
         named.mkdir()
         (named / "flake.nix").write_text("{}")
         outputs = {}
+        rows = {}
         for command, args in (
             ("version", ("--version",)),
             ("help", ("--help",)),
@@ -320,6 +324,8 @@ class FormaTests(unittest.TestCase):
                 plain = self.run_forma(*args)
                 expected = plain.stdout + plain.stderr
                 code, colored = self.run_forma_tty(*args)
+                rows[command] = without_styles("".join(ROW.findall(colored)))
+                colored = ROW.sub("", colored)
                 outputs[command] = colored
                 self.assertEqual(code, plain.returncode)
                 self.assert_styled(colored, expected)
@@ -327,6 +333,11 @@ class FormaTests(unittest.TestCase):
                     code, output = self.run_forma_tty(*args, **disabled)
                     self.assertEqual(code, plain.returncode)
                     self.assertEqual(output, expected)
+
+        with self.subTest("a row names each running check"):
+            for line in outputs["checkhealth"].splitlines():
+                label = without_styles(line).split()[1]
+                self.assertRegex(rows["checkhealth"], rf"\S {label} ")
 
         with self.subTest("health states differ"):
             health = outputs["checkhealth"]
