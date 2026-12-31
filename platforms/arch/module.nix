@@ -210,12 +210,6 @@ in
       internal = true;
       description = "Native packages that Nacre builds from a rendered PKGBUILD: name, version, source marker, PKGBUILD directory, the program whose `--version` proves the build (by default the name), the user unit to restart, and the switch that turns the build off. A feature module adds its own.";
     };
-    systemUnits = mkOption {
-      type = types.listOf types.str;
-      internal = true;
-      readOnly = true;
-      description = "System units to enable and keep active, derived from systemd.units.";
-    };
     units = mkOption {
       type = types.listOf types.attrs;
       internal = true;
@@ -382,7 +376,6 @@ in
         dropin = "60-nix-config.conf";
       };
       inherit (resources) etc units;
-      systemUnits = map (unit: unit.name) (lib.filter (unit: unit.start) resources.units);
       systemUsers = lib.mapAttrsToList (name: user: {
         inherit name;
         inherit (user) group description home;

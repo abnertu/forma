@@ -218,6 +218,7 @@ let
     enable = true;
     kvm.gui.enable = false;
   };
+  startsLibvirt = arch: lib.any (unit: unit.name == "libvirtd.socket" && unit.start) arch.units;
   gui = virtualization {
     enable = true;
     kvm.gui.enable = true;
@@ -276,14 +277,14 @@ assert
   }).homeModule.home.file == { };
 assert !(builtins.elem "kvm" (virtualization { enable = false; }).groups);
 assert builtins.elem "kvm" v.groups;
-assert builtins.elem "libvirtd.socket" gui.systemUnits && builtins.elem "kvm" gui.groups;
+assert startsLibvirt gui && builtins.elem "kvm" gui.groups;
 assert lib.all
   (
     raw:
     let
       disabledGui = virtualization raw;
     in
-    !(builtins.elem "libvirtd.socket" disabledGui.systemUnits)
+    !(startsLibvirt disabledGui)
   )
   [
     {
