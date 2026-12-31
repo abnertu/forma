@@ -79,7 +79,7 @@ in
     inputs.policy = ../../modules/noctalia/preferences/policy.py;
   };
   noctalia-preferences = import ../../modules/noctalia/preferences/projection-check.nix {
-    inherit pkgs fixtures adapterPython;
+    inherit pkgs fixtures pythonTest;
   };
   graphical-session-ordering = sessionTest "graphical-session-ordering" true;
   minimal-session-ordering = sessionTest "minimal-session-ordering" false;
@@ -214,56 +214,13 @@ in
       [ "$mode" = 777 ] || { echo "the parent has mode $mode" >&2; exit 1; }
       touch "$out"
     '';
-  arch-graphical-session =
-    let
-      policy = pkgs.writeText "native-graphical-ownership.json" (
-        builtins.toJSON {
-          units = nativeGraphicalUnits;
-          packages = nativeDesktopPackages;
-          unitDirectory = "${home.activationPackage}/home-files/.config/systemd/user";
-          profile = "${home.config.home.path}";
-        }
-      );
-    in
-    pkgs.runCommand "arch-graphical-session-check" { nativeBuildInputs = [ pkgs.python3 ]; } ''
-      python - ${policy} <<'PY'
-      import configparser
-      import json
-      import shlex
-      import sys
-      from pathlib import Path
-
-      policy = json.loads(Path(sys.argv[1]).read_text())
-      units, profile = Path(policy["unitDirectory"]), Path(policy["profile"])
-      if not units.is_dir() or not (profile / "bin").is_dir():
-          raise SystemExit("missing built graphical ownership input")
-      forbidden = set(policy["packages"])
-      for name in policy["units"]:
-          for line in (units / (name + ".service")).read_text().splitlines():
-              key, separator, value = line.partition("=")
-              if separator and key in {"ExecStart", "ExecStartPre", "ExecStartPost", "ExecReload"} and value:
-                  executable = shlex.split(value)[0].lstrip("-@:+!|")
-                  if executable.startswith("/nix/store/"):
-                      raise SystemExit(f"native graphical unit executes a Nix binary: {name}")
-                  forbidden.add(Path(executable).name)
-      for name in forbidden:
-          if (profile / "bin" / name).exists():
-              raise SystemExit(f"Home Manager supplies an Arch-owned executable: {name}")
-      for path in (profile / "share/applications").glob("*.desktop"):
-          desktop = configparser.RawConfigParser(strict=False)
-          desktop.read(path)
-          entry = desktop["Desktop Entry"]
-          if entry.getboolean("Terminal", fallback=False) or entry.getboolean("NoDisplay", fallback=False):
-              continue
-          command = shlex.split(entry.get("Exec", ""))
-          if not command:
-              raise SystemExit(f"graphical desktop entry has no command: {path.name}")
-          executable = Path(command[0])
-          if not executable.is_absolute():
-              executable = profile / "bin" / executable
-          if str(executable.resolve()).startswith("/nix/store/"):
-              raise SystemExit(f"Home Manager supplies a graphical desktop application: {path.name}")
-      PY
-      touch "$out"
-    '';
+  arch-graphical-session = pythonTest "arch-graphical-session-check" {
+    file = ./tests/check_session.py;
+    inputs = {
+      units = nativeGraphicalUnits;
+      packages = nativeDesktopPackages;
+      unitDirectory = "${home.activationPackage}/home-files/.config/systemd/user";
+      profile = home.config.home.path;
+    };
+  };
 }
