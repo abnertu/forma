@@ -394,6 +394,8 @@ def render(work: Path) -> Path:
         [
             *("podman", "exec", "-it", "-u", "demo", "-e", "USER=demo"),
             *("-e", "TERM=xterm-256color", "-e", "XDG_RUNTIME_DIR=/run/user/1000"),
+            # The recorder shows each color, so the amber of Forma stays exact.
+            *("-e", "COLORTERM=truecolor"),
             *(CONTAINER, "bash", "--rcfile", "/rec/rc"),
         ]
     )
