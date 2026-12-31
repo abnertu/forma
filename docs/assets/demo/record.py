@@ -1,5 +1,5 @@
 # pyright: strict
-"""Record both demo GIFs in a disposable Arch container, from a pushed commit."""
+"""Record the demo GIF in a temporary Arch container, from a pushed commit."""
 
 from __future__ import annotations
 
@@ -14,8 +14,10 @@ import socket
 import subprocess
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 MEDIA = Path(__file__).resolve().parent
@@ -40,16 +42,16 @@ MIRRORS = (
 ENTER = """Type 'source "$FORMA_DEMO_ENTER"'"""
 TYPED = re.compile(r'Type "(.*)"')
 WIDTH, HEIGHT = 1200, 600
+SECONDS, SIZE = 45, 1_500_000
 # The palette comes from all frames. A palette from frame differences, or one
 # with fewer colors, turns the green and yellow plan lines gray.
 GIF_FILTER = (
-    "fps={fps},split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];"
+    "fps=8,split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];"
     "[b][p]paletteuse=dither=none:diff_mode=rectangle"
 )
 
-# Session shell of each tape: the prompt, the recorded forma and one status
-# line for each command. Without HISTFILE unset, the first prompt of a tape
-# repeats the last command of the tape before it.
+# Session shell of the tape: the prompt, the recorded forma and one status
+# line for each command.
 RC = f"""PS1='$ '
 unset HISTFILE
 export PATH={Path(FORMA).parent}:$PATH
@@ -118,68 +120,39 @@ class Beat:
     changes: tuple[str, ...] | None = None
 
 
-@dataclass(frozen=True)
-class Recording:
-    """One GIF: its tape, its budget and its story."""
-
-    name: str
-    seconds: float
-    size: int
-    # Frames each second of the published GIF.
-    fps: int
-    story: tuple[Beat, ...]
-
-
-SETTLED = ("Core plan: 0 changes,", "System settings plan: 0 changes,")
-RECORDINGS = (
-    Recording(
-        "demo",
-        60,
-        3_000_000,
-        8,
-        (
-            Beat(
-                "cat demo.nix",
-                shows=tuple((MACHINE / "demo.nix").read_text().splitlines()),
-            ),
-            Beat("forma status"),
-            Beat("forma build"),
-            Beat(
-                "forma plan",
-                shows=("Core plan: 3 changes,", SETTLED[1]),
-                changes=(
-                    "+ /etc/forma-demo",
-                    "+ /etc/systemd/system/forma-demo.service",
-                    "+ enable and start forma-demo.service",
-                ),
-            ),
-            Beat("forma switch"),
-            Beat("forma plan", shows=SETTLED, changes=()),
-            Beat("cat /etc/forma-demo", shows=("declared in demo.nix",)),
-            Beat("systemctl is-active forma-demo.service", shows=("active",)),
+PROBE = "cat /etc/forma-demo; systemctl is-active forma-demo"
+# The commands of demo.tape, with the output that each must show.
+STORY = (
+    Beat(
+        "cat demo.nix",
+        shows=tuple((MACHINE / "demo.nix").read_text().splitlines()),
+    ),
+    Beat(
+        "forma plan",
+        shows=("Core plan: 3 changes,", "System settings plan: 0 changes,"),
+        changes=(
+            "+ /etc/forma-demo",
+            "+ /etc/systemd/system/forma-demo.service",
+            "+ enable and start forma-demo.service",
         ),
     ),
-    Recording(
-        "demo-withdraw",
-        30,
-        2_000_000,
-        5,
-        (
-            Beat("git revert --no-edit HEAD"),
-            Beat(
-                "forma plan",
-                shows=("Core plan: 2 changes,", SETTLED[1]),
-                changes=(
-                    "~ /etc/forma-demo (withdrawn, remove)",
-                    "~ /etc/systemd/system/forma-demo.service"
-                    " (withdrawn, stop, disable and remove)",
-                ),
-            ),
-            Beat("forma switch"),
-            Beat("cat /etc/forma-demo", nonzero=True),
-            Beat("systemctl is-active forma-demo.service", nonzero=True),
-            Beat("forma plan", shows=SETTLED, changes=()),
+    Beat("forma switch"),
+    Beat(PROBE, shows=("declared in demo.nix", "active")),
+    Beat("git revert --no-edit HEAD"),
+    Beat(
+        "forma plan",
+        shows=("Core plan: 2 changes,", "System settings plan: 0 changes,"),
+        changes=(
+            "~ /etc/systemd/system/forma-demo.service"
+            " (withdrawn, stop, disable and remove)",
+            "~ /etc/forma-demo (withdrawn, remove)",
         ),
+    ),
+    Beat("forma switch"),
+    Beat(
+        PROBE,
+        nonzero=True,
+        shows=("cat: /etc/forma-demo: No such file or directory", "inactive"),
     ),
 )
 
@@ -362,11 +335,13 @@ def prepare_machine(source: str, snapshot: str) -> None:
     as_demo(CONTAINER, FORMA, "plan")
     require_clean_checkout("after the hidden upgrade")
     add_module(CONTAINER, CHECKOUT, "demo.nix", "feat: declare a file and a service")
+    # The first evaluation and build of a commit show a still screen for about 10 s.
+    as_demo(CONTAINER, FORMA, "build")
     require_clean_checkout("before the recording")
 
 
 def typed_commands(tape: str) -> list[str]:
-    """The visible commands of a tape, all typed inside the container.
+    """The visible commands of the tape, all typed inside the container.
 
     The first typed line must be the hidden line that enters the container.
     The only other hidden line is `clear`.
@@ -379,23 +354,15 @@ def typed_commands(tape: str) -> list[str]:
             match = TYPED.fullmatch(line)
             if not entered:
                 if line != ENTER or not hidden:
-                    raise Rejected("A tape must enter the container first, hidden")
+                    raise Rejected("The tape must enter the container first, hidden")
 
                 entered = True
             elif match is None or hidden != (match[1] == "clear"):
-                raise Rejected(f"Unsupported typed text in a tape: {line}")
+                raise Rejected(f"Unsupported typed text in the tape: {line}")
             elif not hidden:
                 commands.append(match[1])
 
     return commands
-
-
-def check_tapes() -> None:
-    """Reject a tape that types anything but its story."""
-    for recording in RECORDINGS:
-        tape = (MEDIA / f"{recording.name}.tape").read_text()
-        if typed_commands(tape) != [beat.command for beat in recording.story]:
-            raise Rejected(f"{recording.name}.tape differs from its story")
 
 
 def source_commit(rehearse: bool) -> str:
@@ -415,14 +382,13 @@ def source_commit(rehearse: bool) -> str:
     return git("rev-parse", "HEAD")
 
 
-def render(recording: Recording, work: Path) -> Path:
-    """Run one tape in VHS and reduce the frame rate of its GIF."""
-    tape = work / f"{recording.name}.tape"
+def render(work: Path) -> Path:
+    """Run the tape in VHS and reduce the frame rate of its GIF."""
+    tape = work / "demo.tape"
     # VHS builds its GIF from exact frames. A video adds noise that defeats
     # the GIF compression.
-    frames, gif = work / f"{recording.name}.vhs.gif", work / f"{recording.name}.gif"
-    source = (MEDIA / f"{recording.name}.tape").read_text()
-    tape.write_text(f'Output "{frames}"\n{source}')
+    frames, gif = work / "demo.vhs.gif", work / "demo.gif"
+    tape.write_text(f'Output "{frames}"\n{(MEDIA / "demo.tape").read_text()}')
     enter = work / "enter.sh"
     session = shlex.join(
         [
@@ -436,12 +402,12 @@ def render(recording: Recording, work: Path) -> Path:
         f" --command {shlex.quote(session)} {shlex.quote(str(work / 'transcript'))}\n"
     )
     environment = dict(os.environ, FORMA_DEMO_ENTER=str(enter))
-    require_clean_checkout(f"before {recording.name}.tape")
+    require_clean_checkout("before the tape")
     run("vhs", "--quiet", str(tape), env=environment)
-    require_clean_checkout(f"after {recording.name}.tape")
+    require_clean_checkout("after the tape")
     run(
         *("ffmpeg", "-v", "error", "-y", "-i", str(frames)),
-        *("-filter_complex", GIF_FILTER.format(fps=recording.fps), str(gif)),
+        *("-filter_complex", GIF_FILTER, str(gif)),
     )
 
     return gif
@@ -484,11 +450,10 @@ def check_statuses(status: str) -> None:
     ran = [
         (command, code) for code, command in recorded if command not in ("", "clear")
     ]
-    beats = [beat for recording in RECORDINGS for beat in recording.story]
-    if [command for command, _ in ran] != [beat.command for beat in beats]:
-        raise Rejected("The recorded commands differ from the tapes")
+    if [command for command, _ in ran] != [beat.command for beat in STORY]:
+        raise Rejected("The recorded commands differ from the tape")
 
-    for (command, code), beat in zip(ran, beats, strict=True):
+    for (command, code), beat in zip(ran, STORY, strict=True):
         if (code != "0") != beat.nonzero:
             raise Rejected(f"`{command}` ended with status {code}")
 
@@ -502,11 +467,10 @@ def check_story(text: str) -> None:
         elif outputs:
             outputs[-1][1].append(line.strip())
 
-    beats = [beat for recording in RECORDINGS for beat in recording.story]
-    if [command for command, _ in outputs] != [beat.command for beat in beats]:
-        raise Rejected("The transcript commands differ from the tapes")
+    if [command for command, _ in outputs] != [beat.command for beat in STORY]:
+        raise Rejected("The transcript commands differ from the tape")
 
-    for (command, lines), beat in zip(outputs, beats, strict=True):
+    for (command, lines), beat in zip(outputs, STORY, strict=True):
         rest = iter(lines)
         if not all(
             any(line.startswith(shown.strip()) for line in rest) for shown in beat.shows
@@ -518,7 +482,7 @@ def check_story(text: str) -> None:
             raise Rejected(f"`{command}` listed other changes: {changes}")
 
 
-def check_budget(recording: Recording, gif: Path) -> str:
+def check_budget(gif: Path) -> str:
     """Reject a GIF outside its size, duration or byte budget."""
     probe = run(
         *("ffprobe", "-v", "error", "-show_entries"),
@@ -528,19 +492,39 @@ def check_budget(recording: Recording, gif: Path) -> str:
     data = json.loads(probe.stdout)
     width, height = data["streams"][0]["width"], data["streams"][0]["height"]
     seconds, size = float(data["format"]["duration"]), int(data["format"]["size"])
-    summary = f"{recording.name}.gif: {width}x{height}, {seconds:.1f} s, {size} bytes"
+    summary = f"demo.gif: {width}x{height}, {seconds:.1f} s, {size} bytes"
     if (width, height) != (WIDTH, HEIGHT):
         raise Rejected(f"{summary}; expected {WIDTH}x{HEIGHT}")
 
-    if seconds > recording.seconds or size > recording.size:
-        limit = f"{recording.seconds} s and {recording.size} bytes"
-        raise Rejected(f"{summary}; the budget is {limit}")
+    if seconds > SECONDS or size > SIZE:
+        raise Rejected(f"{summary}; the budget is {SECONDS} s and {SIZE} bytes")
 
     return summary
 
 
-def record(work: Path, sha: str) -> list[Path]:
-    """Run the hidden setup and both tapes in one container."""
+def archive_day(newest: date) -> date:
+    """The newest day up to `newest` whose package databases the archive holds.
+
+    The archive can lack a day, such as 2026-12-30.
+    """
+    for age in range(7):
+        day = newest - timedelta(days=age)
+        url = (
+            f"https://archive.archlinux.org/repos/{day:%Y/%m/%d}/core/os/x86_64/core.db"
+        )
+        request = urllib.request.Request(url, method="HEAD")
+        try:
+            with urllib.request.urlopen(request, timeout=30):
+                return day
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+
+    raise Rejected("The Arch Linux Archive holds no recent package databases")
+
+
+def record(work: Path, sha: str) -> Path:
+    """Run the hidden setup and the tape in one container."""
     rec = work / "rec"
     rec.mkdir()
     # The demo account of the container writes the status file here.
@@ -548,8 +532,9 @@ def record(work: Path, sha: str) -> list[Path]:
     (rec / "rc").write_text(RC)
     today = datetime.now(UTC).date()
     # The base is older than the snapshot, so the hidden upgrade never downgrades.
-    snapshot = (today - timedelta(days=1)).isoformat()
-    archive = (today - timedelta(days=2)).strftime("%Y/%m/%d")
+    snapshot_day = archive_day(today - timedelta(days=1))
+    snapshot = snapshot_day.isoformat()
+    archive = archive_day(snapshot_day - timedelta(days=1)).strftime("%Y/%m/%d")
     source = f"git+file://{SOURCE}?rev={sha}"
     if run("podman", "image", "exists", BASE, check=False).returncode != 0:
         build_base(source, snapshot, archive)
@@ -557,12 +542,12 @@ def record(work: Path, sha: str) -> list[Path]:
     start(CONTAINER, BASE, rec)
     try:
         prepare_machine(source, snapshot)
-        return [render(recording, work) for recording in RECORDINGS]
+        return render(work)
     finally:
         run("podman", "rm", "-f", CONTAINER, capture=True, check=False)
 
 
-def check_recording(work: Path, gifs: list[Path]) -> None:
+def check_recording(work: Path, gif: Path) -> None:
     """Run the status, story, identifier and budget gates on one run."""
     text = clean((work / "transcript").read_text(errors="replace"))
     check_statuses((work / "rec/status").read_text())
@@ -571,24 +556,22 @@ def check_recording(work: Path, gifs: list[Path]) -> None:
     if identifiers(text, account, socket.gethostname()):
         raise Rejected("A maintainer identifier reached the transcript")
 
-    for recording, gif in zip(RECORDINGS, gifs, strict=True):
-        print(check_budget(recording, gif))
+    print(check_budget(gif))
 
 
 def keep(work: Path, out: Path) -> None:
-    """Copy the GIFs, the transcript and the status file of a run."""
+    """Copy the GIF, the transcript and the status file of a run."""
     out.mkdir(parents=True, exist_ok=True)
-    names = [f"{recording.name}.gif" for recording in RECORDINGS]
-    for name in (*names, "transcript", "rec/status"):
+    for name in ("demo.gif", "transcript", "rec/status"):
         if (work / name).is_file():
             shutil.copyfile(work / name, out / Path(name).name)
 
 
 def main() -> None:
-    """Record both GIFs and publish them only after every gate passes."""
+    """Record the GIF and publish it only after every gate passes."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--out", type=Path, help="keep the GIFs, the transcript and the status file"
+        "--out", type=Path, help="keep the GIF, the transcript and the status file"
     )
     parser.add_argument(
         "--rehearse",
@@ -605,20 +588,22 @@ def main() -> None:
         if not shutil.which(tool):
             parser.error(f"{tool} is not on PATH")
 
-    check_tapes()
+    tape = (MEDIA / "demo.tape").read_text()
+    if typed_commands(tape) != [beat.command for beat in STORY]:
+        raise Rejected("demo.tape differs from its story")
+
     sha = source_commit(rehearse)
     with tempfile.TemporaryDirectory(prefix="forma-demo-") as directory:
         work = Path(directory)
         try:
-            gifs = record(work, sha)
-            check_recording(work, gifs)
+            gif = record(work, sha)
+            check_recording(work, gif)
         finally:
             if out is not None:
                 keep(work, out)
 
         if not rehearse:
-            for gif in gifs:
-                shutil.copyfile(gif, ASSETS / gif.name)
+            shutil.copyfile(gif, ASSETS / "demo.gif")
 
     if rehearse:
         print(f"Rehearsed commit {sha}; nothing published")

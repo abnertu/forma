@@ -1,33 +1,32 @@
 # Record the demo
 
-[record.py](record.py) records both README GIFs in one disposable rootless Podman container.
+[record.py](record.py) records the README GIF in a temporary rootless Podman container.
 It never deploys to the host, and it needs no sudo.
 
 | GIF | Tape | Story |
 | --- | --- | --- |
-| `docs/assets/demo.gif` | [demo.tape](demo.tape) | Show the declaration and the status. Build, plan, switch and plan again. Probe the file and the service. |
-| `docs/assets/demo-withdraw.gif` | [demo-withdraw.tape](demo-withdraw.tape) | Revert the declaration commit, plan, switch, probe both and plan again. |
+| `docs/assets/demo.gif` | [demo.tape](demo.tape) | Show a declared file and service. Plan, switch and check both. Revert the commit, plan, switch and check that both are gone. |
 
 ## Record
 
 The host needs rootless Podman, Git, `script` from util-linux and Nix.
 [VHS](https://github.com/charmbracelet/vhs) and ffmpeg come from the nixpkgs revision that `flake.lock` pins.
 
-1. Commit the recorder, the tapes and `machine/`. Push the commit to `main`.
+1. Commit the recorder, the tape and `machine/`. Push the commit to `main`.
 2. Run the recorder from the repository root:
 
    ```bash
    nix shell --inputs-from . nixpkgs#vhs nixpkgs#ffmpeg -c python3 docs/assets/demo/record.py
    ```
 
-3. Inspect the first, the middle and the last frame of each GIF.
-4. Commit both GIFs. Write `Recorded from commit <sha>.` in the commit body, with the commit that the recorder printed.
+3. Inspect the first, the middle and the last frame of the GIF.
+4. Commit the GIF. Write `Recorded from commit <sha>.` in the commit body, with the commit that the recorder printed.
 
 Never run the recorder automatically.
 
 | Option | Effect |
 | --- | --- |
-| `--out DIR` | Also copy the GIFs, the transcript and the status file to `DIR`. |
+| `--out DIR` | Also copy the GIF, the transcript and the status file to `DIR`. |
 | `--rehearse` | Record a commit that is not on `origin/main` into `--out`. Publish nothing. |
 
 ## What a run does
@@ -36,13 +35,12 @@ Never run the recorder automatically.
 2. It builds the base image `localhost/forma-demo-base` when that image is absent.
 3. It starts the container `forma-demo-run` from the base, with this repository mounted read-only.
 4. It runs the hidden setup.
-5. It runs each tape in VHS. ffmpeg reduces `demo.gif` to 8 frames each second and `demo-withdraw.gif` to 5.
-   Each GIF keeps the colors of the VHS frames in one palette of 256 colors.
+5. It runs the tape in VHS. ffmpeg reduces the GIF to 8 frames each second and keeps the colors in one palette of 256 colors.
 6. It removes the container.
-7. It runs the gates. Then it replaces both GIFs, or none.
+7. It runs the [checks](#checks). Then it replaces the GIF.
 
 The base image holds the account `demo`, the prerequisites of [install.sh](../../../scripts/install.sh) and a warm Nix store.
-Its packages come from the Arch Linux Archive of two days ago, so the recorded snapshot never downgrades a package.
+The recorded snapshot is the newest day before today that the Arch Linux Archive holds. The packages of the image come from the day before it, so the snapshot never downgrades a package.
 The image and the `forma-demo-pacman` volume stay after a run. Remove them to start from the stock image again:
 
 ```bash
@@ -58,8 +56,10 @@ The hidden setup does these steps as `demo` on host `demo`:
 4. It runs `forma upgrade system`, which installs the base packages and deploys the plain machine.
 5. It runs `forma plan`, which downloads the package databases that a first plan needs.
 6. It commits [machine/demo.nix](machine/demo.nix) and its import in one commit.
+7. It runs `forma build`, so the first recorded plan waits for no evaluation and no build.
 
-So the camera sees the build and the deployment of the `demo.nix` generation only. Its dependencies are in the warm store.
+So the recording shows the deployment of the `demo.nix` generation, and the build and the deployment of its removal.
+The dependencies are in the warm store.
 
 ## Limits of the container
 
@@ -71,19 +71,19 @@ A container has no kernel of its own. These parts stand in for one, as in the [c
 `container.nix` turns the kernel features off, so no recorded command reports kernel or initramfs state.
 The first `forma upgrade system` reports the kernel and runs for minutes. So it stays in the hidden setup.
 
-## Gates
+## Checks
 
-Each tape starts a new shell. Its first, hidden line enters the container under `script`.
-One transcript and one status file on the host cover both tapes. A gate that fails publishes nothing.
+The first, hidden line of the tape enters the container under `script`.
+The transcript and the status file are on the host. When a check fails, the recorder publishes nothing.
 
-- **Tapes.** The hidden entry line comes first. Each visible typed line is a command of the story in `record.py`.
-- **Clean trees.** The machine checkout has no uncommitted change before and after each tape.
-- **Statuses.** Each command ended with its expected status. Only the two probes of the withdrawn file and service fail.
+- **Tape.** The hidden entry line comes first. Each visible typed line is a command of the story in `record.py`.
+- **Clean trees.** The machine checkout has no uncommitted change before and after the tape.
+- **Statuses.** Each command ended with its expected status. Only the second check of the file and the service fails, because both are gone.
 - **Story.** The transcript holds each command with its expected output. Each plan lists exactly its expected change lines.
 - **Identifiers.** The transcript, without terminal controls, holds none of the patterns below.
-- **Budgets.** Each GIF is 1200x600 and within its duration and size limit.
+- **Budget.** The GIF is 1200x600, at most 45 seconds and at most 1.5 MB.
 
-The identifier gate searches for these patterns, with the account and the hostname of the maintainer:
+The identifier check searches for these patterns, with the account and the hostname of the maintainer:
 
 - `-dirty`
 - `/home/<account>` and `C:\Users\<account>`
