@@ -9,10 +9,10 @@ WITHOUT_PROXY UNDECLARED PACKAGE_CADDYFILE`.
 import contextlib
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
-from datetime import date
 from pathlib import Path
 
 ENGINE, PROXY, CHANGED, ROUTER, UNDECLARED, PACKAGE = map(Path, sys.argv[1:7])
@@ -42,7 +42,7 @@ PROXY_WITHDRAWAL = [
     "~ disable caddy.service, as before Nacre",
     "~ stop caddy.service, as before Nacre",
     f"~ /etc/{SITE} (withdrawn, remove)",
-    f"~ /etc/caddy/Caddyfile (restore original from {date.today()})",
+    "~ /etc/caddy/Caddyfile (restore original)",
 ]
 WITHDRAWAL = [
     *PROXY_WITHDRAWAL,
@@ -75,8 +75,11 @@ class AITests(unittest.TestCase):
         self.host.systemctl("daemon-reload")
 
     def plan(self, manifest):
+        # The date of the original can be yesterday when midnight comes in between.
         return [
-            f"{change.kind} {change.text}"
+            re.sub(
+                r"original from [\d-]+\)$", "original)", f"{change.kind} {change.text}"
+            )
             for change in self.machine.adapter(manifest).plan()
             if change.kind != "="
         ]

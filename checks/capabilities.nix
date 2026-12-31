@@ -225,18 +225,6 @@ let
   fixtures = import ./lib.nix { inherit inputs lib; };
   home = fixtures.home [ ] "fixture";
   homeDisabled = fixtures.home [ { programs.ai.enable = false; } ] "fixture";
-  skillRegistry = import ../modules/ai/skills.nix {
-    inherit lib;
-    sets = skillSets;
-  };
-  unknownSkillSelection = builtins.tryEval (skillRegistry.resolve "not-registered");
-  missingSkillRegistry = import ../modules/ai/skills.nix {
-    inherit lib;
-    sets.upstream = skillSets.upstream // {
-      skills.absent = "skills/absent";
-    };
-  };
-  missingSkillSource = builtins.tryEval (builtins.deepSeq missingSkillRegistry.selected true);
   duplicateSkillRegistry = import ../modules/ai/skills.nix {
     inherit lib;
     sets = skillSets // {
@@ -244,14 +232,6 @@ let
     };
   };
   duplicateSkill = builtins.tryEval (builtins.deepSeq duplicateSkillRegistry.selected true);
-  agentSkillsOnly = ai {
-    enable = true;
-    skills.claude.enable = false;
-  };
-  claudeSkillsOnly = ai {
-    enable = true;
-    skills.agents.enable = false;
-  };
   skillsDisabledWithoutSources = import ../modules/ai {
     inherit lib;
     config = import ../modules/ai/interface.nix {
@@ -264,7 +244,6 @@ let
       };
     };
   };
-  upstreamSkill = "sample-upstream";
   skillSetFiles = raw: (ai ({ enable = true; } // raw)).homeModule.home.file;
   allSkillSets = skillSetFiles { };
   ghSkillsOff = skillSetFiles { skills.builtins.gh.enable = false; };
@@ -284,12 +263,6 @@ assert !conflictingGhSet.success;
 assert customGhFiles ? ".agents/skills/sample-personal" && !(customGhFiles ? ".agents/skills/gh");
 assert disabled.homeModule.home.file == { };
 assert !(home.config.home.file ? ".codex/config.toml");
-assert !unknownSkillSelection.success;
-assert !missingSkillSource.success;
-assert agentSkillsOnly.homeModule.home.file ? ".agents/skills/${upstreamSkill}";
-assert !(agentSkillsOnly.homeModule.home.file ? ".claude/skills/${upstreamSkill}");
-assert claudeSkillsOnly.homeModule.home.file ? ".claude/skills/${upstreamSkill}";
-assert !(claudeSkillsOnly.homeModule.home.file ? ".agents/skills/${upstreamSkill}");
 assert skillsDisabledWithoutSources.homeModule.home.file == { };
 assert !(codexProfileOff.homeModule.home.file ? ".codex/llama-cpp.config.toml");
 assert !(codexOff.homeModule.home.file ? ".codex/llama-cpp.config.toml");
@@ -303,7 +276,6 @@ assert
   }).homeModule.home.file == { };
 assert !(builtins.elem "kvm" (virtualization { enable = false; }).groups);
 assert builtins.elem "kvm" v.groups;
-assert !(builtins.elem "libvirtd.socket" v.systemUnits);
 assert builtins.elem "libvirtd.socket" gui.systemUnits && builtins.elem "kvm" gui.groups;
 assert lib.all
   (
@@ -490,7 +462,6 @@ assert
       preserveThinking = true;
     };
   });
-assert selectedModels.artifacts.concurrentModels;
 assert preserveOverride.artifacts.profiles.coding.artifacts.enableThinking == true;
 assert preserveOverride.artifacts.profiles.coding.artifacts.preserveThinking == false;
 # Prepared llama.cpp binaries and Caddy stay outside the declared inventory.

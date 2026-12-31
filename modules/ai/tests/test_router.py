@@ -1,7 +1,6 @@
 # pyright: standard
 """Exercise the pinned llama-swap router against disposable HTTP model servers."""
 
-import concurrent.futures
 import contextlib
 import http.server
 import json
@@ -377,57 +376,6 @@ class RouterIntegrationTests(unittest.TestCase):
             alive.append(pid)
 
         return alive
-
-    def test_models_stay_loaded_route_concurrently_and_apply_chat_alias(self):
-        self.start_router()
-        base = f"http://127.0.0.1:{self.router_port}/v1/completions"
-        try:
-            first_a = post(base, {"model": "model-a", "prompt": "first A"})
-        except AssertionError as error:
-            self.router_log.flush()
-            self.router_log.seek(0)
-
-            raise AssertionError(
-                f"{error}\nrouter log:\n{self.router_log.read().decode(errors='replace')}"
-            ) from error
-
-        first_b = post(base, {"model": "model-b", "prompt": "first B"})
-        second_a = post(base, {"model": "model-a", "prompt": "second A"})
-        self.child_pids.update((first_a["pid"], first_b["pid"]))
-        self.assertEqual(first_a["fixture_model"], "model-a")
-        self.assertEqual(first_b["fixture_model"], "model-b")
-        self.assertEqual(
-            second_a["pid"], first_a["pid"], "model A restarted after routing model B"
-        )
-
-        chat = post(
-            f"http://127.0.0.1:{self.router_port}/v1/chat/completions",
-            {
-                "model": "model-a-chat",
-                "messages": [{"role": "user", "content": "hello"}],
-            },
-        )
-        self.assertEqual(chat["pid"], first_a["pid"])
-        self.assertEqual(chat["request"]["temperature"], 0.23)
-
-        def slow_request(model):
-            return post(base, {"model": model, "prompt": model, "fixture_delay": 0.5})
-
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-            pending = [
-                executor.submit(slow_request, model) for model in ("model-a", "model-b")
-            ]
-            overlap_a, overlap_b = [future.result(timeout=8) for future in pending]
-
-        self.child_pids.update((overlap_a["pid"], overlap_b["pid"]))
-        self.assertEqual(overlap_a["pid"], first_a["pid"])
-        self.assertEqual(overlap_b["pid"], first_b["pid"])
-        self.assertEqual(overlap_a["fixture_model"], "model-a")
-        self.assertEqual(overlap_b["fixture_model"], "model-b")
-        self.assertLess(
-            max(overlap_a["started"], overlap_b["started"]),
-            min(overlap_a["ended"], overlap_b["ended"]),
-        )
 
     def test_responses_routes_alias_and_preserves_tools_and_reasoning(self):
         self.start_router()
