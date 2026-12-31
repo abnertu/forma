@@ -1899,7 +1899,9 @@ class FormaTests(unittest.TestCase):
         self.aur_commit(
             "foo",
             "1.1-1",
-            files={"PKGBUILD": "pkgver=1.1\n# \x1b[8mHIDDEN\n# \rCARRIAGE\n# ‮BIDI\n"},
+            files={
+                "PKGBUILD": "pkgver=1.1\n# \x1b[8mHIDDEN\n# \rCARRIAGE\n# \u202eBIDI\n"
+            },
             maintainer="mal\x1b]0;TITLE\x07lory",
         )
         status, output = self.run_forma_answering(["upgrade", "aur"], "d\ns\n")
@@ -1907,7 +1909,7 @@ class FormaTests(unittest.TestCase):
         for raw, shown in (
             ("\x1b[8mHIDDEN", "\\x1b[8mHIDDEN"),
             ("\rCARRIAGE", "\\x0dCARRIAGE"),
-            ("‮BIDI", "\\u202eBIDI"),
+            ("\u202eBIDI", "\\u202eBIDI"),
             ("\x1b]0;TITLE", "mal\\x1b]0;TITLE\\x07lory"),
         ):
             self.assertNotIn(raw, output)

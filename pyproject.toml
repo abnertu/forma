@@ -38,6 +38,8 @@ select = [
   "SIM",
   "RUF",
   "C901",
+  # Bidirectional control characters, which can hide what code does.
+  "PLE2502",
   "PLR0911",
   "PLR0912",
   "PLR0915",
