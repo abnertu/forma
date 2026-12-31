@@ -86,6 +86,36 @@ def select(data: Settings) -> tuple[Settings, list[str]]:
     return selected, sorted(set(data) - set(selected))
 
 
+def without_lock_template(data: Settings) -> Settings:
+    """Drop the two keys that `modules/session-lock/home.nix` declares.
+
+    Forma declares this template in a file of its own, so that the colors of
+    the locker follow the wallpaper, and Noctalia exports it with the settings
+    of the person. Each other key of the theme, and of the template itself, is
+    a choice of the person: a change of the wallpaper writes none of them.
+    """
+    path = ("theme", "templates", "user", "nix-config-session-lock")
+    result = dict(data)
+    tables = [result]
+    for name in path:
+        nested = tables[-1].get(name)
+        if not isinstance(nested, dict):
+            return data
+
+        tables[-1][name] = dict(cast(Settings, nested))
+        tables.append(tables[-1][name])
+
+    for key in ("input_path", "output_path"):
+        tables[-1].pop(key, None)
+
+    # The template alone made these tables.
+    for parent, name in zip(tables[-2::-1], path[::-1], strict=True):
+        if not parent[name]:
+            del parent[name]
+
+    return result
+
+
 def merge(base: Settings, override: Settings) -> Settings:
     result = dict(base)
     for key, value in override.items():

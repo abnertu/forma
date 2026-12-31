@@ -29,6 +29,7 @@ from policy import (
     select,
     validated,
     without_conflicts,
+    without_lock_template,
 )
 
 Runner = Callable[..., bytes]
@@ -429,7 +430,7 @@ class Sync:
                 str(target.relative_to(self.repo)),
             ]
         )
-        data, skipped = select(self.export())
+        data, skipped = select(without_lock_template(self.export()))
         require(bool(data), "No eligible preferences; repository file left unchanged")
         changes = difference(policy.defaults, data)
         self.validate(merge(policy.defaults, changes))
@@ -473,7 +474,7 @@ class Sync:
         if policy is None:
             return None
 
-        live, _ = select(self.export())
+        live, _ = select(without_lock_template(self.export()))
         changed = sorted(
             name
             for name in set(live) | set(policy.wanted)

@@ -220,6 +220,91 @@ class SyncTests(Fixture):
             ):
                 self.assertEqual(sync.main(), status)
 
+    def session_lock_template(self):
+        """What Noctalia exports for the template that session-lock declares."""
+        return {
+            "nix-config-session-lock": {
+                "input_path": "/nix/store/fixture-theme.template",
+                "output_path": "$XDG_STATE_HOME/nix-config/session-lock-theme",
+            }
+        }
+
+    def test_check_accepts_the_template_that_follows_the_theme(self):
+        self.exported = {
+            "theme": {
+                "mode": "dark",
+                "templates": {"user": self.session_lock_template()},
+            }
+        }
+        self.assertTrue(self.instance.check())
+
+        # Each choice of a person in the same section still counts.
+        for change in (
+            {"mode": "light"},
+            {"source": "wallpaper"},
+            {"wallpaper_scheme": "m3-vibrant"},
+            {"source": "builtin", "builtin": "Nord"},
+            {"templates": {"user": {"mine": {"enabled": True}}}},
+            {"templates": {"user": {"nix-config-session-lock": {"enabled": False}}}},
+        ):
+            with self.subTest(change):
+                before = self.exported
+                self.exported = sync.merge(before, {"theme": change})
+                self.assertFalse(self.instance.check())
+                self.exported = before
+
+        self.exported["bar"] = {"position": "left"}
+        self.assertFalse(self.instance.check())
+
+    def test_capture_leaves_out_the_template_that_follows_the_theme(self):
+        self.exported = {
+            "theme": {
+                "mode": "light",
+                "templates": {
+                    "user": sync.merge(
+                        self.session_lock_template(),
+                        {
+                            "nix-config-session-lock": {"enabled": False},
+                            "mine": {"enabled": True},
+                        },
+                    )
+                },
+            }
+        }
+        self.instance.capture()
+        self.assertEqual(
+            sync.parse(self.target.read_bytes()),
+            {
+                "theme": {
+                    "mode": "light",
+                    "templates": {
+                        "user": {
+                            "nix-config-session-lock": {"enabled": False},
+                            "mine": {"enabled": True},
+                        }
+                    },
+                }
+            },
+        )
+
+    def test_a_snapshot_with_an_old_template_needs_a_new_capture(self):
+        old = {"nix-config-session-lock": {"input_path": "/nix/store/old.template"}}
+        self.target.write_bytes(
+            sync.encode({"theme": {"mode": "dark", "templates": {"user": old}}})
+        )
+        self.exported = {
+            "theme": {
+                "mode": "dark",
+                "templates": {"user": self.session_lock_template()},
+            }
+        }
+        self.assertFalse(self.instance.check())
+        self.instance.capture()
+        self.assertEqual(
+            sync.parse(self.target.read_bytes()), {"theme": {"mode": "dark"}}
+        )
+        self.assertTrue(self.instance.check())
+
     def test_baseline_only_check_reports_drift_and_capture_requires_selection(self):
         self.selected = None
         self.defaults.write_text('[theme]\nmode="dark"\n')

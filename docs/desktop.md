@@ -375,7 +375,7 @@ Capture does these steps:
 
 Validation warnings stop capture. Capture does not stage, commit or push. Before you commit, examine labels and paths for personal information.
 
-`noctalia-config capture --check` compares live preferences with the merged declaration. It reports changed sections without values. Exit 3 means drift. `forma checkhealth` runs this comparison for managed preferences, including homes that use defaults alone.
+`noctalia-config capture --check` compares live preferences with the merged declaration. It reports changed sections without values. Exit 3 means drift. Capture and the comparison leave out the two paths of the theme template of the session lock, because Forma declares them. Its colors follow the wallpaper without a warning. Each other change of the theme still counts, such as another palette or a disabled template. `forma checkhealth` runs this comparison for managed preferences, including homes that use defaults alone.
 
 ### Deploy Noctalia preferences
 
