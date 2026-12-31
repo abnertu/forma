@@ -42,7 +42,7 @@
     };
 
     nix-adapter = {
-      url = "github:abnertu/nix-adapter?ref=v0.10.1";
+      url = "github:abnertu/nix-adapter?ref=v0.10.2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
