@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.36.0 (2026-12-31)
+
+### Features
+
+- **boot**: Add a GRUB password that keeps the boot unattended
+- **system**: Let the engine own the systemd settings and the time zone (breaking)
+- **engine**: Start a renamed packet filter before the old one stops
+- Follow main without a release (breaking)
+- **plan**: Show only the changes and the totals
+- **home**: Hide the progress lines of a successful home activation
+- **checkhealth**: Evaluate the checkout once
+- **progress**: Show running tasks with the block of Forma
+- **checkhealth**: Show the running check
+- **checkhealth**: End with the mascot in the state of the machine
+
+### Fixes
+
+- **completions**: Offer the system generations for rollback
+- **deps**: Adopt nix-adapter 0.10.2 with a faster path check
+- **winboat**: Stop when the template names another Dockur image
+- **winboat**: Apply each patch without fuzz
+- **arch**: Reload systemd for a drop-in in environment.etc
+- **engine**: Restart a withdrawn unit that keeps running
+- **winboat**: Mount the setup script from a stable path
+- **gitlab-runner**: Show the warnings of a successful controller
+- **iso**: Lock a new machine to the Forma commit of its launcher
+- **install**: Refuse --forma-input for a flake that names another input
+- **upgrade**: Say that a pinned Forma does not move
+- **upgrade**: Use the newest day that the Arch Linux Archive holds
+- **plan**: Print nothing for a group without resources
+- **switch**: Announce the system language only after a change
+- **ci**: Lock the newest day that the Arch Linux Archive holds
+- **iso**: Repeat a stalled archive download of the base installation
+- **noctalia**: Accept the theme template of the session lock
+- **noctalia**: Deploy with the theme of the session lock
+- **deps**: Adopt the newest runnerctl, herdr-compose, Orbit and skills
+
+### Refactoring
+
+- **ai**: Drop the unreachable skill selection error
+- **winboat**: Keep the recipe of nixpkgs unchanged
+- **ai**: Remove the benchmark and probe tools (breaking)
+- **arch**: Drop the systemUnits option that only a check read
+- **switch**: Split arch-switch into modules
+- Move the persistent host names to nix-config (breaking)
+- Rename the project to Forma (breaking)
+- **engine**: Take the engine from host-engine (breaking)
+- **output**: Take the result lines and the color decision from host-engine
+- **output**: Hold the terminal test of Bash in one file
+- **cli**: Take the styles and the color decision from host-engine
+
+### Documentation
+
+- **development**: Name the source gate and the second download try
+- **agents**: Move instructions out of prose and give two sections their reason
+- Use one description and common words
+- Link the option tables to the reference and state the license
+- State what the code does, in common words
+- **readme**: Show the mascot of Forma
+- **demo**: Record one story, declare and then withdraw
+- Show one recording and drop the desktop preview
+- **demo**: Record the exact color of the running task
+- **demo**: Show the declaration, its deployment and its withdrawal
+- State how a Python test starts and reads its inputs
+
 ## 0.35.0 (2026-12-30)
 
 ### Features
