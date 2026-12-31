@@ -619,8 +619,18 @@ def install(guest, port, revision, public, snapshot):
         f"printf '%s\\n' {shlex.quote(serial)} > /mnt/etc/default/grub.d/10-fixture-serial.cfg && "
         "printf '%s\\n' 'Defaults:fixture verifypw=never' '%wheel ALL=(ALL:ALL) NOPASSWD: ALL' "
         "> /mnt/etc/sudoers.d/99-fixture && "
-        "arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg && umount -R /mnt"
+        "arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg"
     )
+    if revision:
+        # The machine declares this file; the test keeps no hash in the repository.
+        script = (
+            "umask 077 && install -d /etc/nacre-fixture && "
+            f"printf '%s\\n' {PASSWORD} {PASSWORD} | grub-mkpasswd-pbkdf2 | "
+            "awk '/grub.pbkdf2/ { print $NF }' > /etc/nacre-fixture/grub-password"
+        )
+        guest.shell(f"arch-chroot /mnt sh -c {shlex.quote(script)}")
+
+    guest.shell("umount -R /mnt")
     guest.send("poweroff")
     guest.process.wait(timeout=120)
 
@@ -970,6 +980,11 @@ def verify_reboot(guest, revision):
     if revision:
         guest.shell(
             'test "$(tr " " "\\n" < /proc/cmdline | grep -Fxc nacre_fixture=restored)" = 1'
+        )
+        # This boot passed a protected menu without input.
+        guest.shell(
+            "test \"$(sudo grep -c '^password_pbkdf2 root ' /boot/grub/grub.cfg)\" = 1 && "
+            'test "$(sudo stat -c %a /boot/grub/grub.cfg)" = 600'
         )
         guest.shell(
             "lsblk --noheadings --raw --output PTUUID,PARTUUID /dev/vda | cmp - ~/.local/state/nix-config/fixture-partitions"

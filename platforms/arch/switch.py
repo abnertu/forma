@@ -55,6 +55,7 @@ CORE_KINDS = (
     "patchedpackage",
     "aurbuild",
     "unit",
+    "grub-password",
 )
 # `nacre switch` offers `nacre upgrade system` on this status (lib/cli upgrade.py).
 MISSING_PACKAGES = 3

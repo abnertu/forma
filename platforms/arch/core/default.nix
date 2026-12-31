@@ -13,6 +13,7 @@ let
   deploymentUser = config.users.users.${username};
   inherit (config.hardware) initramfs;
   grubKernelParams = config.boot.grub.kernelParams;
+  grubPassword = config.boot.grub.password;
   nixSettings = config.nix.deployedSettings;
   files = ../files;
   read = name: builtins.readFile (files + "/${name}");
@@ -20,6 +21,7 @@ let
   grub = import ./grub.nix {
     inherit lib;
     parameters = grubKernelParams;
+    password = grubPassword;
   };
   repository =
     if arch.lizardbyte == [ ] then
@@ -65,7 +67,7 @@ let
   };
   manifest = {
     user = username;
-    etc = arch.etc ++ lib.optional (grubKernelParams != [ ]) grub;
+    etc = arch.etc ++ grub.entries;
     inherit repository;
     inherit (arch) units;
     # Declared native Arch packages, which package withdrawal compares.
@@ -87,6 +89,8 @@ let
     ];
     inherit (config.boot) kernelModules;
     inherit grubKernelParams;
+    # The path only: the hash never enters the store.
+    grubPassword = if grubPassword.hashFile == null then null else grubPassword;
     sysctl = lib.mapAttrs (_: toString) config.boot.kernel.sysctl;
     inherit (config.boot.kernel) sysctlModules;
     inherit (config.security) fileCapabilities;

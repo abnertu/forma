@@ -29,15 +29,11 @@ let
     config = config.programs.ai;
     tailscale = config.services.tailscale.enable;
   };
-  # The drop-ins of the system adapter, and the GRUB drop-in of core.
+  # The drop-ins of the system adapter, and the GRUB drop-ins of core.
   dropins = import ./system/dropins.nix;
   dropinDir = name: "systemd/${name}.conf.d";
   trimDir = "systemd/system/fstrim.timer.d";
-  grubDropin =
-    (import ./core/grub.nix {
-      inherit lib;
-      parameters = [ ];
-    }).name;
+  grubDropins = (import ./core/grub.nix { inherit lib; }).names;
   # A pacman mirror URL: https, one token, with the $repo and $arch variables.
   mirrorUrl =
     types.addCheck types.str (
@@ -67,7 +63,6 @@ let
     (etcName (import ./core/paths.nix).lizardbyte)
     "nix/nix.conf"
     "mkinitcpio.conf"
-    grubDropin
     "passwd"
     "group"
     "shadow"
@@ -82,6 +77,7 @@ let
     "hostname"
     "vconsole.conf"
   ]
+  ++ grubDropins
   ++ map (name: "${dropinDir name}/${dropins.file}") dropins.names
   ++ [
     "${trimDir}/${dropins.file}"
@@ -94,7 +90,7 @@ let
   ]
   # A drop-in for Caddy stays allowed.
   ++ optionals aiScope.proxy [ "systemd/system/caddy.service" ]
-  ++ optionals (config.boot.grub.kernelParams != [ ]) [
+  ++ optionals (config.boot.grub.kernelParams != [ ] || config.boot.grub.password.hashFile != null) [
     "default/grub"
     "default/grub.d/"
   ];

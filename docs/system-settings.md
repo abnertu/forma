@@ -52,6 +52,75 @@ Removal or uninstall removes the drop-in and regenerates the menu from the nativ
 
 If regeneration fails, fix the reported cause and repeat the command. The last valid menu stays in place.
 
+## GRUB password
+
+Without a GRUB password, a person at the keyboard can edit a boot entry and get a root shell.
+`boot.grub.password` closes that path. It is off by default.
+GRUB then asks for a user name and a password before these actions:
+
+- Edit an entry or open the GRUB command line.
+- Start a recovery entry of this system or the firmware setup.
+- Start an entry that Nacre does not generate.
+
+The entries that `os-prober` adds for other systems start without a password. This includes the recovery entries of another Linux system.
+Normal entries, their submenu and the fallback entries start without a password. The machine still boots without a person.
+
+1. Create the directory:
+
+   ```bash
+   sudo install -d -m 700 /etc/nacre
+   ```
+
+2. Create the hash file. This command shows no prompt. Type the new password, press Enter, then repeat both.
+
+   ```bash
+   sudo sh -c 'umask 077; grub-mkpasswd-pbkdf2 | awk "/grub.pbkdf2/ { print \$NF }" > /etc/nacre/grub-password'
+   ```
+
+3. Declare the file:
+
+   ```nix
+   boot.grub.password.hashFile = "/etc/nacre/grub-password";
+   ```
+
+4. Deploy, then reboot one time at the machine.
+5. Verify that the machine starts without a key and that `e` in the menu asks for the user name.
+
+The user name is `root`, unless you set `boot.grub.password.user`. It is no system account.
+GRUB reads the keyboard with the US layout.
+
+- Keep the hash file as a regular file of root with mode `0600` or `0400`. Do not declare it in `environment.etc`: the Nix store is readable by all users.
+- To change the password, write a new hash file and deploy.
+- Nacre makes the menu readable by root only. A FAT boot partition needs the mount options `fmask=0077` and `dmask=0077`.
+- Removal or uninstall removes the password from the menu. The hash file stays.
+
+### Entries of your own
+
+Entries in `/etc/grub.d/40_custom`, `/etc/grub.d/41_custom` and `/boot/grub/custom.cfg` ask for the password. The EFI BootNext entries also ask.
+To start your own entry without a password, add `--unrestricted`:
+
+```bash
+menuentry 'Other system' --unrestricted {
+  chainloader /EFI/other/loader.efi
+}
+```
+
+A default entry that asks for the password stops an unattended boot. So Nacre refuses these settings:
+
+- `GRUB_DEFAULT=saved`, or a default that is not the index, title or ID of a normal entry. Set `GRUB_DEFAULT=0`.
+- An entry before the first Linux entry that has no `--unrestricted`.
+- GRUB users of your own, such as `GRUB_USERS` in the native defaults.
+- A line outside a menu entry, in the menu or in `custom.cfg`, that changes `default` or `superusers`, or reads another file.
+
+Do not select a protected entry with `grub-reboot`. The next boot then waits for the password.
+
+### Limits
+
+- The password does not protect the secrets of the keyring. The login password protects them.
+- The password does not protect the disk. A person can start another medium or remove the disk.
+- Set a firmware password and a fixed boot order to block other media. Nacre cannot set them.
+- Only disk encryption protects the data on a removed disk.
+
 ## SSH remote login
 
 `services.ssh.remote` runs an OpenSSH server for remote login. Arch and NixOS get the same settings:

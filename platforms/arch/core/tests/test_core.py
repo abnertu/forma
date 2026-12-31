@@ -27,6 +27,7 @@ assert spec is not None and spec.loader is not None
 runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
 import accounts  # noqa: E402
+import grubpassword  # noqa: E402
 from engine.group import GroupAdapter  # noqa: E402
 
 GRUB_POLICY = json.loads(Path(sys.argv.pop()).read_text())
@@ -56,6 +57,47 @@ def grub_menu(*entries):
         )
         + "### END /etc/grub.d/10_linux ###\n"
     )
+
+
+# Two synthetic hashes: no password has them.
+GRUB_HASH = f"grub.pbkdf2.sha512.10000.{'A1' * 64}.{'B2' * 64}"
+OTHER_GRUB_HASH = f"grub.pbkdf2.sha512.10000.{'C3' * 64}.{'D4' * 64}"
+
+# What 00_header, 10_linux, 30_uefi-firmware and 31_efi_bootnext of GRUB 2.16
+# write for the users and the access levels.
+GRUB_GENERATOR = r"""
+access() {
+  if [ "${GRUB_UNRESTRICTED_ACCESS_LEVEL:-1}" -le "${1:-0}" ]; then
+    printf '%s' '--unrestricted '
+  fi
+}
+linux() {
+  printf "menuentry 'Arch, %s' --class os \$menuentry_id_option 'gnulinux-%s-fixture' %s{\n" "$1" "$1" "$(access "$2")"
+  printf '\tif [ x$grub_platform = xefi ]; then\n\t\tset gfxpayload=keep\n\tfi\n'
+  printf '  linux /vmlinuz-linux %s\n}\n' "$GRUB_CMDLINE_LINUX $GRUB_CMDLINE_LINUX_DEFAULT"
+}
+echo '### BEGIN /etc/grub.d/00_header ###'
+if [ -n "$GRUB_USERS" ]; then
+  name=$(echo "$GRUB_USERS" | cut -d ';' -f 1)
+  echo "password_pbkdf2 $name $(echo "$GRUB_USERS" | cut -d ';' -f 4-)"
+  echo "set superusers=\"$name\""
+  echo "export superusers"
+fi
+[ "$GRUB_DEFAULT" != saved ] || GRUB_DEFAULT='${saved_entry}'
+printf 'if [ "${next_entry}" ] ; then\n   set default="${next_entry}"\nelse\n   set default="%s"\nfi\n' "${GRUB_DEFAULT:-0}"
+printf 'function savedefault {\n  true\n}\n'
+echo '### END /etc/grub.d/00_header ###'
+echo '### BEGIN /etc/grub.d/10_linux ###'
+linux simple "$GRUB_SIMPLE_ACCESS_LEVEL"
+printf "submenu 'Advanced options' \$menuentry_id_option 'gnulinux-advanced-fixture' %s{\n" "${GRUB_USERS:+--unrestricted }"
+linux linux-advanced "$GRUB_ADVANCED_ACCESS_LEVEL"
+linux linux-recovery "$GRUB_RECOVERY_ACCESS_LEVEL"
+echo '}'
+echo '### END /etc/grub.d/10_linux ###'
+echo 'if [ "$grub_platform" = "efi" ]; then'
+printf "\tmenuentry 'UEFI Firmware Settings' \$menuentry_id_option 'uefi-firmware' %s{\n\t\tfwsetup\n\t}\nfi\n" "$(access "$GRUB_RECOVERY_ACCESS_LEVEL")"
+printf "menuentry 'Other' \$menuentry_id_option 'efi-bootnext-0001' {\n  reboot\n}\n"
+"""
 
 
 def entry(name, text, mode="0644", group="root", adopt=True, unit=None, **options):
@@ -133,6 +175,7 @@ MANIFEST = {
     ],
     "kernelModules": ["br_netfilter"],
     "grubKernelParams": [],
+    "grubPassword": None,
     "sysctl": {"net.ipv4.ip_forward": "1"},
     "sysctlModules": {},
     "fileCapabilities": [
@@ -154,6 +197,8 @@ class Fake(FakeNative):
         self.root = root
         self.fail: tuple[str, ...] | None = None
         self.grub_output: str | None = None
+        # Generate the menu as the native scripts do, with users and submenu.
+        self.grub_native = False
         self.groups = {"wheel"}
         self.units: dict[str, dict[str, bool]] = {}
         # Socket properties: Accept=yes sockets, Triggers= and restart counts.
@@ -379,6 +424,19 @@ class Fake(FakeNative):
         script = "\n".join(path.read_text() for path in sources)
         shell = shutil.which("sh")
         assert shell is not None
+        if self.grub_native:
+            script = script.replace("/etc/nacre/", f"{self.root}/etc/nacre/")
+            result = subprocess.run(
+                [shell, "-c", f"{script}\n{GRUB_GENERATOR}"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if result.returncode == 0:
+                Path(rest[1]).write_text(result.stdout)
+
+            return result.returncode, result.stderr
+
         args = subprocess.check_output(
             [
                 shell,
@@ -2841,6 +2899,398 @@ class GrubTests(Harness):
 
         self.assertEqual(menu.read_bytes(), managed)
         self.assertTrue(self.marker("grub").exists())
+
+
+class GrubPasswordTests(Harness):
+    """The password of the GRUB menu, on a host without declared arguments."""
+
+    def setUp(self):
+        super().setUp()
+        self.native.grub_native = True
+        self.defaults = self.root / "etc/default/grub"
+        self.defaults.parent.mkdir()
+        self.defaults.write_text('GRUB_DEFAULT=0\nGRUB_CMDLINE_LINUX_DEFAULT="quiet"\n')
+        self.menu = self.root / "boot/grub/grub.cfg"
+        self.menu.parent.mkdir()
+        self.native.run("grub-mkconfig", "-o", str(self.menu))
+        self.menu.chmod(0o644)
+        self.original = self.menu.read_bytes()
+        self.hash_file = self.root / "etc/nacre/grub-password"
+        self.hash_file.parent.mkdir(mode=0o700)
+        self.write_hash(GRUB_HASH)
+        self.dropin = self.root / GRUB_POLICY["passwordEntry"]["path"].lstrip("/")
+        self.declare()
+
+    def write_hash(self, value):
+        self.hash_file.write_text(f"{value}\n")
+        self.hash_file.chmod(0o600)
+
+    def declare(self):
+        self.manifest["grubPassword"] = GRUB_POLICY["password"]
+        self.manifest["etc"].append(GRUB_POLICY["passwordEntry"])
+
+    def withdraw(self):
+        self.manifest["grubPassword"] = None
+        self.manifest["etc"].pop()
+
+    def grub_plan(self):
+        return [line for line in self.plan() if "GRUB menu" in line]
+
+    def mode(self):
+        return self.menu.stat().st_mode & 0o777
+
+    def refuses(self, reason):
+        """Both the plan and a deployment stop, and nothing changed."""
+        before = self.snapshot()
+        for run in (self.plan, self.deploy):
+            with self.assertRaisesRegex(Conflict, reason) as caught:
+                run()
+
+            self.assertNotIn("A1A1", str(caught.exception))
+
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.menu.read_bytes(), self.original)
+        self.assertFalse(self.marker("grub").exists())
+
+    def test_grub_password_protects_the_editor_and_keeps_entries_unrestricted(self):
+        # Native levels that would open the recovery entry or close all others.
+        with self.defaults.open("a") as defaults:
+            defaults.write(
+                "GRUB_UNRESTRICTED_ACCESS_LEVEL=0\nGRUB_RECOVERY_ACCESS_LEVEL=1\n"
+            )
+
+        self.assertTrue(self.grub_plan())
+        self.deploy()
+        menu = self.menu.read_text()
+        self.assertIn(f"password_pbkdf2 owner {GRUB_HASH}\n", menu)
+        self.assertIn('set superusers="owner"\n', menu)
+        opened = {
+            line.split("$menuentry_id_option ")[1].split()[0].strip("'")
+            for line in menu.splitlines()
+            if "--unrestricted" in line
+        }
+        self.assertEqual(
+            opened,
+            {
+                "gnulinux-simple-fixture",
+                "gnulinux-advanced-fixture",
+                "gnulinux-linux-advanced-fixture",
+            },
+        )
+        self.assertEqual(self.mode(), 0o600)
+        self.assertEqual(self.dropin.stat().st_mode & 0o777, 0o644)
+        for path in (self.root / "etc/default", self.root / "var"):
+            for file in path.rglob("*"):
+                if file.is_file():
+                    self.assertNotIn(b"A1A1", file.read_bytes(), str(file))
+
+        self.assertNotIn("A1A1", self.output.getvalue())
+        self.assertNotIn("A1A1", repr(self.native.calls))
+
+    def test_grub_password_refuses_an_unsafe_or_malformed_hash_file(self):
+        target = self.hash_file.with_name("other")
+
+        def link():
+            self.hash_file.rename(target)
+            self.hash_file.symlink_to(target)
+
+        def foreign():
+            # The adapter's user is not the owner of the file.
+            context = patch.object(
+                grubpassword.os, "fstat", lambda _: self.foreign_stat()
+            )
+            self.enterContext(context)
+
+        cases = {
+            "is missing": self.hash_file.unlink,
+            "regular file": link,
+            "0600": lambda: self.hash_file.chmod(0o640),
+            "one line": lambda: self.write_hash(""),
+            "one line ": lambda: self.write_hash(f"{GRUB_HASH}\n{GRUB_HASH}"),
+            "one line  ": lambda: self.write_hash(f"{GRUB_HASH} extra"),
+            "one line   ": lambda: self.write_hash("A1A1" * 2000),
+            "one line    ": lambda: self.write_hash(
+                GRUB_HASH.replace("pbkdf2.sha512", "argon2")
+            ),
+            "owned by root": foreign,
+        }
+        for reason, damage in cases.items():
+            with self.subTest(reason):
+                target.unlink(missing_ok=True)
+                self.hash_file.unlink(missing_ok=True)
+                self.write_hash(GRUB_HASH)
+                damage()
+                self.refuses(f"/etc/nacre/grub-password .*{reason.strip()}")
+
+    def foreign_stat(self):
+        info = list(self.hash_file.stat())
+        info[4] += 1
+
+        return os.stat_result(info)
+
+    def test_grub_password_refuses_a_menu_that_would_wait_for_a_person(self):
+        defaults = self.defaults.read_text()
+        dropin = self.root / "etc/default/grub.d/99-own.cfg"
+        dropin.parent.mkdir()
+        # An unrestricted entry whose index depends on the firmware entry.
+        self.menu.write_text(
+            self.original.decode() + "menuentry 'Open' --unrestricted {\n  true\n}\n"
+        )
+        self.original = self.menu.read_bytes()
+        for value in (
+            "saved",
+            "uefi-firmware",
+            "Other",
+            "'gnulinux-advanced-fixture>gnulinux-linux-recovery-fixture'",
+            "'1>1'",
+            "gone",
+            "4",
+            '"$other"',
+        ):
+            for path in (self.defaults, dropin):
+                with self.subTest(value, path=path.name):
+                    self.defaults.write_text(defaults)
+                    path.write_text(f"{defaults}GRUB_DEFAULT={value}\n")
+                    self.refuses("GRUB_DEFAULT")
+                    dropin.unlink(missing_ok=True)
+
+        for line, reason in {
+            "GRUB_USERS='other;0;plain;open'": "GRUB_USERS",
+            "GRUB_SIMPLE_ACCESS_LEVEL=0": "GRUB_SIMPLE_ACCESS_LEVEL",
+        }.items():
+            with self.subTest(line):
+                last = dropin.with_name("zz-own.cfg")
+                last.write_text(f"{line}\n")
+                self.refuses(reason)
+                last.unlink()
+
+        # The regeneration replaces an old default of the menu.
+        self.defaults.write_text(
+            f"{defaults}GRUB_DEFAULT='gnulinux-advanced-fixture>gnulinux-linux-advanced-fixture'\n"
+        )
+        self.menu.write_text(
+            self.original.decode().replace('default="0"', 'default="gone"')
+        )
+        self.deploy()
+
+    def test_grub_password_refuses_own_lines_that_change_the_boot(self):
+        custom = self.root / "boot/grub/custom.cfg"
+        menu = self.original.decode()
+        own = "menuentry 'Own' {\n  configfile /other.cfg\n}\n"
+        with self.subTest("own first entry"):
+            self.menu.write_text(own + menu)
+            self.original = self.menu.read_bytes()
+            self.refuses("first GRUB entry")
+
+        for line in (
+            "set default=Other",
+            "default=Other",
+            "if true; then set default=Other; fi",
+            'true; set superusers="other"',
+            "unset superusers",
+            "password other open",
+            "true; password other open",
+            "search --set=default --label OTHER",
+            "read default",
+            "eval 'set default=Other'",
+            "source /other.cfg",
+            "legacy_configfile /other.cfg",
+            "syslinux_configfile /other.cfg",
+            "extract_entries_configfile /other.cfg",
+            "extract_entries_source /other.cfg",
+            "normal /other.cfg",
+            "true; menuentry 'Hidden' {\n}",
+        ):
+            for path, name in ((self.menu, "grub.cfg"), (custom, "custom.cfg")):
+                with self.subTest(line, path=name):
+                    text = f"{own}{line}\n"
+                    self.menu.write_text(menu)
+                    path.write_text(menu + text if path == self.menu else text)
+                    self.original = self.menu.read_bytes()
+                    self.refuses(f"{name} .*at boot")
+                    custom.unlink(missing_ok=True)
+
+        self.menu.write_text(
+            menu + "if [ -f  $prefix/custom.cfg ]; then\n"
+            "  source $prefix/custom.cfg\nfi\n"
+        )
+        custom.write_text(own)
+        self.deploy()
+
+    def test_grub_password_keeps_the_last_menu_when_the_candidate_is_open_or_locked(
+        self,
+    ):
+        self.deploy()
+        protected = self.menu.read_text()
+        self.withdraw()
+        self.deploy()
+        self.declare()
+        simple = "'gnulinux-simple-fixture' --unrestricted {"
+        recovery = "'gnulinux-linux-recovery-fixture' {"
+        submenu = "'gnulinux-advanced-fixture' --unrestricted {"
+        password = "declared password"
+        locked = "normal GRUB entry needs a password"
+        for name, (old, new, reason) in {
+            "password": (f"password_pbkdf2 owner {GRUB_HASH}\n", "", password),
+            "other password": (GRUB_HASH, OTHER_GRUB_HASH, password),
+            "second user": (
+                "export superusers\n",
+                "password guest open\n",
+                password,
+            ),
+            "superusers": ('set superusers="owner"\n', "", "declared superusers"),
+            "locked entry": (simple, simple.replace("--unrestricted ", ""), locked),
+            "locked submenu": (
+                submenu,
+                submenu.replace("--unrestricted ", ""),
+                locked,
+            ),
+            "open recovery": (
+                recovery,
+                recovery.replace("{", "--unrestricted {"),
+                "recovery or firmware entry needs no password",
+            ),
+            "restricted default": ('default="0"', 'default="Other"', "GRUB_DEFAULT"),
+        }.items():
+            with self.subTest(name):
+                self.assertIn(old, protected)
+                self.native.grub_output = protected.replace(old, new)
+                with self.assertRaisesRegex(Conflict, reason) as caught:
+                    self.deploy()
+
+                self.assertNotIn("A1A1", str(caught.exception))
+                self.assertEqual(self.menu.read_bytes(), self.original)
+                self.assertTrue(self.marker("grub").exists())
+                # The drop-in is live: a manual grub-mkconfig keeps this mode.
+                self.assertEqual(self.mode(), 0o600)
+
+        self.native.grub_output = None
+        self.deploy()
+        self.assertEqual(self.menu.read_text(), protected)
+
+    def test_grub_password_dropin_stops_a_native_run_that_cannot_protect(self):
+        self.deploy()
+        protected = self.menu.read_bytes()
+        defaults = self.defaults.read_text()
+        cases = {
+            "missing": self.hash_file.unlink,
+            "empty": lambda: self.hash_file.write_text(""),
+            "two words": lambda: self.write_hash(f"{GRUB_HASH} other;0;plain;open"),
+            "saved": lambda: self.defaults.write_text(f"{defaults}GRUB_DEFAULT=saved"),
+        }
+        for name, damage in cases.items():
+            with self.subTest(name):
+                self.write_hash(GRUB_HASH)
+                damage()
+                result = self.native.run(
+                    "grub-mkconfig", "-o", str(self.menu), check=False
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.menu.read_bytes(), protected)
+
+    def test_grub_password_stops_when_the_boot_file_system_shows_the_menu(self):
+        mounts = self.root / "proc/self/mountinfo"
+        mounts.parent.mkdir(parents=True)
+        for number, kind in enumerate(("vfat", "msdos", "exfat")):
+            with self.subTest(kind):
+                mounts.write_text(
+                    "20 1 8:2 / / rw shared:1 - ext4 /dev/sda2 rw\n"
+                    f"21 20 8:1 / /boot rw shared:{number} - {kind} /dev/sda1 rw\n"
+                    "22 20 8:3 / /boot/grubby rw - ext4 /dev/sda3 rw\n"
+                )
+                self.refuses("private")
+
+        # Another file system that ignores the mode shows it after the write.
+        mounts.write_text("20 1 8:2 / / rw - fuseblk /dev/sda2 rw\n")
+        with (
+            patch.object(os, "fchmod", lambda file, _: os.chmod(file, 0o755)),
+            self.assertRaisesRegex(Conflict, "private"),
+        ):
+            self.deploy()
+
+        self.assertFalse(self.dropin.exists())
+
+    def test_grub_password_plan_leaves_the_boot_directory_alone(self):
+        before = self.menu.parent.stat().st_mtime_ns
+        self.assertTrue(self.grub_plan())
+        self.assertEqual(self.menu.parent.stat().st_mtime_ns, before)
+
+    def test_grub_password_makes_the_menu_private_before_its_dropin(self):
+        self.manifest["initramfsImages"] = ["/boot/initramfs-linux.img"]
+        self.native.fail = ("mkinitcpio",)
+        with self.assertRaisesRegex(Conflict, "injected"):
+            self.deploy()
+
+        self.assertTrue(self.dropin.exists())
+        self.assertEqual(self.mode(), 0o600)
+        self.native.fail = None
+        self.withdraw()
+        self.deploy()
+        self.assertEqual(self.mode(), 0o644)
+
+    def test_grub_password_withdraws_and_leaves_the_hash_file(self):
+        def withdraw():
+            self.withdraw()
+            self.assertTrue(self.grub_plan())
+            self.deploy()
+            receipt = self.root / "var/lib/nix-config/arch/receipts/core.json"
+            self.assertNotIn("grub-password", receipt.read_text())
+            self.declare()
+
+        def uninstall():
+            self.hash_file.unlink()
+            core = self.core()
+            core.purge_check()
+            core.purge()
+            self.write_hash(GRUB_HASH)
+
+        for run in (withdraw, uninstall):
+            with self.subTest(run.__name__):
+                self.deploy()
+                run()
+                self.assertFalse(self.dropin.exists())
+                self.assertEqual(self.menu.read_bytes(), self.original)
+                self.assertEqual(self.mode(), 0o644)
+                self.assertEqual(self.hash_file.read_text(), f"{GRUB_HASH}\n")
+
+    def test_grub_password_keeps_the_old_mode_through_an_interrupted_deployment(self):
+        clear = runtime.Core.clear
+
+        def interrupted(core, action):
+            if action == "grub":
+                raise Conflict("interrupted")
+
+            clear(core, action)
+
+        with (
+            patch.object(runtime.Core, "clear", interrupted),
+            self.assertRaisesRegex(Conflict, "interrupted"),
+        ):
+            self.deploy()
+
+        self.deploy()
+        self.withdraw()
+        self.deploy()
+        self.assertEqual(self.mode(), 0o644)
+
+    def test_grub_password_follows_a_changed_hash_file(self):
+        self.deploy()
+        paths = (self.dropin, self.menu)
+        before = [path.stat().st_mtime_ns for path in paths]
+        self.assertEqual(self.grub_plan(), [])
+        self.deploy()
+        self.assertEqual([path.stat().st_mtime_ns for path in paths], before)
+
+        self.write_hash(OTHER_GRUB_HASH)
+        self.assertTrue(self.grub_plan())
+        self.deploy()
+        self.assertIn(OTHER_GRUB_HASH, self.menu.read_text())
+        self.assertNotIn(GRUB_HASH, self.menu.read_text())
+
+        self.menu.chmod(0o644)
+        self.assertTrue(self.grub_plan())
+        self.deploy()
+        self.assertEqual(self.mode(), 0o600)
 
 
 if __name__ == "__main__":

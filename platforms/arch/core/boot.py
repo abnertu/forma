@@ -1,15 +1,29 @@
-"""Converge the initramfs and GRUB arguments."""
+"""Converge the initramfs and the GRUB menu."""
 
 from __future__ import annotations
 
+import os
 import tempfile
 from pathlib import Path
 
 import grub
+import grubpassword
 from engine.receipts import file_key
 from nix_adapter import Conflict, Files
-from schema import Block
+from schema import Block, GrubPassword
 from store import CoreStore
+
+DROPINS = (grub.DROPIN, grubpassword.DROPIN)
+# The mode and owner of the menu before Nacre made it private.
+PASSWORD_RECORD = "grub-password:menu"
+# The permissions of group and others.
+SHARED = 0o077
+# These ignore the mode of a file; only their mount options restrict it.
+FAT = {"vfat", "msdos", "exfat"}
+NOT_PRIVATE = (
+    f"the file system of {grub.MENU} cannot keep the GRUB password private; "
+    "mount it with fmask=0077 and dmask=0077"
+)
 
 
 class Boot(CoreStore):
@@ -30,12 +44,21 @@ class Boot(CoreStore):
             self.clear("initramfs")
             self.actions += 1
 
+    def grub_password(self, purge: bool) -> GrubPassword | None:
+        return None if purge else self.desired["grubPassword"]
+
     def check_grub(self, purge: bool = False) -> None:
-        """Check the native layout, current drop-in owner, and argument agreement."""
+        """Check the native layout, the drop-in owners and the declared policy."""
         parameters = [] if purge else self.desired["grubKernelParams"]
-        key = file_key(grub.DROPIN.removeprefix("/etc/"))
-        record = self.records.get(key)
-        if not (parameters or record or self.pending("grub")):
+        password = self.grub_password(purge)
+        records = [file_key(name.removeprefix("/etc/")) for name in DROPINS]
+        if not (
+            parameters
+            or password
+            or any(key in self.records for key in records)
+            or PASSWORD_RECORD in self.state_records
+            or self.pending("grub")
+        ):
             return
 
         grub.check_layout(self.files)
@@ -43,22 +66,8 @@ class Boot(CoreStore):
             if not self.native.available(command):
                 raise Conflict(f"GRUB policy needs {command}")
 
-        current = self.state(grub.DROPIN)
-        if (
-            record is not None
-            and current is not None
-            and not self.recorded(record, current)
-        ):
-            intent = self.intent()
-            if not (
-                intent
-                and intent["key"] == key
-                and "record" in intent
-                and self.recorded(intent["record"], current)
-            ):
-                raise Conflict(
-                    f"{grub.DROPIN} changed since Nacre wrote it; restore it"
-                )
+        for name in DROPINS:
+            self.check_dropin(name)
 
         grub.check_arguments(self.files, parameters)
         entry = next(
@@ -67,55 +76,174 @@ class Boot(CoreStore):
         )
         if (
             entry is not None
-            and record is not None
+            and file_key(entry["name"]) in self.records
             and not self.pending("grub")
             and self.matches(entry, self.entry_files(entry))
         ):
             grub.check_menu(self.files.path(grub.MENU), parameters)
 
-    def regenerate_grub(self) -> None:
+        if password:
+            self.check_password(password)
+
+    def check_dropin(self, name: str) -> None:
+        """Raise `Conflict` if a recorded drop-in changed since Nacre wrote it."""
+        key = file_key(name.removeprefix("/etc/"))
+        record = self.records.get(key)
+        current = self.state(name)
+        if (
+            record is not None
+            and current is not None
+            and not self.recorded(record, current)
+            and not self.interrupted_write(key, current)
+        ):
+            raise Conflict(f"{name} changed since Nacre wrote it; restore it")
+
+    def check_password(self, password: GrubPassword) -> None:
+        """Refuse a password that would stop an unattended boot, before any change."""
+        grubpassword.read_digest(self.files, password["hashFile"])
+        grubpassword.check_native(self.files)
+        # A private menu shows that the mount options hide the files of FAT.
+        if self.menu_shared() and self.menu_file_system() in FAT:
+            raise Conflict(NOT_PRIVATE)
+
+    def menu_shared(self) -> bool:
+        return bool(self.files.path(grub.MENU).stat().st_mode & SHARED)
+
+    def menu_file_system(self) -> str:
+        """The type of the file system that holds the menu, or empty if unknown."""
+        mounts = self.root / "proc/self/mountinfo"
+        longest = kind = ""
+        for line in mounts.read_text().splitlines() if mounts.is_file() else []:
+            mount, _, source = line.partition(" - ")
+            point = mount.split()[4]
+            # A later mount hides an earlier one at the same place.
+            if Path(grub.MENU).is_relative_to(point) and len(point) >= len(longest):
+                longest, kind = point, source.split()[0]
+
+        return kind
+
+    def protect_menu(self) -> None:
+        """Make the installed menu private before the drop-in can fill it.
+
+        A native grub-mkconfig keeps the mode of the menu. So the drop-in must
+        never exist beside a menu that other users can read.
+        """
+        if not self.desired["grubPassword"]:
+            return
+
+        before = self.state(grub.MENU)
+        if before is None:
+            raise Conflict("the installed GRUB menu changed after preflight")
+
+        content, mode, uid, gid = before
+        if content[0] != "file":
+            raise Conflict("the installed GRUB menu changed after preflight")
+
+        if PASSWORD_RECORD not in self.state_records:
+            self.record_state(
+                PASSWORD_RECORD,
+                {
+                    "kind": "grub-password",
+                    "name": "menu",
+                    "mode": f"{mode:04o}",
+                    "uid": uid,
+                    "gid": gid,
+                },
+            )
+
+        if self.files.write_bytes(grub.MENU, content[1], mode & ~SHARED):
+            self.updates += 1
+            self.result("+", "made private", f" {grub.MENU}")
+
+        if self.menu_shared():
+            raise Conflict(NOT_PRIVATE)
+
+    @staticmethod
+    def protected(menu: str, user: str, digest: str) -> bool:
+        try:
+            grubpassword.check_protection(menu, user, digest)
+        except Conflict:
+            return False
+
+        return True
+
+    def password_stale(self, purge: bool = False) -> bool:
+        """Whether the installed menu differs from the declared password."""
+        password = self.grub_password(purge)
+        if password is None:
+            return PASSWORD_RECORD in self.state_records
+
+        digest = grubpassword.read_digest(self.files, password["hashFile"])
+
+        return self.menu_shared() or not self.protected(
+            self.files.read(grub.MENU), password["user"], digest
+        )
+
+    def regenerate_grub(self, purge: bool = False) -> None:
         """Validate a candidate before changing the installed GRUB menu."""
+        if self.password_stale(purge):
+            self.mark("grub")
+
         if not self.pending("grub"):
             return
 
         grub.check_layout(self.files)
+        password = self.grub_password(purge)
         before = self.state(grub.MENU)
         if before is None or before[0][0] != "file":
             raise Conflict("the installed GRUB menu changed after preflight")
 
-        content, mode, uid, gid = before
+        _, mode, uid, gid = before
         with tempfile.TemporaryDirectory(
             prefix=".nix-config-grub-", dir=self.files.path(grub.MENU).parent
         ) as work:
-            candidate = Path(work) / "grub.cfg"
-            self.run("grub-mkconfig", "-o", str(candidate))
-            if (
-                candidate.is_symlink()
-                or not candidate.is_file()
-                or not candidate.stat().st_size
-            ):
-                raise Conflict("GRUB did not generate a usable menu")
-
-            self.run("grub-script-check", str(candidate))
-            parameters = (
-                self.desired["grubKernelParams"]
-                if self.files.path(grub.DROPIN).is_file()
-                else []
-            )
-            grub.check_menu(candidate, parameters)
+            candidate = self.generate_menu(Path(work), password, purge)
             if self.state(grub.MENU) != before:
                 raise Conflict("the installed GRUB menu changed during generation")
 
-            generated = candidate.read_bytes()
-            if generated != content[1]:
-                Files(self.files.root, (uid, gid)).write_bytes(
-                    grub.MENU, generated, mode
-                )
+            record = self.state_records.get(PASSWORD_RECORD)
+            if record is not None and not password:
+                mode, uid, gid = int(record["mode"], 8), record["uid"], record["gid"]
+
+            owner = self.files.identity[0]
+            if Files(self.files.root, (owner, gid)).write_bytes(
+                grub.MENU, candidate.read_bytes(), mode
+            ):
                 self.updates += 1
                 self.result("+", "updated", f" {grub.MENU}")
 
+            if uid != owner:
+                os.chown(self.files.path(grub.MENU), uid, gid)
+
+        if not password and PASSWORD_RECORD in self.state_records:
+            self.drop_state(PASSWORD_RECORD)
+
         self.clear("grub")
         self.actions += 1
+
+    def generate_menu(
+        self, work: Path, password: GrubPassword | None, purge: bool
+    ) -> Path:
+        """Generate a menu in `work` and check it against the declaration."""
+        candidate = work / "grub.cfg"
+        self.run("grub-mkconfig", "-o", str(candidate))
+        if (
+            candidate.is_symlink()
+            or not candidate.is_file()
+            or not candidate.stat().st_size
+        ):
+            raise Conflict("GRUB did not generate a usable menu")
+
+        self.run("grub-script-check", str(candidate))
+        grub.check_menu(candidate, [] if purge else self.desired["grubKernelParams"])
+        if password:
+            grubpassword.check_protection(
+                candidate.read_text(),
+                password["user"],
+                grubpassword.read_digest(self.files, password["hashFile"]),
+            )
+
+        return candidate
 
     def purge_block(self, block: Block) -> None:
         """Remove a managed block; restart nix-daemon after its block changes."""

@@ -145,6 +145,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
             # lost-receipt host, never a fresh one.
             self.save_receipt()
 
+        self.protect_menu()
         for record in self.withdrawn():
             self.withdraw(record)
 
@@ -218,6 +219,8 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
 
         if self.pending("grub"):
             changes.append(Change("~", "regenerate the GRUB menu (pending)"))
+        elif self.password_stale():
+            changes.append(Change("~", "regenerate the GRUB menu (password)"))
 
         current = set(self.run("id", "-nG", d["user"]).stdout.split())
         changes += [
@@ -316,7 +319,7 @@ class Core(Boot, Repositories, Accounts, Packages, HostState, Extensions):
         for block in self.desired["blocks"]:
             self.purge_block(block)
 
-        self.regenerate_grub()
+        self.regenerate_grub(purge=True)
         if self.pending("units"):
             self.systemd.daemon_reload()
 

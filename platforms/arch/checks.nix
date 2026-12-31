@@ -18,6 +18,7 @@
   ...
 }:
 let
+  inherit (pkgs) lib;
   # The CLI's pending-work reader, for the marker contract of the adapters.
   commonSource = ../../lib/cli/nacre/nacre/common.py;
   llamaSwap = import ../../modules/ai/llama-swap.nix { inherit inputs pkgs; };
@@ -25,13 +26,26 @@ let
     "fbcon=nodefer"
     "udev.log_level=info"
   ];
+  grubPassword = {
+    user = "owner";
+    hashFile = "/etc/nacre/grub-password";
+  };
   grubPolicy = pkgs.writeText "grub-test-policy.json" (
     builtins.toJSON {
       parameters = grubParameters;
-      entry = import ./core/grub.nix {
-        inherit (pkgs) lib;
-        parameters = grubParameters;
-      };
+      entry =
+        lib.head
+          (import ./core/grub.nix {
+            inherit lib;
+            parameters = grubParameters;
+          }).entries;
+      password = grubPassword;
+      passwordEntry =
+        lib.head
+          (import ./core/grub.nix {
+            inherit lib;
+            password = grubPassword;
+          }).entries;
     }
   );
 in
@@ -87,6 +101,7 @@ in
         sys.path.insert(0, "${./.}/core")
         accounts = load("${./.}/core/accounts.py", "accounts")
         grub = load("${./.}/core/grub.py", "grub")
+        grubpassword = load("${./.}/core/grubpassword.py", "grubpassword")
         store = load("${./.}/core/store.py", "store")
         receipts = load("${./.}/core/receipts.py", "receipts")
         sys.path[0] = "${./system}"
@@ -107,7 +122,7 @@ in
             f"arch.etcReserved lacks {path}"
             for path in (
                 store.PACMAN_CONF, receipts.NIX_CONF,
-                accounts.SYSUSERS, grub.DROPIN, system.TRIM_DROPIN, system.VCONSOLE,
+                accounts.SYSUSERS, grub.DROPIN, grubpassword.DROPIN, system.TRIM_DROPIN, system.VCONSOLE,
                 system.LOCALE_GEN, system.LOCALE_CONF, system.LOCALTIME,
                 system.HOSTNAME, *drop,
             )

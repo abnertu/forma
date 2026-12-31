@@ -149,7 +149,7 @@ Uninstall leaves no system generation to roll back to. The core, system and AI r
 - Group memberships, file capabilities, sysctl values and kernel modules that Nacre set. `wheel` stays.
 - The sysusers file of the system accounts. The accounts are disabled. The accounts and groups stay.
 - The repository, the `nix.conf` block and the initramfs block. The boot images are rebuilt.
-- The GRUB kernel argument drop-in. The menu is regenerated from the native defaults.
+- The GRUB drop-ins. The menu is regenerated from the native defaults. The GRUB password file stays.
 - The deployment state under `/var/lib/nix-config/arch`.
 - The system generations under `/nix/var/nix/profiles/nix-config-system`.
 - The packages that Nacre installed, last, in one transaction. A package that another package needs stays as a dependency. The owner of an account's login shell stays.

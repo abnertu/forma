@@ -96,23 +96,39 @@ let
     _: case: lib.any (message: lib.hasInfix case.expect message) (failed [ case.module ])
   ) allCases;
   missing = builtins.attrNames (lib.filterAttrs (_: ok: !ok) results);
+  # The NixOS system of the fixture with one more NixOS module.
+  systemWith =
+    module: nixosModule:
+    ((import ../lib/mk-flake.nix { inherit inputs; }) {
+      modules = [
+        ./fixtures/nixos/configuration.nix
+        ./fixtures/nixos/generation-1.nix
+        module
+      ];
+      nixosModules = [
+        ./fixtures/nixos/hardware.nix
+        nixosModule
+      ];
+    }).nixosConfigurations.nixfixture.config;
+  systemMessages =
+    config: map (check: check.message) (lib.filter (check: !check.assertion) config.assertions);
   # NixOS's own nftables service flushes the Nacre table: the NixOS system refuses it.
-  nftablesMessages =
-    let
-      machine = (import ../lib/mk-flake.nix { inherit inputs; }) {
-        modules = [
-          ./fixtures/nixos/configuration.nix
-          ./fixtures/nixos/generation-1.nix
-        ];
-        nixosModules = [
-          ./fixtures/nixos/hardware.nix
-          { networking.nftables.enable = true; }
-        ];
+  nftablesMessages = systemMessages (systemWith { } { networking.nftables.enable = true; });
+  grubWith =
+    loader:
+    systemWith {
+      boot.grub.password = {
+        user = "owner";
+        hashFile = "/etc/nacre/grub-password";
       };
-    in
-    map (check: check.message) (
-      lib.filter (check: !check.assertion) machine.nixosConfigurations.nixfixture.config.assertions
-    );
+    } { boot.loader.grub = loader; };
+  grubLoader = {
+    enable = lib.mkForce true;
+    devices = [ "nodev" ];
+  };
+  grubProtected = grubWith grubLoader;
+  grubMessages =
+    loader: lib.filter (lib.hasPrefix "boot.grub.password") (systemMessages (grubWith loader));
   # The desktop fixture's Noctalia with the Nacre patch on or off.
   desktopNoctalia =
     patch:
@@ -129,6 +145,16 @@ assert lib.assertMsg (
 ) "desktop.noctalia.patch leaves the NixOS noctalia package unchanged";
 assert lib.assertMsg (lib.any (lib.hasInfix "networking.nftables.enable flushes") nftablesMessages)
   "NixOS accepts networking.nftables.enable";
+assert lib.assertMsg (
+  grubProtected.boot.loader.grub.users.owner.hashedPasswordFile == "/etc/nacre/grub-password"
+  && grubMessages grubLoader == [ ]
+) "NixOS does not take boot.grub.password";
+assert lib.assertMsg (lib.any (lib.hasInfix "needs GRUB;") (
+  grubMessages { }
+)) "NixOS accepts boot.grub.password without GRUB";
+assert lib.assertMsg (lib.any (lib.hasInfix "would wait for the password") (
+  grubMessages (grubLoader // { default = "saved"; })
+)) "NixOS accepts a default that waits for the password";
 assert lib.assertMsg (failed [ ] == [ ]) "the NixOS fixture fails: ${toString (failed [ ])}";
 assert lib.assertMsg (missing == [ ]) "missing NixOS messages: ${toString missing}";
 pkgs.runCommand "nixos-policy" { } "touch $out"

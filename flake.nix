@@ -248,6 +248,7 @@
         };
         arch-home = home.activationPackage;
         nixos-policy = import ./checks/nixos.nix { inherit lib pkgs inputs; };
+        nixos-grub = import ./checks/nixos-grub.nix { inherit pkgs inputs; };
         nixos-system = nixosMachine.nixosConfigurations.nixfixture.config.system.build.toplevel;
         nixos-deployment = nixosMachine.packages.${system}.deployment;
       }

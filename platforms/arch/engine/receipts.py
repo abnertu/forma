@@ -70,7 +70,7 @@ class Receipt(TypedDict):
     # The applied reloadTriggers hash of each unit that has them.
     reloads: dict[str, str]
     # Runtime state that Nacre changed, keyed kind:name: repository, group,
-    # capability, sysctl and module.
+    # capability, sysctl, module and grub-password.
     state: dict[str, dict[str, Any]]
 
 

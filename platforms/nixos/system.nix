@@ -35,6 +35,7 @@ in
     (import ./accounts.nix { inherit checked; })
     (import ./native.nix { inherit checked; })
     (import ./settings.nix { inherit checked hostName; })
+    (import ./grub.nix { inherit checked; })
   ]
   ++ checked.nixos.modules;
   # Nacre's own nftables table is the firewall, as on Arch.

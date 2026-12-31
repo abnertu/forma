@@ -64,6 +64,13 @@ class AurEntry(TypedDict):
     hold: bool
 
 
+class GrubPassword(TypedDict):
+    """The GRUB superuser and the root-only file that holds its hash."""
+
+    user: str
+    hashFile: str
+
+
 class CoreManifest(Resources):
     user: str
     repository: Repository | None
@@ -77,6 +84,7 @@ class CoreManifest(Resources):
     restarts: list[Restart]
     kernelModules: list[str]
     grubKernelParams: list[str]
+    grubPassword: GrubPassword | None
     sysctl: dict[str, str]
     sysctlModules: dict[str, str]
     fileCapabilities: list[FileCapability]

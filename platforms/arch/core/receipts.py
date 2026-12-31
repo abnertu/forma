@@ -26,6 +26,7 @@ KINDS = (
     "patchedpackage",
     "aurbuild",
     "unit",
+    "grub-password",
 )
 GCROOTS = "/nix/var/nix/gcroots/nacre"
 SYSCTL_DIRS = (

@@ -12,6 +12,12 @@ let
     builtins.attrValues (import ../modules)
   );
 
+  # A native file outside the store, named literally in a sourced shell file.
+  hashFile =
+    types.addCheck (types.strMatching "(/[A-Za-z0-9._@+-]+)+") (path: !lib.hasPrefix "/nix/store/" path)
+    // {
+      description = "absolute path outside /nix/store of letters, digits and ._@+-";
+    };
   named = types.strMatching "[a-z][a-z0-9_-]*";
   absolute = types.strMatching "/.*";
   packageName = types.strMatching "[a-z0-9@._+-]+";
@@ -143,6 +149,23 @@ in
       default = [ ];
       example = [ "fbcon=nodefer" ];
       description = "Arguments added to the normal Linux entries of an installed Arch GRUB menu.";
+    };
+    grub.password = {
+      hashFile = mkOption {
+        type = types.nullOr hashFile;
+        default = null;
+        example = "/etc/nacre/grub-password";
+        description = ''
+          Root-only file with the hash that `grub-mkpasswd-pbkdf2` prints. GRUB then asks for the
+          password before it edits an entry, opens its command line or starts a recovery entry.
+          Normal entries boot without a password. Null declares no password.
+        '';
+      };
+      user = mkOption {
+        type = types.strMatching "[a-z][a-z0-9_-]*";
+        default = "root";
+        description = "The user name that GRUB asks for. It is no system account.";
+      };
     };
     kernelModules = mkOption {
       type = types.listOf moduleName;

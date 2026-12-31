@@ -3,6 +3,8 @@
   deployment.username = "fixture";
   hardware.initramfs.images = [ "/boot/initramfs-linux.img" ];
   boot.grub.kernelParams = [ "nacre_fixture=restored" ];
+  # The ISO test writes this file; its reboot must need no password.
+  boot.grub.password.hashFile = "/etc/nacre-fixture/grub-password";
   networking.hotspot.enable = false;
   # The Build Patched Packages workflow builds the patched package.
   desktop.noctalia.patch = false;

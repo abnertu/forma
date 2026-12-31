@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import grub
+import grubpassword
 from engine.etc import FileState
 from engine.receipts import Receipt
 from engine.schema import EtcEntry
@@ -46,7 +47,7 @@ class CoreStore(Units[CoreRequest]):
             )
 
     def before_change(self, path: str) -> None:
-        if path == grub.DROPIN:
+        if path in (grub.DROPIN, grubpassword.DROPIN):
             self.mark("grub")
 
     def nacre_created(self, entry: EtcEntry, current: FileState) -> bool:

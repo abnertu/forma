@@ -138,6 +138,23 @@ Arguments added to the normal Linux entries of an installed Arch GRUB menu.
   ]
   ```
 
+### `boot.grub.password.hashFile`
+
+Root-only file with the hash that `grub-mkpasswd-pbkdf2` prints. GRUB then asks for the
+password before it edits an entry, opens its command line or starts a recovery entry.
+Normal entries boot without a password. Null declares no password.
+
+- Type: `null or absolute path outside /nix/store of letters, digits and ._@+-`
+- Default: `null`
+- Example: `"/etc/nacre/grub-password"`
+
+### `boot.grub.password.user`
+
+The user name that GRUB asks for. It is no system account.
+
+- Type: `string matching the pattern [a-z][a-z0-9_-]*`
+- Default: `"root"`
+
 ### `boot.kernel.sysctl`
 
 Kernel parameters applied at boot and at runtime. Null withdraws a default.

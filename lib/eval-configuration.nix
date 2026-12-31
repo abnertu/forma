@@ -50,6 +50,7 @@ let
     inherit (cfg.boot) kernelModules;
     sysctl = cfg.boot.kernel.sysctl;
     grubKernelParams = cfg.boot.grub.kernelParams;
+    grubPassword = cfg.boot.grub.password;
     nixSettings = cfg.nix.deployedSettings;
     ai = cfg.ai.resolved;
     inherit (cfg.system) settings;
