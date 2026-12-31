@@ -24,7 +24,7 @@ Validate skips a check that passed before with the same derivation. `scripts/bui
 
 `just check-fast` builds the format, lint, type, interface and reference checks.
 
-`just fmt` formats the files of each language in place. Paths limit the run, as in `just fmt docs lib`. `source-format` and `source-lint` run the same formatters and the linters. `powershell-source` does both for PowerShell, and runs again only after a change to a PowerShell file. `just check-hyprland` covers Lua.
+`just fmt` formats the files of each language in place. Paths limit the run, as in `just fmt docs lib`. `source-format` and `source-lint` run the same formatters and the linters. `powershell-source` does both for PowerShell, and runs again only after a change to a PowerShell file. `source-gate` gives the formatters and the linters six violations, and fails when one passes. `just check-hyprland` covers Lua.
 
 ## Container test
 
@@ -42,7 +42,7 @@ Validate skips a check that passed before with the same derivation. `scripts/bui
 - Nix store integrity.
 
 The test disables hardware and kernel features that the container cannot use. The script seeds the AUR clone of the fixture base in `~/.cache/nacre/aur/clones`, because no AUR server has that base.
-The container uses the pasta network on every host. It gets the flake inputs from the host store, so `nacre install` fetches no flake input. Each deployment stops after 10 minutes and fails with its log.
+The container uses the pasta network on every host. It gets the flake inputs from the host store, so `nacre install` fetches no flake input. Each deployment stops after 10 minutes and fails with its log. Each download gets a second try.
 
 Each step prints its duration. The installation of a new machine prints three durations: the source copy and prerequisites, `nacre install`, and `nacre status` with `nacre changes`. The pacman cache persists in the `nacre-container-pacman` volume, pruned to one version of each package. The AUR sources persist in the `nacre-container-aur-sources` volume, with the sources of the last built commit of each AUR base. The new machine gets a copy of `checks/fixtures/aur.lock`, so the AUR builds use fixed commits. `--keep` keeps the test container and the logs. A failed test keeps its logs and prints their directory. In Actions, Test Deployment Lifecycle uploads them as the `container-test-logs` artifact, also after a cancellation.
 
