@@ -519,6 +519,25 @@ codex_after=$(codex_names) || fail "query failed: the names in $home/.codex"
 [[ $codex_after == "$codex_before" ]] ||
   fail "the Codex probe changed the names in $home/.codex; new: $(comm -13 <(printf '%s\n' "$codex_before") <(printf '%s\n' "$codex_after") | tr '\n' ' ')"
 
+step 'The zsh of Arch completes forma'
+# The login shell is the zsh of Arch. The check forma-completions runs the same
+# tests on the zsh of nixpkgs, which is another version.
+probe '0 1' podman exec "$name" test -x /usr/bin/zsh || fail 'the deployment installed no /usr/bin/zsh'
+podman exec "$name" mkdir /tmp/completions
+for file in test_completions.py zsh-complete.zsh; do
+  podman cp "$source_root/lib/cli/forma/tests/$file" "$name:/tmp/completions/$file"
+done
+forma_bin=$(as_user readlink -f .nix-profile/bin/forma) || fail 'query failed: the forma of the profile'
+home_generation=$(as_user readlink -f .local/state/nix/profiles/home-manager) ||
+  fail 'query failed: the home generation'
+podman exec "$name" /usr/bin/zsh --version
+as_user env PATH=/usr/bin \
+  TEST_INPUTS="{\"forma\": \"${forma_bin%/bin/forma}\", \"homeGeneration\": \"$home_generation\"}" \
+  "$adapter_python" /tmp/completions/test_completions.py >"$work/completions.log" 2>&1 || {
+  show completions.log
+  fail 'the completions of forma fail in the zsh of Arch'
+}
+
 step 'Repeat deployment changes nothing'
 deploy repeat.log || {
   show repeat.log

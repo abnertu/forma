@@ -49,6 +49,7 @@ A test that `just` or a VM starts as a command-line program takes arguments inst
 - An AUR build of a fixture split base at its locked commit, and the removal of its package after withdrawal.
 - A manual `makepkg` download that restarts on a slow local host, and the makepkg agents before deployment, after it and after uninstall.
 - A run of the installed Codex under `--strict-config` against the deployed llama.cpp profile and a fake endpoint.
+- The command completions of `forma` in the zsh of Arch, which is the login shell.
 - A second deployment that changes nothing, and an unchanged plan.
 - A withdrawal generation that removes declared files, a unit, a drop-in and a sysctl value.
 - Uninstall, and a second uninstall that changes nothing.
