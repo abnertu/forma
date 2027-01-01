@@ -29,6 +29,7 @@
     "After you change these rules, audit the repo against them.": "38d243769c8641be",
     "Apply the test rules to CI checks too.": "b698e343c53765c8",
     "Author commits as the user alone.": "a74783b09697fde2",
+    "Build only the parts that the user named.": "291df2426eef795d",
     "Count a missing prerequisite or skipped required coverage as a failure.": "9040796a324463c8",
     "For a non-trivial change, write a commit body that explains why.": "a38de07c8fa25a8d",
     "Generate a reference for options, commands and an API from the code.": "4617b8642b372fc0",
@@ -53,6 +54,7 @@
     "Prefer a specific purpose, such as `deploy-production.yml`, over a vague name, such as `production.yml`.": "9eeefed24f2ee302",
     "Preserve proper nouns and code identifiers when applying case.": "11b86184cfb855db",
     "Propagate command failures.": "01c19d400d0aac96",
+    "Prove a result on the program that the user runs, in its version.": "f0d058301be69392",
     "Push only after the user approves that push.": "e6c2f1dc181a0af4",
     "Record a fact about one place or one failure at its source: a code comment, a test, a commit body, an ADR or an issue.": "51ee091f7f19724c",
     "Reject duplicate checks, source-text assertions, copied inventories and checks that only prove that a command or file exists.": "53461f9709bf7e81",
@@ -72,6 +74,7 @@
     "Validate changes locally.": "6460e1b05b08826e",
     "Write English docs in US English.": "6ab377710327a702",
     "Write a set of full-sentence items, or of more than five items, as a bullet list.": "a8ce5c53bd538640",
+    "Write each part that a review finding or your own idea asks for as a question to the user.": "ae2265474a5615cb",
     "Write no instruction in a lead.": "97546319aba11711",
     "Write only general rules in `AGENTS.md`.": "ea7148d8322421e1"
   }

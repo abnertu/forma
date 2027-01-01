@@ -2,6 +2,11 @@
 
 Forma builds one typed Nix policy into the deployment of an Arch Linux or NixOS machine. Operators run it on their own live machines.
 
+## Scope
+
+- Build only the parts that the user named. A part is a command, an option, a package, a tool or a guide.
+- Write each part that a review finding or your own idea asks for as a question to the user. Do not build it. A project otherwise grows beyond its purpose.
+
 ## Secrets
 
 - Never read or print secrets or mutable application data. Secrets include credentials, private keys, password stores, registration tokens and Noctalia keys.
@@ -218,6 +223,7 @@ One configuration gives the same effect on Arch and NixOS, so each rule below ho
 ## Validation
 
 - Load the `code-quality` skill before you change code.
+- Prove a result on the program that the user runs, in its version. A test with another copy can pass while the program of the user fails.
 - Format changed files with `just fmt <files>`. It covers each language of the repo.
 - `scripts/source_files.py` lists the formatter and the linter of each language. Add a new file type there, or to its list of files without a tool.
 - `scripts/blank-lines.py` is a copy of the file in that skill. Change it there first.
@@ -232,6 +238,8 @@ One configuration gives the same effect on Arch and NixOS, so each rule below ho
   git diff --check
   ```
 
+- Run a heavy Nix build in its own scope with a memory limit: `systemd-run --user --scope -q -p MemoryMax=8G nix …`. A build that runs out of memory otherwise kills the terminal and the agent in it.
+- Run one heavy Nix build at a time.
 - To verify a change against a real machine, build or plan from its machine flake. Use `forma --override-input forma path:<this checkout>`. Never commit that override. These commands build without activation.
 - Keep large files, such as disk images, out of the checkout, also in ignored directories. A `path:` reference copies the whole directory into the Nix store on each change.
 - For deployment or adapter changes, also run `just container-test` when podman is available. It deploys into a disposable container, never into the host.
