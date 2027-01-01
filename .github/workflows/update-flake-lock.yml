@@ -203,7 +203,7 @@ jobs:
         run: |
           pinned=$(nix eval --no-update-lock-file --raw .#checks.x86_64-linux.winboat-package.version)
           # The version suffix in modules/winboat/overlay.nix.
-          pinned=${pinned%%-nacre*}
+          pinned=${pinned%%-forma*}
           newest=$(nix eval --no-update-lock-file --raw --inputs-from . nixpkgs-unstable#winboat.version)
           [[ $newest != "$pinned" ]] || exit 0
           issue=$(python3 scripts/land_update.py "$UPDATE" offer --pinned "$pinned" --release "$newest")

@@ -13,4 +13,4 @@ diff --git a/src/renderer/data/podman.ts b/src/renderer/data/podman.ts
 @@ -21,1 +27,2 @@
 -                LANGUAGE: "English",
 +                LANGUAGE: "English",
-+                NACRE_WINBOAT_TIME_ZONE: windowsTimeZones[hostTimeZone] ?? "",
++                FORMA_WINBOAT_TIME_ZONE: windowsTimeZones[hostTimeZone] ?? "",

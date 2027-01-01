@@ -40,7 +40,7 @@ def render_answer(script, answer, template, selected):
             script,
             str(answer),
         ],
-        env={**os.environ, "NACRE_WINBOAT_TIME_ZONE": selected},
+        env={**os.environ, "FORMA_WINBOAT_TIME_ZONE": selected},
         check=True,
     )
 

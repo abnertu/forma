@@ -28,11 +28,10 @@ let
   withoutMaintainers = meta: removeAttrs meta [ "maintainers" ];
   upstreamVersion = recipe.version;
   # WinBoat pushes its guest server to an existing guest when this version
-  # changes, so the suffix follows the patch of that server. It keeps the old
-  # project name: another suffix pushes the same server again. Change it together
-  # with that patch, and in update-flake-lock.yml.
+  # changes, so the suffix follows the patch of that server.
+  # update-flake-lock.yml cuts the suffix by its text.
   serverPatch = builtins.substring 0 8 (builtins.hashFile "sha256" ./guest-server-clock.patch);
-  version = "${upstreamVersion}-nacre.p${serverPatch}";
+  version = "${upstreamVersion}-forma.p${serverPatch}";
   freerdp = pkgs.freerdp.overrideAttrs (old: {
     # WinBoat has no USB passthrough with Podman, so cameras reach Windows
     # through the [MS-RDPECAM] channel. Its V4L backend needs libv4l.
@@ -104,8 +103,6 @@ let
       ''
         python3 ${./windows-time-zones.py} ${cldrWindowsZones} ${pkgs.tzdata}/share/zoneinfo/tzdata.zi "$out"
       '';
-  # The Compose file of a guest that exists sets the variables of the old project
-  # name, so the patches and the test of the script keep them.
   dockurAnswer =
     pkgs.runCommand "winboat-dockur-answer.sh"
       {

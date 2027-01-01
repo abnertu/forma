@@ -3,7 +3,7 @@ diff --git a/answer.sh b/answer.sh
 +++ b/answer.sh
 @@ -510,1 +510,10 @@
 -  if (( ${#args[@]} > 3 )); then
-+  local time_zone="${NACRE_WINBOAT_TIME_ZONE:-}"
++  local time_zone="${FORMA_WINBOAT_TIME_ZONE:-}"
 +  if [ -n "$time_zone" ]; then
 +    local audit='/u:unattend/u:settings[@pass="auditSystem"]/u:component[@name="Microsoft-Windows-Shell-Setup"]'
 +    args+=(
