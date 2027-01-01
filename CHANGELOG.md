@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.37.0 (2027-01-01)
+
+### Features
+
+- **ai**: Replace the skill `blueprint` with `work` (breaking)
+- **ai**: Leave out seven skills that plan through an issue tracker (breaking)
+
+### Fixes
+
+- **shell**: Complete a command that replaced another one
+- **deps**: Adopt the newest skills
+
+### Refactoring
+
+- **install**: Drop the check for the old project name
+- **winboat**: Name the variables and the version after Forma (breaking)
+
+### Documentation
+
+- **agents**: Take the rules for scope, proof and heavy builds
+
 ## 0.36.0 (2026-12-31)
 
 ### Features
