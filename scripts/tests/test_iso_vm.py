@@ -49,6 +49,10 @@ DIAGNOSIS_LIMIT = 20
 FINISHED = b"FORMA_RESUME_EXIT"
 # One state of a pacman progress bar, with the end of its line.
 PROGRESS_BAR = re.compile(rb"[^\r\n]*\[[#oCc -]*\] +\d+%[^\r\n]*[\r\n]*")
+# One redraw of the running icon of Forma: the turning block, the label and the time.
+RUNNING_ICON = re.compile(
+    rb"[^\r\n]*\xe2\x96[\x99\x9b\x9c\x9f]\x1b\[0m [^\r\n]*[\r\n]*"
+)
 ESCAPE = re.compile(rb"\x1b\[[0-9;?]*[A-Za-z]")
 # Nix's final error after its own retries; its retries print `warning:`.
 DOWNLOAD_ERROR = re.compile(rb"error: unable to download '(https?://[^'\s]+)'")
@@ -79,9 +83,9 @@ def output(*args):
 
 
 def log_tail(transcript):
-    """The end of `transcript` without the progress bars of pacman, which hide the cause."""
+    """The end of `transcript` without the progress of pacman and Forma, which hides the cause."""
     return (
-        PROGRESS_BAR.sub(b"", transcript)[-6000:]
+        RUNNING_ICON.sub(b"", PROGRESS_BAR.sub(b"", transcript))[-6000:]
         .decode(errors="replace")
         .replace(PASSWORD, "[fixture password]")
     )
