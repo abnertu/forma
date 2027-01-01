@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.38.0 (2027-01-01)
+
+### Features
+
+- **overview**: Replace the overview and choose between two layouts (breaking)
+
+### Fixes
+
+- **deps**: Adopt the temporary file names of host-engine
+- **overview**: Leave out windows that Hyprland does not manage
+
 ## 0.37.0 (2027-01-01)
 
 ### Features
