@@ -126,6 +126,7 @@ The flake rebuilds configuration. Deployment creates no backups. Back up irrepla
 | State | Location | Loss consequence |
 | --- | --- | --- |
 | Keyring | `~/.local/share/keyrings/` | Secrets of applications and Git credentials are lost |
+| Keyring, with Cifra | `~/.local/share/cifra/` | Secrets of applications and Git credentials are lost |
 | GPG private keys | `~/.gnupg/` | Password store cannot be decrypted |
 | Password store, with Pass | `~/.password-store/` | Stored passwords are lost |
 | SSH keys | `~/.ssh/` | Keys must be replaced at every authorized service |

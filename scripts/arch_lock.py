@@ -1,8 +1,9 @@
 """Boot the session lock of Forma in a VM with the packages of Arch.
 
-Podman builds the image from checks/arch.json and turns it into a disk. The NixOS
-test driver then runs the script of platforms/arch/tests/session-lock.nix. The
-disk goes into ~/.cache/forma and away at the end, and the image stays.
+Podman builds an image from checks/arch.json for each provider of the secrets, and
+turns it into a disk. The NixOS test driver then runs the script of
+platforms/arch/tests/session-lock.nix. The disks go into ~/.cache/forma and away at
+the end, and the images stay.
 """
 
 import os
@@ -12,10 +13,11 @@ import tempfile
 import time
 from pathlib import Path
 
-from arch_pin import load, mirrorlist
+from arch_pin import Lock, load, mirrorlist
 
 REPO = Path(__file__).resolve().parent.parent
 IMAGE = "localhost/forma-arch-lock"
+PROVIDERS = ("gnome-keyring", "cifra")
 # Seconds for one command. The image takes the longest, about two minutes.
 LIMIT = 600
 # The image of podman is the root of the disk, so the disk keeps each owner. The
@@ -49,6 +51,38 @@ def run(title: str, *command: str | Path, tries: int = 1) -> None:
     print(f"<== {title} ({time.monotonic() - start:.0f}s)", flush=True)
 
 
+def test(provider: str, inputs: Path, work: Path, lock: Lock) -> None:
+    """Boot the machine with this provider of the secrets, and type at its lock."""
+    image = f"{IMAGE}:{provider}"
+    run(
+        f"Build the Arch image with {provider}",
+        *("podman", "build", "--quiet", "--tag", image),
+        *("--build-arg", f"IMAGE={lock['image']}"),
+        *("--build-arg", f"MIRRORLIST={mirrorlist(lock)}"),
+        (inputs / provider / "context").resolve(),
+        tries=2,
+    )
+    disk = work / "disk"
+    disk.mkdir(parents=True)
+    run(
+        f"Make the disk with {provider}",
+        *("podman", "run", "--rm", "--network", "none"),
+        *("--mount", f"type=image,source={image},target=/root-image"),
+        *("--volume", f"{disk}:/out"),
+        *(image, "bash", "-euc", DISK),
+    )
+    # The driver keeps its sockets in XDG_RUNTIME_DIR. It gets no other variable
+    # of the session, so QEMU opens no window there.
+    run(
+        f"Test the session lock with {provider}",
+        *("env", "-i", f"HOME={work}", f"XDG_RUNTIME_DIR={work}"),
+        *(f"PATH={os.environ['PATH']}", f"ARCH_LOCK={disk}"),
+        inputs / "driver/bin/nixos-test-driver",
+        *("--config", inputs / provider / "driver.json"),
+        *("--output_directory", work),
+    )
+
+
 def main() -> None:
     # QEMU would name only its accelerator, after the minutes of the image.
     if not os.access("/dev/kvm", os.R_OK | os.W_OK):
@@ -66,32 +100,8 @@ def main() -> None:
             f"{REPO}#lib.archLock",
             tries=2,
         )
-        run(
-            "Build the Arch image",
-            *("podman", "build", "--quiet", "--tag", IMAGE),
-            *("--build-arg", f"IMAGE={lock['image']}"),
-            *("--build-arg", f"MIRRORLIST={mirrorlist(lock)}"),
-            (inputs / "context").resolve(),
-            tries=2,
-        )
-        disk = work / "disk"
-        disk.mkdir()
-        run(
-            "Make the disk",
-            *("podman", "run", "--rm", "--network", "none"),
-            *("--mount", f"type=image,source={IMAGE},target=/root-image"),
-            *("--volume", f"{disk}:/out"),
-            *(IMAGE, "bash", "-euc", DISK),
-        )
-        # The driver keeps its sockets in XDG_RUNTIME_DIR. It gets no other variable
-        # of the session, so QEMU opens no window there.
-        run(
-            "Test the session lock",
-            *("env", "-i", f"HOME={work}", f"XDG_RUNTIME_DIR={work}"),
-            *(f"PATH={os.environ['PATH']}", f"ARCH_LOCK={disk}"),
-            inputs / "driver/bin/nixos-test-driver",
-            *("--config", inputs / "driver.json", "--output_directory", work),
-        )
+        for provider in PROVIDERS:
+            test(provider, inputs, work / provider, lock)
 
 
 if __name__ == "__main__":

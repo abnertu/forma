@@ -4,6 +4,7 @@ let
   inherit (lib) mkOption types;
   cfg = config.programs.git;
   manager = config.resolvedPackages.git-credential-manager.install or false;
+  provider = config.services.gnomeKeyring.active || config.services.cifra.active;
   # Only the session of the deployment user unlocks a keyring.
   withoutKeyring = if config.programs.pass.enable && manager then "pass" else "none";
 in
@@ -17,9 +18,8 @@ in
           "pass"
           "none"
         ];
-        default =
-          if config.services.gnomeKeyring.active && manager then "secret-service" else withoutKeyring;
-        defaultText = lib.literalMD "`secret-service` with `services.gnomeKeyring` on a desktop, else `pass` with `programs.pass`, else `none`";
+        default = if provider && manager then "secret-service" else withoutKeyring;
+        defaultText = lib.literalMD "`secret-service` with `services.gnomeKeyring` or `services.cifra` on a desktop, else `pass` with `programs.pass`, else `none`";
         description = "Where Git Credential Manager keeps the credentials of Git over HTTPS, in each account with the `dev` profile. `secret-service` is the keyring of the desktop session, and applies to the deployment user; other accounts use Pass or nothing. `none` writes no credential setting.";
       };
       credentialStoreOf = mkOption {

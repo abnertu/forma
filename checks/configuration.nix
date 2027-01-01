@@ -264,6 +264,26 @@ let
         lib.filter (check: !check.assertion) (evaluate [ module ]).config.assertions
       )
     );
+  # Cifra in place of gnome-keyring, with the named package of its flake.
+  cifraModule.services = {
+    cifra.enable = true;
+    gnomeKeyring.enable = false;
+  };
+  cifraFixtures =
+    package:
+    import ./lib.nix {
+      inherit lib;
+      inputs = fixtures.withCifra package;
+    };
+  cifraFailed =
+    package: module:
+    map (check: check.message) (
+      lib.filter (check: !check.assertion)
+        ((cifraFixtures package).evaluate [
+          cifraModule
+          module
+        ]).config.assertions
+    );
   etcFile = text: builtins.toFile "etc-entry" text;
   etcText =
     modules: name:
@@ -1012,6 +1032,21 @@ assert
     packages.hyprlock.enable = false;
     desktop.sessionLock.enable = true;
   } == [ "packages.hyprlock withdraws hyprlock, which session-lock requires" ];
+# modules/cifra: one provider of the secrets, which only the session lock opens.
+assert cifraFailed "fixture" { } == [ ];
+assert
+  cifraFailed "fixture" { services.gnomeKeyring.enable = lib.mkForce true; } == [
+    "services.cifra.enable needs services.gnomeKeyring.enable = false"
+  ];
+assert
+  cifraFailed "fixture" { desktop.sessionLock.enable = false; } == [
+    "services.cifra.enable needs desktop.sessionLock.enable, because only the session lock opens its keyring"
+  ];
+assert cifraFailed "fixture" { desktop.enable = false; } == [ ];
+assert
+  cifraFailed "guarded" { } == [
+    "services.cifra.enable needs a package of Cifra with user units, and ${inputs.cifra.packages.x86_64-linux.guarded.name} has none"
+  ];
 # modules/neovim/home.nix: the configuration source.
 assert plainAndDefault (c: c.xdg.configFile."nvim".source) (v: {
   xdg.configFile."nvim".source = v;
@@ -1079,8 +1114,39 @@ assert
     programs.git.credentialStore = "secret-service";
     services.gnomeKeyring.enable = false;
   } == [
-    "programs.git.credentialStore = \"secret-service\" needs desktop.enable and services.gnomeKeyring.enable"
+    "programs.git.credentialStore = \"secret-service\" needs desktop.enable, and services.gnomeKeyring.enable or services.cifra.enable"
   ];
+# modules/cifra: only the deployment user has Cifra and its store of Git.
+assert
+  let
+    home =
+      name:
+      ((cifraFixtures "fixture").home [
+        cifraModule
+        {
+          users.users.second = fixtures.login {
+            homeDirectory = "/home/second";
+            profiles = [ "dev" ];
+          };
+        }
+      ] name).config;
+    namesOf =
+      name:
+      lib.filter (
+        file:
+        lib.any (part: lib.hasInfix part file) [
+          "cifra"
+          "dbus-1"
+          "gnome-keyring"
+        ]
+      ) (lib.attrNames (home name).home.file);
+    storeOf = name: (home name).programs.git.settings.credential.credentialStore or null;
+  in
+  namesOf "fixture" != [ ]
+  && storeOf "fixture" == "secretservice"
+  && namesOf "second" == [ ]
+  && !(lib.any (package: lib.hasPrefix "cifra" (lib.getName package)) (home "second").home.packages)
+  && storeOf "second" == null;
 # modules/zen-browser: one file holds the policies of Zen's package, of Forma
 # and of the machine, because Zen reads only one.
 assert

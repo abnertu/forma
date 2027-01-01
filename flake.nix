@@ -51,6 +51,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.host-engine.follows = "host-engine";
     };
+
+    # It keeps its own nixpkgs, with which its gates run.
+    cifra.url = "github:abnertu/cifra";
   };
 
   outputs =
@@ -72,7 +75,8 @@
       home = machine.homeConfigurations."fixture@fixture";
       forma = import ./lib/cli/forma { inherit lib pkgs hostEngine; };
       # `name: { file, inputs, ... }:` the check of one Python test file.
-      pythonTest = (import ./checks/lib.nix { inherit inputs lib; }).pythonTest pkgs;
+      fixtures = import ./checks/lib.nix { inherit inputs lib; };
+      pythonTest = fixtures.pythonTest pkgs;
       runnerFixture = import ./modules/gitlab-runner/tests/integration.nix {
         inherit
           inputs
@@ -185,6 +189,7 @@
         nixos-desktop = import ./platforms/nixos/tests/desktop.nix { inherit inputs pkgs; };
         nixos-session-lock = sessionLock.start;
         nixos-session-keyring = sessionLock.keyring;
+        nixos-session-cifra = sessionLock.cifra;
         nixos-session-recovery = sessionLock.recovery;
         nixos-session-idle = sessionLock.idle;
       };
@@ -330,8 +335,16 @@
         guestServerFixture = import ./modules/winboat/tests/guest-server.nix { inherit inputs pkgs; };
         # The image sources, the test driver and its script, which scripts/arch_lock.py runs.
         archLock = import ./platforms/arch/tests/session-lock.nix {
-          inherit lib pkgs;
-          inherit (machine.lib) configuration;
+          inherit lib pkgs machine;
+          cifraMachine = (import ./lib/mk-flake.nix { inputs = fixtures.withCifra "fixture"; }) {
+            modules = [
+              fixture
+              {
+                services.cifra.enable = true;
+                services.gnomeKeyring.enable = false;
+              }
+            ];
+          };
         };
         # What scripts/container-test.sh deploys, built by one Nix process:
         # both generations, the account attributes and the SSH test key.

@@ -1017,6 +1017,40 @@ class FormaTests(unittest.TestCase):
         self.assertIn("no login keyring", finding(locked=""))
         self.assertIn("keepassxc serves", finding(program="keepassxc"))
 
+    def cifra_finding(self, status: int) -> str:
+        """The line `keyring` while `cifra status` ends with this status."""
+        self.script(
+            self.root / "bin/cifra",
+            f'[ "$*" = status ] && exit {status}; exit 99',
+        )
+        service = self.root / "etc/pam.d/passwd"
+        service.parent.mkdir(parents=True, exist_ok=True)
+        service.write_text(
+            "password optional pam_exec.so /nix/store/x/bin/cifra add-password --pam\n"
+        )
+        result = self.run_forma("checkhealth", FORMA_ROOT=str(self.root))
+        (line,) = (
+            line
+            for line in result.stdout.splitlines()
+            if line.split()[1:2] == ["keyring"]
+        )
+
+        return line
+
+    def test_checkhealth_reports_what_cifra_reports(self):
+        socket = self.home / ".config/systemd/user/cifra.socket"
+        socket.parent.mkdir(parents=True, exist_ok=True)
+        socket.symlink_to("/nix/store/x/lib/systemd/user/cifra.socket")
+        self.assertTrue(self.cifra_finding(0).startswith("ok"))
+        for status in (6, 1):
+            with self.subTest(status=status):
+                line = self.cifra_finding(status)
+                self.assertFalse(line.startswith("ok"), line)
+                self.assertIn("cifra status", line)
+
+    def test_checkhealth_leaves_cifra_to_the_account_that_has_it(self):
+        self.assertTrue(self.cifra_finding(1).startswith("ok"))
+
     def test_checkhealth_reports_duplicate_managers(self):
         env = self.packages_fixture() | {"FORMA_ROOT": str(self.root)}
         result = self.run_forma("checkhealth", **env)

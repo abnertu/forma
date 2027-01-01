@@ -1713,7 +1713,7 @@ Whether to enable the Bitwarden extension in Zen Browser, for each account. A us
 Where Git Credential Manager keeps the credentials of Git over HTTPS, in each account with the `dev` profile. `secret-service` is the keyring of the desktop session, and applies to the deployment user; other accounts use Pass or nothing. `none` writes no credential setting.
 
 - Type: `one of "secret-service", "pass", "none"`
-- Default: ``secret-service` with `services.gnomeKeyring` on a desktop, else `pass` with `programs.pass`, else `none``
+- Default: ``secret-service` with `services.gnomeKeyring` or `services.cifra` on a desktop, else `pass` with `programs.pass`, else `none``
 
 ### `programs.pass.enable`
 
@@ -1935,6 +1935,14 @@ Absolute path of the native executable.
 - Default: none
 
 ## `services`
+
+### `services.cifra.enable`
+
+Whether to enable Cifra as the Secret Service of the desktop session of the deployment user.
+
+- Type: `boolean`
+- Default: `false`
+- Example: `true`
 
 ### `services.fstrim.enable`
 

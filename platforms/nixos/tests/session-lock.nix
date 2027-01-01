@@ -5,24 +5,29 @@
 { inputs, pkgs }:
 let
   inherit (inputs.nixpkgs) lib;
-  mkFlake = import ../../../lib/mk-flake.nix { inherit inputs; };
+  fixtures = import ../../../checks/lib.nix { inherit inputs lib; };
   desktop =
     module:
-    mkFlake {
-      modules = [
-        ../../../checks/fixtures/nixos-desktop/configuration.nix
-        module
-        {
-          # As an autostart unit without an order: its enablement would make the
-          # target wait for it.
-          desktop.sessionLock.waitingUnits = [ "waiting.service" ];
-          users.users.fixture.home.systemd.user.services.waiting = {
-            Service.ExecStart = "/run/current-system/sw/bin/sleep infinity";
-            Install.WantedBy = [ "graphical-session.target" ];
-          };
-        }
-      ];
-    };
+    import ../../../lib/mk-flake.nix
+      {
+        # Only the test of Cifra takes its default package.
+        inputs = fixtures.withCifra "fixture";
+      }
+      {
+        modules = [
+          ../../../checks/fixtures/nixos-desktop/configuration.nix
+          module
+          {
+            # As an autostart unit without an order: its enablement would make the
+            # target wait for it.
+            desktop.sessionLock.waitingUnits = [ "waiting.service" ];
+            users.users.fixture.home.systemd.user.services.waiting = {
+              Service.ExecStart = "/run/current-system/sw/bin/sleep infinity";
+              Install.WantedBy = [ "graphical-session.target" ];
+            };
+          }
+        ];
+      };
   # An own look that names a PAM service which refuses each password.
   ownLook =
     (desktop { desktop.sessionLock.configFile = ../../../checks/fixtures/hyprlock.conf; })
@@ -181,6 +186,22 @@ in
         assert_open()
         assert user("secret-tool lookup test one") == "synthetic"
   '';
+  # The package `fixture` of Cifra, in place of gnome-keyring.
+  cifra =
+    test "nixos-session-cifra"
+      {
+        services.cifra.enable = true;
+        services.gnomeKeyring.enable = false;
+        # A store that the restart empties has no profile of the account.
+        nixos.modules = [ { virtualisation.writableStoreUseTmpfs = false; } ];
+      }
+      (
+        import ../../../modules/cifra/tests/vm.nix
+        + ''
+          machine.wait_for_unit("multi-user.target")
+          check_cifra()
+        ''
+      );
   recovery = test "nixos-session-recovery" { } ''
     machine.wait_for_unit("multi-user.target")
     wait_for_lock()

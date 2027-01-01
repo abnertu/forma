@@ -16,6 +16,7 @@ let
   inherit (config.desktop.paths) bin;
   sunshine = config.programs.sunshine;
   keyring = config.services.gnomeKeyring;
+  inherit (config.services) cifra;
   colorOptions = options.desktop.sessionLock.appearance.colors;
   nixos = config.deployment.platform == "nixos";
   enabledByDefault = description: lib.mkEnableOption description // { default = true; };
@@ -185,7 +186,7 @@ in
         "pam.d/nix-config-session-lock".text = baseline ''
           #%PAM-1.0
           auth     requisite  pam_unix.so
-          ${lib.optionalString keyring.active keyringLines}
+          ${lib.optionalString keyring.active keyringLines}${lib.optionalString cifra.active cifra.pamLock}
           account  required   pam_unix.so
         '';
         "nix-config/session-start" = {

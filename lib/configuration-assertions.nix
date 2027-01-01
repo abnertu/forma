@@ -14,6 +14,7 @@ let
   );
   inherit (config) deployment;
   inherit (config.programs.git) credentialStore;
+  inherit (config.services) cifra;
   user = users.${deployment.username} or null;
   homes = map (value: value.homeDirectory) (builtins.attrValues users);
   etcNames = builtins.attrNames (lib.filterAttrs (_: entry: entry.enable) config.environment.etc);
@@ -374,8 +375,23 @@ in
         message = "initramfs images must stay under /boot";
       }
       {
-        assertion = credentialStore != "secret-service" || config.services.gnomeKeyring.active;
-        message = "programs.git.credentialStore = \"secret-service\" needs desktop.enable and services.gnomeKeyring.enable";
+        assertion = !cifra.active || !config.services.gnomeKeyring.enable;
+        message = "services.cifra.enable needs services.gnomeKeyring.enable = false";
+      }
+      {
+        assertion = !cifra.active || config.desktop.sessionLock.active;
+        message = "services.cifra.enable needs desktop.sessionLock.enable, because only the session lock opens its keyring";
+      }
+      {
+        # An attribute of the derivation: a look into the package would build it
+        # during the evaluation.
+        assertion = !cifra.active || cifra.package ? socket;
+        message = "services.cifra.enable needs a package of Cifra with user units, and ${cifra.package.name} has none";
+      }
+      {
+        assertion =
+          credentialStore != "secret-service" || config.services.gnomeKeyring.active || cifra.active;
+        message = "programs.git.credentialStore = \"secret-service\" needs desktop.enable, and services.gnomeKeyring.enable or services.cifra.enable";
       }
       {
         assertion = credentialStore != "pass" || config.programs.pass.enable;

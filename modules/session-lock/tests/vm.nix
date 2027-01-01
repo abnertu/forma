@@ -78,8 +78,14 @@
           wait_for_lock()
 
 
-      def unlock():
-          machine.send_chars("synthetic\n")
+      def wait_for_refusal():
+          refused = "journalctl -b | grep -q 'nix-config-session-lock:auth): authentication failure'"
+          machine.wait_until_succeeds(refused, timeout=30)
+          assert_locked()
+
+
+      def unlock(password="synthetic"):
+          machine.send_chars(f"{password}\n")
           machine.wait_until_fails(f"pgrep -u fixture -f '{LOCKER}'", timeout=30)
 
 

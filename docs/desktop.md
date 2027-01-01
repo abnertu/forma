@@ -119,6 +119,25 @@ gnome-keyring keeps the secrets of the applications and the Git credentials. The
 
 `forma checkhealth` reports a locked keyring and another Secret Service. If the keyring has an old password, install Seahorse and change the password of the `Login` keyring to your login password. If you do not know the old password, its secrets are lost. Then move `~/.local/share/keyrings` away and restart the session.
 
+### Cifra
+
+[Cifra](https://github.com/abnertu/cifra) can serve the secrets in place of gnome-keyring:
+
+```nix
+services.cifra.enable = true;
+services.gnomeKeyring.enable = false;
+```
+
+The present release of Cifra refuses the session of a user, so this configuration does not evaluate yet.
+
+- The provider changes with the next start of the machine. Restart the machine after you change the provider.
+- Cifra needs the [session lock](#session-lock), because only the password of the lock opens its keyring.
+- Only the deployment user gets Cifra. For another user, `passwd` works, and prints a message about the keyring that this user can ignore.
+- Cifra starts with an empty keyring. Its guide tells how to [import and export secrets](https://github.com/abnertu/cifra/blob/main/docs/move-passwords.md).
+- The package `gnome-keyring` can stay installed on Arch. Forma keeps its daemon from starting.
+
+`cifra status` shows the state of the keyring, and `forma checkhealth` reports a state that needs you. If the status shows `stale password`, run `cifra repair-password`.
+
 ### Patched gnome-keyring
 
 gnome-keyring can abort when a program calls it for the first time. The keyring then stays locked until you lock and unlock the session. Until upstream fixes this, Forma has a patch, which is off by default:

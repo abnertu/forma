@@ -11,6 +11,10 @@
     home = [ { always = ./ai/home.nix; } ];
   };
   bluetooth.module = ./bluetooth/module.nix;
+  cifra = {
+    module = ./cifra/module.nix;
+    home = [ { always = ./cifra/home.nix; } ];
+  };
   desktop.module = ./desktop/module.nix;
   firewall.module = ./firewall/module.nix;
   fcitx5.home = [ { always = ./fcitx5/home.nix; } ];

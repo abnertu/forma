@@ -406,13 +406,31 @@ def check_lock(_: Checkout) -> Finding:
     return Finding(problem, "the session starts locked")
 
 
+def check_cifra() -> Finding:
+    """Whether Cifra needs a person. Its exit status tells, so Forma knows no state."""
+    # The PAM file belongs to all accounts, and the units to one.
+    if not (config_home() / "systemd/user/cifra.socket").is_symlink():
+        return Finding(None, "the keyring is for another account")
+
+    fine = query("cifra", "status") is not None
+
+    return Finding(
+        None if fine else "Cifra does not run or needs a person; run cifra status",
+        "Cifra serves the secrets",
+    )
+
+
 def check_keyring(_: Checkout) -> Finding:
-    """Whether gnome-keyring serves the secrets, and its login keyring is open.
+    """Whether the declared provider serves the secrets, and its keyring is open.
 
     Only the state is read, never an item or its label.
     """
     service = ROOT / "etc/pam.d/passwd"
-    if not service.exists() or "pam_gnome_keyring" not in service.read_text():
+    stack = service.read_text() if service.exists() else ""
+    if "cifra" in stack:
+        return check_cifra()
+
+    if "pam_gnome_keyring" not in stack:
         return Finding(None, "the keyring is off")
 
     # The question starts no service, in contrast to one to the name itself.
