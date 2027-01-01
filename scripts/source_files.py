@@ -312,6 +312,7 @@ WITHOUT_TOOL = (
     "*.tape",
     "*.template",
     "*.gif",
+    "*.png",
     "docs/assets/mascot.svg",
     "checks/container/blob.bin",
     "checks/fixtures/runner-public/*.crt",

@@ -57,6 +57,8 @@ SUPER + A opens and closes the overview of all workspaces and their windows. `de
 - `grid`, the default, shows each workspace in a cell.
 - `list` shows the workspaces one above the other, and the picked one large beside them.
 
+![The grid: five workspaces with their windows, a free one, and the key hints](assets/overview.png)
+
 Arrows move a pick, and the workspace on the screen stays. In both layouts:
 
 | Act | Result |

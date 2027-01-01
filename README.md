@@ -34,6 +34,8 @@ The `minimal`, `runner` and `workstation` roles give the baselines. NixOS runs t
 
 The `workstation` role adds a desktop: Hyprland with the Noctalia shell.
 
+![The desktop of the workstation role: an editor with a machine policy beside the output of forma checkhealth](docs/assets/desktop.png)
+
 ## Install
 
 Install with this command:
