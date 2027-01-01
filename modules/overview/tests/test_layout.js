@@ -56,7 +56,7 @@ function tape(id, count, x) {
 }
 
 function cellOf(clients, workspaces, id, starts = {}) {
-  const scene = layout.scene(clients, workspaces, monitors);
+  const scene = layout.scene(clients, workspaces, monitors, []);
 
   return layout.grid(screen, scene, scene.ids, starts, 1, 0).cells[id];
 }
@@ -129,11 +129,31 @@ const scene = layout.scene(
   [client("a", 7, [0, 40], [900, 900]), client("b", -98, [0, 40], [900, 900])],
   [workspace(1), workspace(7), workspace(-98)],
   monitors,
+  [],
 );
 assert.deepEqual(Array.from(scene.ids), [1, 7, 8]);
 
+// The resize edge of a RemoteApp window has no foreign toplevel, its window has one.
+const x11 = { xwayland: true, floating: true };
+const remote = layout.scene(
+  [
+    client("edge", 5, [1233, 84], [136, 750], x11),
+    client("app", 5, [1244, 84], [620, 750], x11),
+    client("tiled", 5, [19, 50], [900, 900], { xwayland: true }),
+    client("native", 5, [19, 50], [900, 900], { floating: true }),
+  ],
+  [workspace(5)],
+  monitors,
+  ["app"],
+);
+assert.deepEqual(Array.from(remote.windows, (window) => window.address).sort(), [
+  "app",
+  "native",
+  "tiled",
+]);
+
 // The panel of the list shows the run, and a row shows one screen.
-const wide = layout.scene(eight, [workspace(4)], monitors);
+const wide = layout.scene(eight, [workspace(4)], monitors, []);
 const look = layout.list(screen, wide, wide.ids, { 4: 0 }, 4, 1, 0);
 assert.deepEqual(shown(look.panel), ["c0", "c1", "c2", "c2-low", "c3"]);
 assert.deepEqual(shown(look.cells[4]), ["c2", "c2-low", "c3"]);

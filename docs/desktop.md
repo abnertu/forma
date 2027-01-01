@@ -90,6 +90,7 @@ Limits:
 - A dropped window goes to the right end of a scrolling workspace.
 - The overview opens on the monitor with the focus. It shows the workspaces of all monitors.
 - A window that is off the screen can show its icon or its class instead of a picture.
+- A floating XWayland window without a foreign toplevel does not show. This skips X11 menus and the resize edges of RemoteApp windows.
 
 To open the overview from a script:
 

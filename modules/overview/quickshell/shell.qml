@@ -49,7 +49,9 @@ ShellRoot {
     // runs once after the last one.
     readonly property var toplevels: Hyprland.toplevels.values
     readonly property var answers: [toplevels, Hyprland.workspaces.values, Hyprland.monitors.values].map(list => list.map(item => item.lastIpcObject))
-    property var scene: Layout.scene([], [], [])
+    // The foreign toplevel of a window can come after its data.
+    readonly property var managed: toplevels.filter(toplevel => toplevel.wayland).map(toplevel => toplevel.lastIpcObject.address)
+    property var scene: Layout.scene([], [], [], [])
     // The same windows as toplevels of Quickshell, the lowest one first.
     readonly property var stack: scene.windows.map(item => toplevels.find(toplevel => toplevel.lastIpcObject.address === item.address)).filter(Boolean)
     readonly property var screen: overlay.screen ?? ({
@@ -91,9 +93,10 @@ ShellRoot {
     signal capture(bool all)
 
     onAnswersChanged: Qt.callLater(read)
+    onManagedChanged: Qt.callLater(read)
 
     function read() {
-        scene = Layout.scene(answers[0], answers[1], answers[2]);
+        scene = Layout.scene(answers[0], answers[1], answers[2], managed);
         if (!windowAt(window))
             window = "";
 

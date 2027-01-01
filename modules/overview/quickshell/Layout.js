@@ -38,7 +38,10 @@ function usableBox(monitor) {
 
 // The windows and workspaces that the overview shows, from the objects of
 // `hyprctl -j clients`, `workspaces` and `monitors`. The lowest window is first.
-function scene(clients, workspaces, monitors) {
+// `managed` holds the addresses with a foreign toplevel. Hyprland gives none to
+// an override-redirect X11 window, such as a menu or a resize edge of a
+// RemoteApp window, and lists it as a floating XWayland client.
+function scene(clients, workspaces, monitors, managed) {
   // Quickshell knows a new monitor before it has its data.
   const known = monitors.filter((monitor) => monitor.reserved);
   const boxes = {};
@@ -51,6 +54,7 @@ function scene(clients, workspaces, monitors) {
       (client) =>
         client.mapped &&
         !client.hidden &&
+        (!client.xwayland || !client.floating || managed.includes(client.address)) &&
         client.workspace?.id > 0 &&
         client.size?.[0] > 1 &&
         client.size[1] > 1,
