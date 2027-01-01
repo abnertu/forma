@@ -983,40 +983,6 @@ class FormaTests(unittest.TestCase):
         (getty / "overrides.conf").write_text("[Service]\nUser=another\n")
         self.assertTrue(finding(LOCK="").startswith("ok"))
 
-    def test_checkhealth_reports_a_keyring_that_stays_locked(self):
-        bin_dir = self.root / "bin"
-        self.script(
-            bin_dir / "busctl",
-            'case "$*" in *GetConnectionUnixProcessID*) echo "$OWNER" ;; '
-            '*" Locked") echo "$LOCKED" ;; esac',
-        )
-        self.script(bin_dir / "ps", 'echo "$PROGRAM"')
-        service = self.root / "etc/pam.d/passwd"
-        service.parent.mkdir(parents=True)
-        service.write_text("password optional pam_gnome_keyring.so\n")
-
-        def finding(owner="u 12", locked="b false", program="gnome-keyring-d") -> str:
-            result = self.run_forma(
-                "checkhealth",
-                FORMA_ROOT=str(self.root),
-                OWNER=owner,
-                LOCKED=locked,
-                PROGRAM=program,
-            )
-            (line,) = (
-                line
-                for line in result.stdout.splitlines()
-                if line.split()[1:2] == ["keyring"]
-            )
-
-            return line
-
-        self.assertTrue(finding().startswith("ok"))
-        self.assertTrue(finding(owner="").startswith("ok"))
-        self.assertIn("is locked", finding(locked="b true"))
-        self.assertIn("no login keyring", finding(locked=""))
-        self.assertIn("keepassxc serves", finding(program="keepassxc"))
-
     def cifra_finding(self, status: int) -> str:
         """The line `keyring` while `cifra status` ends with this status."""
         self.script(

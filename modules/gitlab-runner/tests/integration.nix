@@ -60,7 +60,6 @@ let
             // pkgs.lib.optionalAttrs (enable != null) { inherit enable; };
             # The patched builds are not part of the Runner contract.
             desktop.noctalia.patch = false;
-            services.gnomeKeyring.patch = false;
           }
           extra
         ];

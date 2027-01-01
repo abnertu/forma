@@ -1,34 +1,25 @@
 # The session lock on Arch: a VM with the packages of Arch boots the files that
 # Forma deploys, and the NixOS test driver types into the real hyprlock.
-# scripts/arch_lock.py builds the disk and starts the driver. One VM has
-# gnome-keyring, and one has Cifra.
+# scripts/arch_lock.py builds the disk and starts the driver.
 {
   lib,
   pkgs,
   # The fixture machine on Arch.
   machine,
-  # The same one with Cifra.
-  cifraMachine,
 }:
 let
+  etc = lib.listToAttrs (
+    map (entry: lib.nameValuePair entry.name entry) machine.lib.configuration.arch.etc
+  );
   # A name that the configuration no longer holds stops the evaluation.
-  filesOf =
-    from: names:
-    let
-      etc = lib.listToAttrs (
-        map (entry: lib.nameValuePair entry.name entry) from.lib.configuration.arch.etc
-      );
-    in
-    map (name: etc.${name}) (
-      [
-        "nix-config/hyprlock.conf"
-        "nix-config/session-lock"
-        "nix-config/session-start"
-        "pam.d/nix-config-session-lock"
-        "systemd/system/getty@tty1.service.d/overrides.conf"
-      ]
-      ++ names
-    );
+  files = map (name: etc.${name}) [
+    "nix-config/hyprlock.conf"
+    "nix-config/session-lock"
+    "nix-config/session-start"
+    "pam.d/nix-config-session-lock"
+    "pam.d/passwd"
+    "systemd/system/getty@tty1.service.d/overrides.conf"
+  ];
   session = "/usr/local/bin/in-session";
   # The guest side of the test driver, as test-instrumentation.nix of NixOS has it.
   backdoor = pkgs.writeText "backdoor.service" ''
@@ -44,35 +35,10 @@ let
     [Install]
     WantedBy=multi-user.target
   '';
-  containerfile =
-    files: last:
-    pkgs.writeText "Containerfile" ''
-      ARG IMAGE
-      FROM $IMAGE
-      ARG MIRRORLIST
-      RUN printf '%s' "$MIRRORLIST" >/etc/pacman.d/mirrorlist
-      # Its configuration must exist before the kernel package builds the initramfs.
-      RUN pacman -Syu --noconfirm --needed mkinitcpio && \
-        printf '%s\n' 'MODULES=(virtio_pci virtio_blk ext4)' 'HOOKS=(base systemd modconf block)' >/etc/mkinitcpio.conf
-      # The archive can stall. The second try keeps the finished downloads.
-      RUN install() { pacman -S --noconfirm --needed e2fsprogs foot gnome-keyring grim hyprland hyprlock libsecret linux python ttf-dejavu uwsm; }; \
-        install || install && pacman -Scc --noconfirm
-      RUN useradd --create-home --uid 1000 fixture && \
-        echo fixture:synthetic | chpasswd
-      COPY --chmod=0755 in-session ${session}
-      COPY --chmod=0644 backdoor.service /etc/systemd/system/
-      RUN systemctl enable backdoor.service getty@tty1.service && \
-        systemctl set-default multi-user.target
-      COPY --chown=fixture:fixture hyprland.lua /home/fixture/.config/hypr/
-      ${lib.concatMapStrings (entry: ''
-        COPY --chmod=${entry.mode} etc/${entry.name} ${entry.path}
-      '') files}
-      ${last}
-    '';
   # The links of Cifra in the home generation, and the command that it brings.
   cifraHome =
     let
-      home = cifraMachine.homeConfigurations."fixture@fixture".config;
+      home = machine.homeConfigurations."fixture@fixture".config;
       links = lib.filter (
         file:
         lib.any (part: lib.hasInfix part file.target) [
@@ -89,9 +55,29 @@ let
         ln -s '${file.source}' '${file.target}'
       '') links
     );
-  cifraPackage = cifraMachine.lib.configuration.services.cifra.package;
-  # The links and the PAM lines name files in the store of the host.
-  cifraSetup = ''
+  cifraPackage = machine.lib.configuration.services.cifra.package;
+  containerfile = pkgs.writeText "Containerfile" ''
+    ARG IMAGE
+    FROM $IMAGE
+    ARG MIRRORLIST
+    RUN printf '%s' "$MIRRORLIST" >/etc/pacman.d/mirrorlist
+    # Its configuration must exist before the kernel package builds the initramfs.
+    RUN pacman -Syu --noconfirm --needed mkinitcpio && \
+      printf '%s\n' 'MODULES=(virtio_pci virtio_blk ext4)' 'HOOKS=(base systemd modconf block)' >/etc/mkinitcpio.conf
+    # The archive can stall. The second try keeps the finished downloads.
+    RUN install() { pacman -S --noconfirm --needed e2fsprogs foot gnome-keyring grim hyprland hyprlock libsecret linux python ttf-dejavu uwsm; }; \
+      install || install && pacman -Scc --noconfirm
+    RUN useradd --create-home --uid 1000 fixture && \
+      echo fixture:synthetic | chpasswd
+    COPY --chmod=0755 in-session ${session}
+    COPY --chmod=0644 backdoor.service /etc/systemd/system/
+    RUN systemctl enable backdoor.service getty@tty1.service && \
+      systemctl set-default multi-user.target
+    COPY --chown=fixture:fixture hyprland.lua /home/fixture/.config/hypr/
+    ${lib.concatMapStrings (entry: ''
+      COPY --chmod=${entry.mode} etc/${entry.name} ${entry.path}
+    '') files}
+    # The links and the PAM lines name files in the store of the host.
     RUN echo 'nix-store /nix/store 9p trans=virtio,version=9p2000.L,msize=131072,cache=loose,ro 0 0' >/etc/fstab
     RUN ln -s ${cifraPackage}/bin/cifra /usr/local/bin/cifra
     COPY cifra-home.sh /root/
@@ -117,45 +103,14 @@ let
     inherit session;
     terminal = "foot";
   };
-  # The command fails and names each package that is missing.
-  versions = ''
-
-    machine.log(machine.succeed("pacman -Q gnome-keyring hyprland hyprlock linux pam python"))
-  '';
-  keyringScript =
+  script =
     helpers
-    + versions
-    + ''
-
-      KEYRING = "test -s /home/fixture/.local/share/keyrings/login.keyring"
-
-      with subtest("the first session is locked, and a key binding opens nothing"):
-          wait_for_lock()
-          assert_locked()
-
-      with subtest("a wrong password leaves the same locker"):
-          locker = machine.succeed(f"pgrep -u fixture -f '{LOCKER}'")
-          machine.send_chars("wrong\n")
-          wait_for_refusal()
-          assert machine.succeed(f"pgrep -u fixture -f '{LOCKER}'") == locker
-          machine.fail(KEYRING)
-
-      with subtest("a killed locker leaves the session locked, and a new one comes"):
-          kill_until_new_lock(LOCKER)
-          assert_locked()
-
-      with subtest("the right password opens the session and creates the keyring"):
-          unlock()
-          machine.wait_until_succeeds(KEYRING, timeout=10)
-          # Without this, a broken binding would pass the subtests above.
-          open_terminal()
-          machine.wait_until_succeeds(in_session("hyprctl -j clients") + " | grep -q foot", timeout=60)
-    '';
-  cifraScript =
-    helpers
-    + versions
     + import ../../../modules/cifra/tests/vm.nix
     + ''
+
+
+      # The command fails and names each package that is missing.
+      machine.log(machine.succeed("pacman -Q gnome-keyring hyprland hyprlock linux pam python"))
 
 
       def check_provider():
@@ -177,55 +132,50 @@ let
           wait_for_lock()
           check_provider()
 
+      with subtest("a killed locker leaves the session locked, and a new one comes"):
+          kill_until_new_lock(LOCKER)
+          assert_locked()
+
       check_cifra()
+
+      with subtest("a key binding opens its terminal after the unlock"):
+          # Without this, a broken binding would pass assert_locked.
+          open_terminal()
+          machine.wait_until_succeeds(in_session("hyprctl -j clients") + " | grep -q foot", timeout=60)
 
       with subtest("no client starts gnome-keyring after the unlock"):
           check_provider()
     '';
-  contextOf =
-    {
-      files,
-      last ? "",
-      copies ? "",
-    }:
-    pkgs.runCommand "forma-arch-lock-context" { } ''
-      mkdir "$out"
-      cp ${containerfile files last} "$out/Containerfile"
-      cp ${backdoor} "$out/backdoor.service"
-      cp ${pkgs.writeText "in-session" "#!/usr/bin/bash\n${shared.inSession}"} "$out/in-session"
-      cp ${pkgs.writeText "hyprland.lua" ''
-        hl.bind("SUPER + RETURN", hl.dsp.exec_raw("foot"))
-      ''} "$out/hyprland.lua"
-      ${lib.concatMapStrings (entry: ''
-        install -D -m 0644 ${pkgs.writeText "file" entry.text} "$out/etc/${entry.name}"
-      '') files}
-      ${copies}
-    '';
-  driverOf =
-    script:
-    pkgs.writeText "driver.json" (
-      builtins.toJSON {
-        vms.machine = {
-          name = "machine";
-          start_script = start;
-        };
-        containers = { };
-        vlans = [ ];
-        # Less than the limit of arch_lock.py, so that the driver stops QEMU itself.
-        global_timeout = 500;
-        enable_ssh_backdoor = false;
-        test_script = pkgs.writeText "arch-lock-test.py" script;
-      }
-    );
+  context = pkgs.runCommand "forma-arch-lock-context" { } ''
+    mkdir "$out"
+    cp ${containerfile} "$out/Containerfile"
+    cp ${backdoor} "$out/backdoor.service"
+    cp ${cifraHome} "$out/cifra-home.sh"
+    cp ${pkgs.writeText "in-session" "#!/usr/bin/bash\n${shared.inSession}"} "$out/in-session"
+    cp ${pkgs.writeText "hyprland.lua" ''
+      hl.bind("SUPER + RETURN", hl.dsp.exec_raw("foot"))
+    ''} "$out/hyprland.lua"
+    ${lib.concatMapStrings (entry: ''
+      install -D -m 0644 ${pkgs.writeText "file" entry.text} "$out/etc/${entry.name}"
+    '') files}
+  '';
+  driver = pkgs.writeText "driver.json" (
+    builtins.toJSON {
+      vms.machine = {
+        name = "machine";
+        start_script = start;
+      };
+      containers = { };
+      vlans = [ ];
+      # Less than the limit of arch_lock.py, so that the driver stops QEMU itself.
+      global_timeout = 500;
+      enable_ssh_backdoor = false;
+      test_script = pkgs.writeText "arch-lock-test.py" script;
+    }
+  );
 in
 pkgs.linkFarm "forma-arch-lock" {
+  inherit context;
   driver = pkgs.nixos-test-driver;
-  "gnome-keyring/context" = contextOf { files = filesOf machine [ ]; };
-  "gnome-keyring/driver.json" = driverOf keyringScript;
-  "cifra/context" = contextOf {
-    files = filesOf cifraMachine [ "pam.d/passwd" ];
-    last = cifraSetup;
-    copies = ''cp ${cifraHome} "$out/cifra-home.sh"'';
-  };
-  "cifra/driver.json" = driverOf cifraScript;
+  "driver.json" = driver;
 }

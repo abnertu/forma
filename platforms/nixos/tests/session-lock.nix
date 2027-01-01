@@ -1,7 +1,7 @@
 # The session lock on a NixOS desktop whose account has a password: tty1 starts
 # a locked compositor, and only the password opens it. `start` tests the lock at
 # the start, `recovery` its failures and restarts, `idle` the idle lock,
-# `keyring` the secrets behind the lock.
+# `cifra` the secrets behind the lock.
 { inputs, pkgs }:
 let
   inherit (inputs.nixpkgs) lib;
@@ -64,6 +64,10 @@ let
 in
 {
   start = test "nixos-session-lock" { } ''
+    def state(unit):
+        return machine.execute(in_session(f"systemctl --user is-active {unit}"))[1].strip()
+
+
     machine.wait_for_unit("multi-user.target")
 
     with subtest("the session starts locked"):
@@ -83,15 +87,21 @@ in
         machine.wait_until_fails(typing, timeout=10)
         machine.send_key("esc")
 
-    with subtest("only the password opens the session"):
+    with subtest("only the listed units wait, also after a locker that failed"):
+        assert state("graphical-session.target") == "active"
+        assert state("waiting.service") == "activating"
+        kill_until_new_lock(LOCKER)
+        assert state("waiting.service") == "activating"
+
+    with subtest("only the password opens the session, and starts the units"):
         assert_locked()
         machine.send_chars("wrong\n")
         machine.sleep(5)
         machine.screenshot("wrong-password")
         assert_locked()
+        assert state("waiting.service") == "activating"
         unlock()
-        # The package of nixpkgs, which `keyring` replaces, creates the keyring.
-        machine.wait_until_succeeds("test -s /home/fixture/.local/share/keyrings/login.keyring", timeout=10)
+        machine.wait_until_succeeds(in_session("systemctl --user is-active waiting.service"), timeout=10)
         # A binding that the lock only held back would open its terminal now.
         machine.sleep(5)
         assert terminals() == [], terminals()
@@ -133,60 +143,9 @@ in
             unlock()
 
   '';
-  # Without the patch, the daemon sometimes aborts on a read of this test.
-  keyring = test "nixos-session-keyring" { services.gnomeKeyring.patch = true; } ''
-    SECRETS = "org.freedesktop.secrets /org/freedesktop/secrets"
-    LOGIN = "/org/freedesktop/secrets/collection/login"
-
-
-    def assert_open():
-        alias = user(f"busctl --user call {SECRETS} org.freedesktop.Secret.Service ReadAlias s default")
-        assert LOGIN in alias, alias
-        # The first question starts the service, which then adds its collections.
-        locked = f"busctl --user get-property org.freedesktop.secrets {LOGIN} org.freedesktop.Secret.Collection Locked"
-        machine.wait_until_succeeds(in_session(locked) + " | grep -qx 'b false'", timeout=15)
-
-
-    def state(unit):
-        return machine.execute(in_session(f"systemctl --user is-active {unit}"))[1].strip()
-
-
-    machine.wait_for_unit("multi-user.target")
-
-    with subtest("a wrong password creates no keyring, and only listed units wait"):
-        wait_for_lock()
-        machine.send_chars("wrong\n")
-        machine.sleep(5)
-        machine.succeed("test -z \"$(find /home/fixture/.local/share/keyrings -type f 2>/dev/null)\"")
-        assert state("graphical-session.target") == "active"
-        assert state("waiting.service") == "activating"
-
-    with subtest("the login password creates and opens the keyring, then the units start"):
-        # The locker must fail once without a start of the units.
-        kill_until_new_lock(LOCKER)
-        assert state("waiting.service") == "activating"
-        unlock()
-        machine.wait_until_succeeds(in_session("systemctl --user is-active waiting.service"), timeout=10)
-        assert_open()
-        machine.succeed("""su - fixture -c '${session} sh -c "printf synthetic | secret-tool store --label=test test one"'""")
-
-    with subtest("the keyring follows a new login password, also after a restart"):
-        machine.succeed("su - fixture -c 'printf \"synthetic\\nother-Synthetic-7\\nother-Synthetic-7\\n\" | ${session} passwd'")
-        machine.shutdown()
-        machine.start()
-        machine.wait_for_unit("multi-user.target")
-        wait_for_lock()
-        machine.send_chars("other-Synthetic-7\n")
-        machine.wait_until_fails(f"pgrep -u fixture -f '{LOCKER}'", timeout=30)
-        assert_open()
-        assert user("secret-tool lookup test one") == "synthetic"
-  '';
-  # Cifra in place of gnome-keyring.
   cifra =
     test "nixos-session-cifra"
       {
-        services.cifra.enable = true;
-        services.gnomeKeyring.enable = false;
         # A store that the restart empties has no profile of the account.
         nixos.modules = [ { virtualisation.writableStoreUseTmpfs = false; } ];
       }

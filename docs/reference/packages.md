@@ -19,7 +19,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `amdgpu_top` | amd-graphics | default | `amdgpu_top` |  |
 | `baobab` | desktop | default | `baobab` |  |
 | `base-devel` | base | required | `base-devel` |  |
-| `base-devel` | keyring-build | required | `base-devel` |  |
 | `base-devel` | noctalia-build | required | `base-devel` |  |
 | `bat` | profile-base | default | `bat` |  |
 | `bc` | profile-base | default | `bc` |  |
@@ -42,7 +41,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `ddcutil` | desktop | default | `ddcutil` |  |
 | `dnsmasq` | networkmanager | required | `dnsmasq` |  |
 | `dnsmasq` | virt-manager | required | `dnsmasq` |  |
-| `docbook-xsl` | keyring-build | required | `docbook-xsl` |  |
 | `edk2-ovmf` | kvm | required | `edk2-ovmf` |  |
 | `fastfetch` | profile-base | required | `fastfetch` |  |
 | `fcitx5` | desktop | required | `fcitx5` |  |
@@ -58,9 +56,7 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `ghostty` | desktop | required | `ghostty` |  |
 | `gimp` | workstation-tools | default | `gimp` |  |
 | `git-credential-manager` | profile-dev | default | `git-credential-manager-bin` (AUR) |  |
-| `glib2-devel` | keyring-build | required | `glib2-devel` |  |
 | `glibc` | locale | required | `glibc` |  |
-| `gnome-keyring` | keyring | required | `gnome-keyring` |  |
 | `grim` | desktop | required | `grim` |  |
 | `gum` | profile-base | default | `gum` |  |
 | `gvfs` | desktop | default | `gvfs` |  |
@@ -103,7 +99,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `loupe` | desktop | default | `loupe` |  |
 | `lsd` | profile-base | required | `lsd` |  |
 | `lua` | desktop | required | `lua` |  |
-| `meson` | keyring-build | required | `meson` |  |
 | `meson` | noctalia-build | required | `meson` |  |
 | `mpv` | desktop | default | `mpv` |  |
 | `mpv-mpris` | desktop | default | `mpv-mpris` |  |
@@ -134,7 +129,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `openssh` | ssh | required | `openssh` |  |
 | `otf-font-awesome` | desktop | default | `otf-font-awesome` |  |
 | `p11-kit` | base | required | `p11-kit` |  |
-| `p11-kit` | keyring-build | required | `p11-kit` |  |
 | `p7zip` | profile-base | default | `7zip` |  |
 | `pacman-contrib` | base | default | `pacman-contrib` |  |
 | `pacman-contrib` | paccache | required | `pacman-contrib` |  |
@@ -155,7 +149,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `process-compose` | herdr | required | `process-compose` |  |
 | `procps-ng` | base | required | `procps-ng` |  |
 | `python` | herdr | required | `python` |  |
-| `python` | keyring-build | required | `python` |  |
 | `qalculate-gtk` | workstation-tools | default | `qalculate-gtk` |  |
 | `qemu-desktop` | kvm | required | `qemu-desktop` |  |
 | `qt5ct` | desktop | required | `qt5ct` |  |

@@ -199,7 +199,7 @@ One configuration gives the same effect on Arch and NixOS, so each rule below ho
 
 - Use UWSM as the Hyprland entry point.
 - Assign one startup owner to each application.
-- On a desktop, the `login` keyring of gnome-keyring owns the credentials of applications and of Git. Pass is an option.
+- On a desktop, Cifra owns the credentials of applications and of Git. Pass is an option.
 - Never read the items of a keyring or their labels.
 - Some applications rewrite their settings. Declare settings read-only when changes are rare and deliberate, as with fcitx5.
 - For settings changed through the GUI, such as Noctalia, keep a reviewed snapshot with capture. Let `forma checkhealth` report drift.

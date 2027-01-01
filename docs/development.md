@@ -63,9 +63,9 @@ Each step prints its duration. The installation of a new machine prints three du
 
 `just aur-lock` moves `checks/fixtures/aur.lock` to the AUR head with `--yes`, without a review. It sets `FORMA_AUR_LOCK`, which replaces the lock path of `forma upgrade aur`. Run it when the fixture declares a new AUR package.
 
-`just check-patched PACKAGE` builds, tests and installs a patched package, `noctalia` or `gnome-keyring`, with makepkg in an Arch container. It keeps a ccache in `~/.cache/forma/ccache` unless you give another directory.
+`just check-patched PACKAGE` builds, tests and installs a patched package, such as `noctalia`, with makepkg in an Arch container. It keeps a ccache in `~/.cache/forma/ccache` unless you give another directory.
 
-`just arch-lock` types passwords into the lock screen of the fixture machine, in a VM with the packages of Arch. The VM checks of NixOS run other versions of hyprlock, Hyprland and PAM. It needs podman and `/dev/kvm`, and no root. Podman builds the images `localhost/forma-arch-lock`, and the NixOS test driver starts a disk from each one. It does this two times, with gnome-keyring and with Cifra. The second VM reads the Nix store of the host. The disks are in `~/.cache/forma` during the test. The images stay, so a later run downloads no package until the lock file below moves. An image of an earlier run stays without a name, and `podman image prune` removes it.
+`just arch-lock` types passwords into the lock screen of the fixture machine, in a VM with the packages of Arch. The VM checks of NixOS run other versions of hyprlock, Hyprland and PAM. It needs podman and `/dev/kvm`, and no root. Podman builds the image `localhost/forma-arch-lock`, and the NixOS test driver starts a disk from it. The VM reads the Nix store of the host. The disk is in `~/.cache/forma` during the test. The image stays, so a later run downloads no package until the lock file below moves. An image of an earlier run stays without a name, and `podman image prune` removes it.
 
 [`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just arch-lock`, `just check-patched` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `FORMA_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes the newest day before today that the archive holds. Update Flake Lock moves the lock to that day each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
 
@@ -78,13 +78,13 @@ Each step prints its duration. The installation of a new machine prints three du
 | Test ISO Installation | installer changes in pushes to `main` and pull requests, request | fresh and restore ISO installations; with the `patched_noctalia` input, as in Publish Release, the fresh one builds the patched Noctalia |
 | Build Patched Packages | changes of the patched packages and the lock in pushes to `main` and pull requests, weekly, request | `just check-patched` for each package |
 | Publish Release | request; on a branch it runs the four workflows only, and a pushed tag starts nothing for now | all four workflows above, then the release |
-| Update Flake Lock | daily for the patched packages and WinBoat, weekly for the rest, request | the Arch releases of Noctalia and gnome-keyring, the flake inputs and `checks/arch.json`; it lands each update that passes the first four workflows. It prepares a new WinBoat on a branch and never lands it |
+| Update Flake Lock | daily for the patched packages and WinBoat, weekly for the rest, request | the Arch release of Noctalia, the flake inputs and `checks/arch.json`; it lands each update that passes the first four workflows. It prepares a new WinBoat on a branch and never lands it |
 
 ## Automatic updates
 
 Update Flake Lock pushes to `main` without a review. It does steps 1 and 3 daily and all steps weekly:
 
-1. It moves the pins of Noctalia and gnome-keyring to their releases in Arch `extra`, one after the other. It drops each patch that the release contains. The other patches must apply without fuzz. A new release waits until the Arch Linux Archive holds it for the date of the next test base.
+1. It moves the pin of Noctalia to its release in Arch `extra`. It drops each patch that the release contains. The other patches must apply without fuzz. A new release waits until the Arch Linux Archive holds it for the date of the next test base.
 2. It updates the flake inputs. A failed update of a patched package does not stop this step.
 3. It opens an issue when nixpkgs has a new WinBoat, and [prepares the release](#a-new-winboat) on a branch. It never lands this branch.
 
@@ -93,7 +93,7 @@ Each update is one commit on a branch `automation/*`. After an update of step 1 
 When the tests reject the update of a patched package, or its patches do not fit, the schedule gives one notice. It tries again after one of these events:
 
 - Arch has a new release.
-- The module of the package, `modules/noctalia/` or `modules/keyring/`, changed.
+- The module of the package, `modules/noctalia/`, changed.
 - You closed the issue.
 
 To repeat an update at once, run `gh workflow run update-flake-lock.yml`.

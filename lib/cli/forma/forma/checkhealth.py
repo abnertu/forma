@@ -406,8 +406,12 @@ def check_lock(_: Checkout) -> Finding:
     return Finding(problem, "the session starts locked")
 
 
-def check_cifra() -> Finding:
+def check_keyring(_: Checkout) -> Finding:
     """Whether Cifra needs a person. Its exit status tells, so Forma knows no state."""
+    service = ROOT / "etc/pam.d/passwd"
+    if not service.exists() or "cifra" not in service.read_text():
+        return Finding(None, "the keyring is off")
+
     # The PAM file belongs to all accounts, and the units to one.
     if not (config_home() / "systemd/user/cifra.socket").is_symlink():
         return Finding(None, "the keyring is for another account")
@@ -418,52 +422,6 @@ def check_cifra() -> Finding:
         None if fine else "Cifra does not run or needs a person; run cifra status",
         "Cifra serves the secrets",
     )
-
-
-def check_keyring(_: Checkout) -> Finding:
-    """Whether the declared provider serves the secrets, and its keyring is open.
-
-    Only the state is read, never an item or its label.
-    """
-    service = ROOT / "etc/pam.d/passwd"
-    stack = service.read_text() if service.exists() else ""
-    if "cifra" in stack:
-        return check_cifra()
-
-    if "pam_gnome_keyring" not in stack:
-        return Finding(None, "the keyring is off")
-
-    # The question starts no service, in contrast to one to the name itself.
-    owner = query(
-        *("busctl", "--user", "call", "org.freedesktop.DBus"),
-        *("/org/freedesktop/DBus", "org.freedesktop.DBus"),
-        *("GetConnectionUnixProcessID", "s", "org.freedesktop.secrets"),
-    )
-    if not owner:
-        return Finding(None, "no program has asked for a secret")
-
-    program = (query("ps", "-o", "comm=", "-p", owner.split()[-1]) or "").strip()
-    locked = query(
-        *("busctl", "--user", "get-property", "org.freedesktop.secrets"),
-        "/org/freedesktop/secrets/collection/login",
-        *("org.freedesktop.Secret.Collection", "Locked"),
-    )
-    problem = None
-    # NixOS wraps the program, so its name starts with a dot there.
-    if not program.lstrip(".").startswith("gnome-keyring"):
-        problem = (
-            f"{program or 'another program'} serves the secrets; "
-            "stop it or set services.gnomeKeyring.enable = false"
-        )
-    elif not locked:
-        problem = "no login keyring exists; the next unlock of the session creates it"
-    elif locked.split() == ["b", "true"]:
-        problem = (
-            "the login keyring is locked; unlock the session, "
-            "or give the keyring the login password"
-        )
-
-    return Finding(problem, "the login keyring is open")
 
 
 def check_noctalia(checkout: Checkout) -> Finding:

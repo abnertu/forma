@@ -426,7 +426,7 @@ Seconds without input until the session locks. `null` never locks an idle sessio
 
 ### `desktop.sessionLock.waitingUnits`
 
-User services that start after the first unlock of a session. A program that asks for a secret before that leaves a dialog open. Vesktop always waits.
+User services that start after the first unlock of a session. A program that asks for a secret before that waits, and its window can stop. Vesktop always waits.
 
 - Type: `list of string matching the pattern [^/[:space:]]+\.service`
 - Default: `[ ]`
@@ -1721,7 +1721,7 @@ Whether to enable the Bitwarden extension in Zen Browser, for each account. A us
 Where Git Credential Manager keeps the credentials of Git over HTTPS, in each account with the `dev` profile. `secret-service` is the keyring of the desktop session, and applies to the deployment user; other accounts use Pass or nothing. `none` writes no credential setting.
 
 - Type: `one of "secret-service", "pass", "none"`
-- Default: ``secret-service` with `services.gnomeKeyring` or `services.cifra` on a desktop, else `pass` with `programs.pass`, else `none``
+- Default: ``secret-service` with `services.cifra` on a desktop, else `pass` with `programs.pass`, else `none``
 
 ### `programs.pass.enable`
 
@@ -1949,7 +1949,7 @@ Absolute path of the native executable.
 Whether to enable Cifra as the Secret Service of the desktop session of the deployment user.
 
 - Type: `boolean`
-- Default: `false`
+- Default: `true while the session of the deployment user starts locked`
 - Example: `true`
 
 ### `services.fstrim.enable`
@@ -1971,22 +1971,6 @@ Public instance TOML files, named after their instances.
 ### `services.gitlabRunner.enable`
 
 Whether to enable deployment of the declared GitLab Runner instances.
-
-- Type: `boolean`
-- Default: `false`
-- Example: `true`
-
-### `services.gnomeKeyring.enable`
-
-Whether to enable gnome-keyring as the Secret Service of the desktop session.
-
-- Type: `boolean`
-- Default: `true`
-- Example: `true`
-
-### `services.gnomeKeyring.patch`
-
-Whether the keyring has the client registration patch of Forma. Without it, the daemon can abort on the first call of an application or of Git. The keyring then stays locked until the next unlock of the session. On Arch, `forma upgrade system` compiles the patched package. It gets a new Arch release after the daily update of Forma.
 
 - Type: `boolean`
 - Default: `false`

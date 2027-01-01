@@ -149,38 +149,28 @@ To remove the plugin, first take its widgets and its settings out of the snapsho
 
 ## Keyring
 
-gnome-keyring keeps the secrets of the applications and the Git credentials. The password that opens the session lock also opens the keyring. The first unlock creates it. When you change your password with `passwd`, the keyring takes the new password too.
+[Cifra](https://github.com/abnertu/cifra) keeps the secrets of the applications and the Git credentials. The password that opens the session lock also opens the keyring. The first unlock creates it. When you change your password with `passwd`, the keyring takes the new password too.
 
+Cifra is on by default on a desktop with the [session lock](#session-lock), because only the password of the lock opens its keyring. Without the session lock, the desktop has no Secret Service, so Git uses `pass` or `none`, and Vesktop gets no option for the keyring. If gnome-keyring has secrets of yours, [import them](#import-the-secrets-of-gnome-keyring) before you deploy.
+
+- After the first deployment, restart the machine and unlock the session before you sign in anywhere.
 - After a restart of the machine, no program can read a secret until you unlock the session. Git over HTTPS has no credentials in that time.
-- A new session without a restart of the machine keeps the keyring open.
-- After the first deployment, restart the machine and unlock the session before you sign in anywhere. A program that asks earlier offers to create a keyring. Close that dialog, because a keyring with another password stays locked.
-- A program that asks for a secret before the unlock leaves a dialog open. Vesktop waits for the unlock. Add other autostart programs to `desktop.sessionLock.waitingUnits`:
+- A program that asks for a secret before the unlock waits, and its window can stop. Vesktop starts after the unlock. Add other autostart programs to `desktop.sessionLock.waitingUnits`:
 
   ```nix
   desktop.sessionLock.waitingUnits = [ "app-nm\\x2dapplet@autostart.service" ];
   ```
 
-- Without the session lock, nothing opens the keyring. The first program that needs a secret then asks for the password at each start.
-- Remmina, pgAdmin and the NetworkManager applet can save passwords in the keyring.
-- To use another Secret Service, such as KeePassXC, set `services.gnomeKeyring.enable = false;`.
-
-`forma checkhealth` reports a locked keyring and another Secret Service. If the keyring has an old password, install Seahorse and change the password of the `Login` keyring to your login password. If you do not know the old password, its secrets are lost. Then move `~/.local/share/keyrings` away and restart the session.
-
-### Cifra
-
-[Cifra](https://github.com/abnertu/cifra) can serve the secrets in place of gnome-keyring:
-
-```nix
-services.cifra.enable = true;
-services.gnomeKeyring.enable = false;
-```
-
-- The provider changes with the next start of the machine. Restart the machine after you change the provider.
-- Cifra needs the [session lock](#session-lock), because only the password of the lock opens its keyring.
 - Only the deployment user gets Cifra. For another user, `passwd` works, and prints a message about the keyring that this user can ignore.
 - The package `gnome-keyring` can stay installed on Arch. Forma keeps its daemon from starting.
+- Remmina, pgAdmin and the NetworkManager applet can save passwords in the keyring.
+- To use another Secret Service, such as KeePassXC, set `services.cifra.enable = false;`.
 
-Cifra starts with an empty keyring. To keep the secrets of gnome-keyring, import them **before** the deployment that turns Cifra on. The first unlock with Cifra makes a store, and the import refuses a store that exists.
+`cifra status` shows the state of the keyring, and `forma checkhealth` reports a state that needs you. If the status shows `stale password`, run `cifra repair-password`.
+
+### Import the secrets of gnome-keyring
+
+Import **before** the deployment that turns Cifra on. The first unlock with Cifra makes an empty store, and the import refuses a store that exists.
 
 1. Close each application that keeps a password.
 2. Import the file, and type its password:
@@ -205,22 +195,6 @@ The import never changes the old file. The [guide of Cifra](https://github.com/a
 3. Move `~/.local/share/cifra` to another place.
 4. Import the file, as above.
 5. Restart the machine, and unlock the session.
-
-`cifra status` shows the state of the keyring, and `forma checkhealth` reports a state that needs you. If the status shows `stale password`, run `cifra repair-password`.
-
-### Patched gnome-keyring
-
-gnome-keyring can abort when a program calls it for the first time. The keyring then stays locked until you lock and unlock the session. Until upstream fixes this, Forma has a patch, which is off by default:
-
-```nix
-services.gnomeKeyring.patch = true;
-```
-
-On Arch, `forma upgrade system` compiles the package, as it does for [the patched Noctalia](#patched-noctalia). These points differ:
-
-- The running keyring stays open, and the patched one starts with the next session. Log out and in, or restart the machine.
-- The package follows Arch through the daily update of Forma. To get a new release, run `forma upgrade self`, then `forma upgrade system`.
-- A direct `pacman -Syu` can install a newer package of Arch over it. `forma switch` then stops. Run `forma upgrade self` and `forma upgrade system`, or turn the option off.
 
 ### Git credentials
 

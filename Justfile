@@ -35,7 +35,7 @@ check-install:
 check-hyprland:
     just --justfile {{ quote(justfile_directory() + "/modules/hyprland/justfile") }} check
 
-# Build a patched package, noctalia or gnome-keyring, with makepkg in an Arch container.
+# Build a patched package, such as noctalia, with makepkg in an Arch container.
 check-patched package ccache=(env("XDG_CACHE_HOME", env("HOME") + "/.cache") + "/forma/ccache"):
     python3 {{ quote(justfile_directory() + "/scripts/build_patched.py") }} {{ quote(package) }} --repo {{ quote(justfile_directory()) }} --ccache {{ quote(ccache) }}
 

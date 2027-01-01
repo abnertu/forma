@@ -375,10 +375,6 @@ in
         message = "initramfs images must stay under /boot";
       }
       {
-        assertion = !cifra.active || !config.services.gnomeKeyring.enable;
-        message = "services.cifra.enable needs services.gnomeKeyring.enable = false";
-      }
-      {
         assertion = !cifra.active || config.desktop.sessionLock.active;
         message = "services.cifra.enable needs desktop.sessionLock.enable, because only the session lock opens its keyring";
       }
@@ -389,9 +385,8 @@ in
         message = "services.cifra.enable needs a package of Cifra with user units, and ${cifra.package.name} has none";
       }
       {
-        assertion =
-          credentialStore != "secret-service" || config.services.gnomeKeyring.active || cifra.active;
-        message = "programs.git.credentialStore = \"secret-service\" needs desktop.enable, and services.gnomeKeyring.enable or services.cifra.enable";
+        assertion = credentialStore != "secret-service" || cifra.active;
+        message = "programs.git.credentialStore = \"secret-service\" needs desktop.enable and services.cifra.enable";
       }
       {
         assertion = credentialStore != "pass" || config.programs.pass.enable;

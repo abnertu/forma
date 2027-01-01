@@ -241,7 +241,6 @@ LANGUAGES = (
         generated=(
             # arch_pin.py and update_patched.py.
             "checks/arch.json",
-            "modules/keyring/source.json",
             "modules/noctalia/source.json",
             # Windows PowerShell, and a test compares the text.
             "modules/winboat/tests/guest-result.json",
@@ -304,8 +303,6 @@ WITHOUT_TOOL = (
     ".gitattributes",
     ".gitignore",
     "*.conf",
-    # A copy of the file of Arch.
-    "modules/keyring/gnome-keyring.install",
     "*.ini",
     "*.env.in",
     "*.Caddyfile",

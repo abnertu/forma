@@ -14,7 +14,6 @@ on:
       - Justfile
       - lib/**
       - modules/noctalia/**
-      - modules/keyring/**
       - modules/packages/**
       - checks/fixtures/**
       - platforms/arch/**
@@ -45,8 +44,6 @@ jobs:
         include:
           - package: noctalia
             title: Noctalia
-          - package: gnome-keyring
-            title: gnome-keyring
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:

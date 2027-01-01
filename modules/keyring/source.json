@@ -1,9 +1,0 @@
-{
-  "version": "51.1",
-  "hash": "sha256-hhCbDKfnpfge/U3C5vO1lCyCxwZR6n39nqBCGhz/o4Y=",
-  "archEpoch": 1,
-  "archRelease": "1",
-  "archPackaging": "38b3053fb147cf1a4eab0fc335f0d26c1c5c9378a71907ef0c0fb503eb4d6879",
-  "patchRevision": 1,
-  "patches": ["client-registration.patch"]
-}

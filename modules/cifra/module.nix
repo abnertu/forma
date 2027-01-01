@@ -1,5 +1,5 @@
-# Cifra as the Secret Service of the desktop, in place of gnome-keyring. The
-# password that opens the session lock unlocks it.
+# The Secret Service of the desktop: Cifra keeps the secrets of the applications
+# and of Git. The password that opens the session lock unlocks it.
 {
   config,
   lib,
@@ -20,7 +20,12 @@ let
 in
 {
   options.services.cifra = {
-    enable = lib.mkEnableOption "Cifra as the Secret Service of the desktop session of the deployment user";
+    enable =
+      lib.mkEnableOption "Cifra as the Secret Service of the desktop session of the deployment user"
+      // {
+        default = config.desktop.sessionLock.active;
+        defaultText = lib.literalMD "true while the session of the deployment user starts locked";
+      };
     active = lib.mkOption {
       type = lib.types.bool;
       readOnly = true;
@@ -46,9 +51,7 @@ in
     };
   };
 
-  # With both providers, two texts of one file would hide the assertion that
-  # names the options.
-  config = lib.mkIf (cfg.active && !config.services.gnomeKeyring.enable) {
+  config = lib.mkIf cfg.active {
     # The keyring takes the new password when the user changes the login password.
     environment.etc."pam.d/passwd" = lib.mkIf (!nixos) {
       adopt = baseline true;

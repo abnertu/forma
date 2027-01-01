@@ -263,17 +263,6 @@ let
       map (check: check.message) (lib.filter (check: !check.assertion) machine.config.assertions)
     );
   etcFailed = module: failed (evaluate [ module ]);
-  # Cifra in place of gnome-keyring.
-  cifraModule.services = {
-    cifra.enable = true;
-    gnomeKeyring.enable = false;
-  };
-  cifraFailed =
-    module:
-    failed (evaluate [
-      cifraModule
-      module
-    ]);
   etcFile = text: builtins.toFile "etc-entry" text;
   etcText =
     modules: name:
@@ -1022,35 +1011,28 @@ assert
     packages.hyprlock.enable = false;
     desktop.sessionLock.enable = true;
   } == [ "packages.hyprlock withdraws hyprlock, which session-lock requires" ];
-# modules/cifra: one provider of the secrets, which only the session lock opens.
-assert cifraFailed { } == [ ];
+# modules/cifra: only the session lock opens the keyring, so both go together.
+assert (evaluate [ ]).config.services.cifra.active;
+assert !(evaluate [ { desktop.sessionLock.enable = false; } ]).config.services.cifra.enable;
 assert
-  cifraFailed { services.gnomeKeyring.enable = lib.mkForce true; } == [
-    "services.cifra.enable needs services.gnomeKeyring.enable = false"
-  ];
-assert
-  cifraFailed { desktop.sessionLock.enable = false; } == [
+  etcFailed {
+    services.cifra.enable = true;
+    desktop.sessionLock.enable = false;
+  } == [
     "services.cifra.enable needs desktop.sessionLock.enable, because only the session lock opens its keyring"
   ];
-assert cifraFailed { desktop.enable = false; } == [ ];
 assert
   let
     inherit (inputs.cifra.packages.x86_64-linux) guarded;
     withGuarded = import ./lib.nix {
       inherit lib;
-      inputs =
-        lib.recursiveUpdateUntil
-          (
-            path: _: _:
-            lib.last path == "default"
-          )
-          inputs
-          {
-            cifra.packages.x86_64-linux.default = guarded;
-          };
+      inputs = lib.recursiveUpdateUntil (
+        path: _: _:
+        lib.last path == "default"
+      ) inputs { cifra.packages.x86_64-linux.default = guarded; };
     };
   in
-  failed (withGuarded.evaluate [ cifraModule ]) == [
+  failed (withGuarded.evaluate [ ]) == [
     "services.cifra.enable needs a package of Cifra with user units, and ${guarded.name} has none"
   ];
 # modules/neovim/home.nix: the configuration source.
@@ -1064,7 +1046,7 @@ assert
       module: name: (fixtures.home [ module ] name).config.programs.git.settings.credential or { };
     storeOf = module: (credential module "fixture").credentialStore or null;
     pass.programs.pass.enable = true;
-    noKeyring.services.gnomeKeyring.enable = false;
+    noKeyring.services.cifra.enable = false;
     second.users.users.second = fixtures.login {
       homeDirectory = "/home/second";
       profiles = [ "dev" ];
@@ -1118,9 +1100,9 @@ assert
 assert
   etcFailed {
     programs.git.credentialStore = "secret-service";
-    services.gnomeKeyring.enable = false;
+    services.cifra.enable = false;
   } == [
-    "programs.git.credentialStore = \"secret-service\" needs desktop.enable, and services.gnomeKeyring.enable or services.cifra.enable"
+    "programs.git.credentialStore = \"secret-service\" needs desktop.enable and services.cifra.enable"
   ];
 # modules/cifra: only the deployment user has Cifra and its store of Git.
 assert
@@ -1128,7 +1110,6 @@ assert
     home =
       name:
       (fixtures.home [
-        cifraModule
         {
           users.users.second = fixtures.login {
             homeDirectory = "/home/second";
@@ -1143,7 +1124,7 @@ assert
         lib.any (part: lib.hasInfix part file) [
           "cifra"
           "dbus-1"
-          "gnome-keyring"
+          "keyring-daemon"
         ]
       ) (lib.attrNames (home name).home.file);
     storeOf = name: (home name).programs.git.settings.credential.credentialStore or null;
@@ -1200,8 +1181,7 @@ assert
     ];
   in
   keyringFlags "fixture" { } == both
-  && keyringFlags "fixture" cifraModule == both
-  && keyringFlags "fixture" { services.gnomeKeyring.enable = false; } == neither
+  && keyringFlags "fixture" { services.cifra.enable = false; } == neither
   &&
     keyringFlags "second" {
       users.users.second = fixtures.login {

@@ -48,7 +48,6 @@
       }
     ];
   };
-  keyring.module = ./keyring/module.nix;
   neovim = {
     module = ./neovim/module.nix;
     home = [

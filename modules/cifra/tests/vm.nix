@@ -13,8 +13,10 @@
   def check_cifra():
       with subtest("a wrong password opens nothing"):
           wait_for_lock()
+          locker = machine.succeed(f"pgrep -u fixture -f '{LOCKER}'")
           machine.send_chars("wrong\n")
           wait_for_refusal()
+          assert machine.succeed(f"pgrep -u fixture -f '{LOCKER}'") == locker
           machine.succeed(f"test -z \"$(ls -A {STORE})\"")
 
       with subtest("the right password opens the keyring"):

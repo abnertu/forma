@@ -40,18 +40,11 @@ jobs:
   update_patched_package:
     name: Update and Land ${{ matrix.report }}
     strategy:
-      # A package that stops does not hold the other one. Both land on one
-      # branch, so they take turns.
-      fail-fast: false
-      max-parallel: 1
       matrix:
         include:
           - package: noctalia
             module: modules/noctalia
             report: Noctalia
-          - package: gnome-keyring
-            module: modules/keyring
-            report: gnome-keyring
     runs-on: ubuntu-24.04
     # Longer than the deadline of land_update.py, which then reports.
     timeout-minutes: 330

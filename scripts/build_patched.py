@@ -20,8 +20,8 @@ from typing import TypedDict, cast
 import arch_pin
 
 BUILDER = "builder"
-# The package inventory of each package; `<inventory>-build` has its build tools.
-INVENTORIES = {"noctalia": "noctalia", "gnome-keyring": "keyring"}
+# Each package and its inventory have one name; `<name>-build` has the build tools.
+PACKAGES = ("noctalia",)
 # The fixture machine enables the desktop and each patch.
 PATCHED = "#lib.configuration.arch.patched"
 RESOLVED = "#lib.configuration.resolvedPackages"
@@ -30,11 +30,9 @@ RESOLVED = "#lib.configuration.resolvedPackages"
 def select(package: str) -> str:
     """The filter of lib.configuration.arch.pacman, for the owners whose packages
     a machine has before the patched build."""
-    inventory = INVENTORIES[package]
-
     return f"""ps: map (p: p.arch.name) (builtins.filter (p:
   p.install && !p.home && p.arch.manager == "pacman"
-  && builtins.any (o: builtins.elem o [ "{inventory}-build" "{inventory}" ]) p.owners
+  && builtins.any (o: builtins.elem o [ "{package}-build" "{package}" ]) p.owners
 ) (builtins.attrValues ps))"""
 
 
@@ -157,7 +155,7 @@ def build(repo: Path, package: str, ccache: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("package", choices=INVENTORIES)
+    parser.add_argument("package", choices=PACKAGES)
     parser.add_argument("--repo", type=Path, default=Path())
     parser.add_argument("--ccache", type=Path, required=True)
     args = parser.parse_args()

@@ -30,7 +30,6 @@ RETRY_SECONDS = 1
 THEME_COLORS = ("background", "surface", "text", "accent", "accent2", "error")
 """Not the warning color: in a palette from a wallpaper it is close to the
 accent, so the outline would not show Caps Lock."""
-SECRETS = "/org/freedesktop/secrets"
 HYPRCTL_TIMEOUT = 2
 QUERY_TIMEOUT = 0.3
 """Seconds for all queries of one status line. hyprlock runs the commands of its
@@ -266,7 +265,7 @@ def lock(reason: str) -> int:
         time.sleep(RETRY_SECONDS)
 
 
-def query(*commands: Sequence[str], timeout: float = QUERY_TIMEOUT) -> list[str | None]:
+def query(*commands: Sequence[str]) -> list[str | None]:
     """Run the commands side by side. A failed one gives an empty text.
 
     A slow one gives nothing, because its answer is not known.
@@ -274,7 +273,7 @@ def query(*commands: Sequence[str], timeout: float = QUERY_TIMEOUT) -> list[str 
     Each command has its own pipe and process group. A child that outlives its
     parent would otherwise keep hyprlock waiting for the end of the output.
     """
-    deadline = time.monotonic() + timeout
+    deadline = time.monotonic() + QUERY_TIMEOUT
     children: list[subprocess.Popen[str] | None] = []
     for command in commands:
         try:
@@ -313,48 +312,6 @@ def query(*commands: Sequence[str], timeout: float = QUERY_TIMEOUT) -> list[str 
         outputs.append(output)
 
     return outputs
-
-
-def publish_keyring() -> None:
-    """End a keyring service that does not publish its new login keyring.
-
-    PAM runs this without an environment, and opens the keyring again after it.
-    """
-    runtime = f"/run/user/{os.getuid()}"
-    os.environ["PATH"] = "/run/current-system/sw/bin:/usr/bin"
-    os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={runtime}/bus"
-    login = f"{SECRETS}/collection/login"
-    # A question must not start the service.
-    busctl = ["busctl", "--user", "--auto-start=no"]
-    ask = [*busctl, "get-property", "org.freedesktop.secrets"]
-    collections, locked, owner = query(
-        [*ask, SECRETS, "org.freedesktop.Secret.Service", "Collections"],
-        [*ask, login, "org.freedesktop.Secret.Collection", "Locked"],
-        [
-            *busctl,
-            "call",
-            "org.freedesktop.DBus",
-            "/org/freedesktop/DBus",
-            "org.freedesktop.DBus",
-            "GetConnectionUnixProcessID",
-            "s",
-            "org.freedesktop.secrets",
-        ],
-        timeout=HYPRCTL_TIMEOUT,
-    )
-    listed = f'"{login}"' in (collections or "")
-    # Only an error proves that the object is missing. A service that is slow
-    # to answer must stay, because the applications are connected to it.
-    if not listed or locked != "" or not owner:
-        return
-
-    process = int(owner.split()[-1])
-    deadline = time.monotonic() + HYPRCTL_TIMEOUT
-    with contextlib.suppress(ProcessLookupError):
-        os.kill(process, signal.SIGTERM)
-        while time.monotonic() < deadline:
-            os.kill(process, 0)
-            time.sleep(0.05)
 
 
 def dot(color: str, text: str) -> str:
@@ -443,19 +400,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="session-lock", description=__doc__)
     parser.add_argument("--reason", choices=REASONS, default="start")
     parser.add_argument("--status", choices=LINES, help="print one status line")
-    parser.add_argument(
-        "--publish-keyring", action="store_true", help="repair a new keyring, for PAM"
-    )
     parser.add_argument("--port", type=int, default=47989, help="Sunshine's base port")
     for color in ("accent", "warning", "error"):
         parser.add_argument(f"--{color}", default="ffffff", help="color of a dot")
 
     arguments = parser.parse_args()
-    if arguments.publish_keyring:
-        publish_keyring()
-
-        return 0
-
     if arguments.status is None:
         return lock(arguments.reason)
 

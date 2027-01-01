@@ -23,8 +23,7 @@ let
     vesktopPlatformFlag
   ]
   ++ lib.optional (
-    (formaConfig.services.gnomeKeyring.active || formaConfig.services.cifra.active)
-    && config.home.username == formaConfig.deployment.username
+    formaConfig.services.cifra.active && config.home.username == formaConfig.deployment.username
   ) "--password-store=gnome-libsecret";
   graphicalUnit = {
     After = [ "graphical-session.target" ];

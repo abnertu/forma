@@ -188,7 +188,6 @@
         nixos-lifecycle = import ./platforms/nixos/tests/lifecycle.nix { inherit inputs pkgs; };
         nixos-desktop = import ./platforms/nixos/tests/desktop.nix { inherit inputs pkgs; };
         nixos-session-lock = sessionLock.start;
-        nixos-session-keyring = sessionLock.keyring;
         nixos-session-cifra = sessionLock.cifra;
         nixos-session-recovery = sessionLock.recovery;
         nixos-session-idle = sessionLock.idle;
@@ -212,17 +211,6 @@
         noctalia-package = (import ./modules/noctalia/overlay.nix { inherit inputs; } pkgs pkgs).noctalia;
       };
       otherChecks = {
-        # The session bus is private, and nothing leaves the sandbox.
-        gnome-keyring-clients = pythonTest "gnome-keyring-clients" {
-          file = ./modules/keyring/tests/test_clients.py;
-          packages = [
-            pkgs.dbus
-            pkgs.systemd
-          ];
-          inputs.daemon = "${
-            (import ./modules/keyring/source.nix { inherit pkgs; }).package
-          }/bin/gnome-keyring-daemon";
-        };
         configuration = import ./checks/configuration.nix { inherit lib pkgs inputs; };
         capabilities = import ./checks/capabilities.nix {
           inherit
@@ -343,15 +331,6 @@
         # The image sources, the test driver and its script, which scripts/arch_lock.py runs.
         archLock = import ./platforms/arch/tests/session-lock.nix {
           inherit lib pkgs machine;
-          cifraMachine = mkFlake {
-            modules = [
-              fixture
-              {
-                services.cifra.enable = true;
-                services.gnomeKeyring.enable = false;
-              }
-            ];
-          };
         };
         # What scripts/container-test.sh deploys, built by one Nix process:
         # both generations, the account attributes and the SSH test key.

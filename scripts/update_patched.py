@@ -42,14 +42,10 @@ class Package(NamedTuple):
     module: str
     # The flake reference of a release, without its version.
     source: str
-    options: str = ""
 
 
 PACKAGES = {
     "noctalia": Package("noctalia", "github:noctalia-dev/noctalia/v"),
-    "gnome-keyring": Package(
-        "keyring", "gitlab:GNOME/gnome-keyring/", "?host=gitlab.gnome.org"
-    ),
 }
 
 
@@ -194,7 +190,7 @@ def main() -> None:
             "flake",
             "prefetch",
             "--json",
-            f"{package.source}{version}{package.options}",
+            f"{package.source}{version}",
         ],
         check=True,
         stdout=subprocess.PIPE,
