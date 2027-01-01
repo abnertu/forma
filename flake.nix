@@ -328,6 +328,11 @@
         # The patched and the upstream WinBoat guest server; the Windows workflow
         # installs both.
         guestServerFixture = import ./modules/winboat/tests/guest-server.nix { inherit inputs pkgs; };
+        # The image sources, the test driver and its script, which scripts/arch_lock.py runs.
+        archLock = import ./platforms/arch/tests/session-lock.nix {
+          inherit lib pkgs;
+          inherit (machine.lib) configuration;
+        };
         # What scripts/container-test.sh deploys, built by one Nix process:
         # both generations, the account attributes and the SSH test key.
         container =

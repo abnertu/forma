@@ -63,6 +63,10 @@ build deployment="deployment":
 container-test *options:
     {{ quote(justfile_directory() + "/scripts/container-test.sh") }} {{ options }}
 
+# Type passwords into the lock screen of the fixture machine in a VM with the packages of Arch.
+arch-lock:
+    python3 -B {{ quote(justfile_directory() + "/scripts/arch_lock.py") }}
+
 # Boot the pinned Arch ISO and exercise both installer paths in disposable VMs.
 iso-test *options:
     python3 {{ quote(justfile_directory() + "/scripts/tests/test_iso_vm.py") }} --repo {{ quote(justfile_directory()) }} {{ options }}

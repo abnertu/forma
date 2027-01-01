@@ -199,6 +199,28 @@ jobs:
               chown -R ci /src
               runuser -u ci -- just check-hyprland'
 
+  # The NixOS VM checks run older versions of hyprlock, Hyprland and PAM.
+  test_arch_lock:
+    name: Test the Session Lock in an Arch VM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check Out Source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: ./.github/actions/install-nix
+
+      - name: Enable KVM for the Test VM
+        run: |
+          test -c /dev/kvm
+          sudo chmod 0666 /dev/kvm
+
+      - name: Test the Session Lock
+        run: nix run --no-update-lock-file .#just -- arch-lock
+
   build_package_check:
     name: Build ${{ matrix.check }}
     needs: list_checks

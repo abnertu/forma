@@ -65,13 +65,15 @@ Each step prints its duration. The installation of a new machine prints three du
 
 `just check-patched PACKAGE` builds, tests and installs a patched package, `noctalia` or `gnome-keyring`, with makepkg in an Arch container. It keeps a ccache in `~/.cache/forma/ccache` unless you give another directory.
 
-[`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just check-patched` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `FORMA_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes the newest day before today that the archive holds. Update Flake Lock moves the lock to that day each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
+`just arch-lock` types passwords into the lock screen of the fixture machine, in a VM with the packages of Arch. The VM checks of NixOS run other versions of hyprlock, Hyprland and PAM. It needs podman and `/dev/kvm`, and no root. Podman builds the image `localhost/forma-arch-lock`, and the NixOS test driver starts a disk from it. The disk is in `~/.cache/forma` during the test. The image stays, so a later run downloads no package until the lock file below moves. An image of an earlier run stays without a name, and `podman image prune` removes it.
+
+[`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just arch-lock`, `just check-patched` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `FORMA_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes the newest day before today that the archive holds. Update Flake Lock moves the lock to that day each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
 
 ## Workflows
 
 | Workflow | Runs on | Covers |
 | --- | --- | --- |
-| Validate | pushes to `main`, pull requests, request | flake checks, NixOS VM checks, the evaluation of every flake output, installer policy, Hyprland, the WinBoat guest scripts and server on Windows |
+| Validate | pushes to `main`, pull requests, request | flake checks, NixOS VM checks, the evaluation of every flake output, installer policy, Hyprland, `just arch-lock`, the WinBoat guest scripts and server on Windows |
 | Test Deployment Lifecycle | deployment changes in pushes to `main` and pull requests, weekly, request | `just container-test` |
 | Test ISO Installation | installer changes in pushes to `main` and pull requests, request | fresh and restore ISO installations; with the `patched_noctalia` input, as in Publish Release, the fresh one builds the patched Noctalia |
 | Build Patched Packages | changes of the patched packages and the lock in pushes to `main` and pull requests, weekly, request | `just check-patched` for each package |
