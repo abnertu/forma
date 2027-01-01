@@ -1171,6 +1171,39 @@ assert plainAndDefault (c: c.home.sessionVariables.QT_IM_MODULE) (v: {
 assert plainAndDefault (c: lib.toList c.systemd.user.services.vesktop.Service.ExecStart) (v: {
   systemd.user.services.vesktop.Service.ExecStart = v;
 }) [ "/usr/bin/true" ];
+# modules/graphical-session/home.nix: Vesktop keeps its key in the Secret Service
+# of this account, when it has one.
+assert
+  let
+    keyringFlags =
+      name: module:
+      let
+        home = ((cifraFixtures "fixture").home [ module ] name).config;
+      in
+      map (lib.hasInfix "--password-store=gnome-libsecret") [
+        (toString home.systemd.user.services.vesktop.Service.ExecStart)
+        home.xdg.configFile."vesktop-flags.conf".text
+      ];
+    both = [
+      true
+      true
+    ];
+    neither = [
+      false
+      false
+    ];
+  in
+  keyringFlags "fixture" { } == both
+  && keyringFlags "fixture" cifraModule == both
+  && keyringFlags "fixture" { services.gnomeKeyring.enable = false; } == neither
+  &&
+    keyringFlags "second" {
+      users.users.second = fixtures.login {
+        homeDirectory = "/home/second";
+        profiles = [ "workstation" ];
+        modules = [ "graphical-session" ];
+      };
+    } == neither;
 # home.packages: a machine list merges with the Home Manager packages of Forma.
 assert
   let

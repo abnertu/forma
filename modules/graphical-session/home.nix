@@ -17,6 +17,15 @@ let
   # Vesktop 1.6.7 on this Hyprland/Electron combination fails to remap a hidden
   # native Wayland window. Keep the workaround app-local, including CLI launches.
   vesktopPlatformFlag = "--ozone-platform=x11";
+  # On Hyprland, Electron takes the Secret Service only with this option. Only
+  # the session of the deployment user unlocks one.
+  vesktopFlags = [
+    vesktopPlatformFlag
+  ]
+  ++ lib.optional (
+    (formaConfig.services.gnomeKeyring.active || formaConfig.services.cifra.active)
+    && config.home.username == formaConfig.deployment.username
+  ) "--password-store=gnome-libsecret";
   graphicalUnit = {
     After = [ "graphical-session.target" ];
     PartOf = [ "graphical-session.target" ];
@@ -140,7 +149,7 @@ in
         };
         Service = restartableService // {
           ExecStartPre = "${bin "sleep"} 3";
-          ExecStart = "${bin "vesktop"} --start-minimized ${vesktopPlatformFlag}";
+          ExecStart = "${bin "vesktop"} --start-minimized ${toString vesktopFlags}";
           RestartSec = "5s";
           Slice = "app-graphical.slice";
           TimeoutStopSec = "10s";
@@ -154,7 +163,7 @@ in
     # The Arch launcher reads this after electron-flags.conf. Do not force all
     # Electron applications onto XWayland or replace the native executable.
     "vesktop-flags.conf" = when formaConfig.programs.vesktop.enable {
-      text = "${vesktopPlatformFlag}\n";
+      text = lib.concatLines vesktopFlags;
     };
     "vicinae/nix-managed.json" = when formaConfig.programs.vicinae.enable {
       text = builtins.toJSON {
