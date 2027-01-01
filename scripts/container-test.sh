@@ -254,16 +254,8 @@ grep -Eq 'forma/v0\.0\.1#forma .* install --forma-input [^ ]*forma/v0\.0\.1$' "$
   fail 'install.sh does not run and pin FORMA_REF'
 }
 # An existing checkout runs the forma that it pins, not the one of FORMA_REF.
-as_user mkdir -p .config/nacre
-as_user touch .config/nacre/flake.nix
-if as_user bash /tmp/install.sh >"$work/install-old-name.log" 2>&1; then
-  fail 'install.sh ignores a checkout of the old project name'
-fi
-grep -q "move it to $home/.config/forma" "$work/install-old-name.log" || {
-  show install-old-name.log
-  fail 'install.sh does not name the move of the old checkout'
-}
-as_user mv .config/nacre .config/forma
+as_user mkdir -p .config/forma
+as_user touch .config/forma/flake.nix
 as_user env FORMA_REF=v0.0.1 bash /tmp/install.sh >"$work/install-checkout.log" 2>&1 || {
   show install-checkout.log
   fail 'install.sh failed with a checkout'

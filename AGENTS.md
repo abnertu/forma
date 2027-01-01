@@ -185,7 +185,7 @@ One configuration gives the same effect on Arch and NixOS, so each rule below ho
 - A withdrawn file that changed since Forma wrote it stops the deployment, so an operator edit is never lost. `forma forget` leaves it unmanaged.
 - `--uninstall` runs the withdrawal path and skips Home Manager. It removes the packages that Forma installed. It keeps accounts, registrations and mutable data.
 - Deployment does no directory backups or garbage collection. It saves only the originals of adopted files.
-- Keep backward compatibility out of the code. A host of an older version uninstalls with that version first.
+- Keep backward compatibility out of the code, including messages about an old name. A host of an older version uninstalls with that version first.
 - Verify the prepared AI source selector, build receipt, and each model identity and checksum before services converge.
 - Prepared binaries and models live outside the store.
 - llama-swap, llama-server and Caddy bind only to loopback.

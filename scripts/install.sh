@@ -190,11 +190,6 @@ if [[ -n ${FORMA_DIR:-} ]]; then
   checkout=$(realpath -- "$FORMA_DIR")
 else
   checkout=$config_home/forma
-  # A new checkout beside the one of the old project name would be a second machine.
-  if [[ ! -e $checkout/flake.nix && -e $config_home/nacre/flake.nix ]]; then
-    printf 'error: %s has the old project name; move it to %s first\n' "$config_home/nacre" "$checkout" >&2
-    exit 1
-  fi
 fi
 
 # 4. Upgrade an existing checkout, or install a new one.
