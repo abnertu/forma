@@ -127,7 +127,7 @@ in
       skills="$generation/home-files"
       for directory in .claude/skills .agents/skills; do
         test "$(readlink -m "$skills/$directory/work")" = /home/tester/src/skills/skills/work
-        [[ $(readlink -m "$skills/$directory/ask-matt") == /nix/store/* ]]
+        [[ $(readlink -m "$skills/$directory/tdd") == /nix/store/* ]]
       done
       files="$generation/home-files"
       test "$(readlink -m "$files/.p10k.zsh")" = /home/tester/src/dotfiles/p10k.zsh
