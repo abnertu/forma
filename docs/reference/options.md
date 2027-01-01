@@ -1710,10 +1710,10 @@ Whether to enable the Bitwarden extension in Zen Browser, for each account. A us
 
 ### `programs.git.credentialStore`
 
-Where Git Credential Manager keeps the credentials of Git over HTTPS, in each account with the `dev` profile. `gnome-keyring` applies to the deployment user; other accounts use Pass or nothing. `none` writes no credential setting.
+Where Git Credential Manager keeps the credentials of Git over HTTPS, in each account with the `dev` profile. `secret-service` is the keyring of the desktop session, and applies to the deployment user; other accounts use Pass or nothing. `none` writes no credential setting.
 
-- Type: `one of "gnome-keyring", "pass", "none"`
-- Default: ``gnome-keyring` with `services.gnomeKeyring` on a desktop, else `pass` with `programs.pass`, else `none``
+- Type: `one of "secret-service", "pass", "none"`
+- Default: ``secret-service` with `services.gnomeKeyring` on a desktop, else `pass` with `programs.pass`, else `none``
 
 ### `programs.pass.enable`
 

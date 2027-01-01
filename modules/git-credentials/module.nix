@@ -13,14 +13,14 @@ in
     git = {
       credentialStore = mkOption {
         type = types.enum [
-          "gnome-keyring"
+          "secret-service"
           "pass"
           "none"
         ];
         default =
-          if config.services.gnomeKeyring.active && manager then "gnome-keyring" else withoutKeyring;
-        defaultText = lib.literalMD "`gnome-keyring` with `services.gnomeKeyring` on a desktop, else `pass` with `programs.pass`, else `none`";
-        description = "Where Git Credential Manager keeps the credentials of Git over HTTPS, in each account with the `dev` profile. `gnome-keyring` applies to the deployment user; other accounts use Pass or nothing. `none` writes no credential setting.";
+          if config.services.gnomeKeyring.active && manager then "secret-service" else withoutKeyring;
+        defaultText = lib.literalMD "`secret-service` with `services.gnomeKeyring` on a desktop, else `pass` with `programs.pass`, else `none`";
+        description = "Where Git Credential Manager keeps the credentials of Git over HTTPS, in each account with the `dev` profile. `secret-service` is the keyring of the desktop session, and applies to the deployment user; other accounts use Pass or nothing. `none` writes no credential setting.";
       };
       credentialStoreOf = mkOption {
         type = types.functionTo types.str;
@@ -28,7 +28,7 @@ in
         internal = true;
         default =
           username:
-          if cfg.credentialStore == "gnome-keyring" && username != config.deployment.username then
+          if cfg.credentialStore == "secret-service" && username != config.deployment.username then
             withoutKeyring
           else
             cfg.credentialStore;

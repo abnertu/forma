@@ -374,8 +374,8 @@ in
         message = "initramfs images must stay under /boot";
       }
       {
-        assertion = credentialStore != "gnome-keyring" || config.services.gnomeKeyring.active;
-        message = "programs.git.credentialStore = \"gnome-keyring\" needs desktop.enable and services.gnomeKeyring.enable";
+        assertion = credentialStore != "secret-service" || config.services.gnomeKeyring.active;
+        message = "programs.git.credentialStore = \"secret-service\" needs desktop.enable and services.gnomeKeyring.enable";
       }
       {
         assertion = credentialStore != "pass" || config.programs.pass.enable;

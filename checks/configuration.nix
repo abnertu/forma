@@ -1069,17 +1069,17 @@ assert
   ];
 assert
   etcFailed {
-    programs.git.credentialStore = "gnome-keyring";
+    programs.git.credentialStore = "secret-service";
     packages.git-credential-manager.enable = false;
   } == [
-    "programs.git.credentialStore = \"gnome-keyring\" needs packages.git-credential-manager"
+    "programs.git.credentialStore = \"secret-service\" needs packages.git-credential-manager"
   ];
 assert
   etcFailed {
-    programs.git.credentialStore = "gnome-keyring";
+    programs.git.credentialStore = "secret-service";
     services.gnomeKeyring.enable = false;
   } == [
-    "programs.git.credentialStore = \"gnome-keyring\" needs desktop.enable and services.gnomeKeyring.enable"
+    "programs.git.credentialStore = \"secret-service\" needs desktop.enable and services.gnomeKeyring.enable"
   ];
 # modules/zen-browser: one file holds the policies of Zen's package, of Forma
 # and of the machine, because Zen reads only one.

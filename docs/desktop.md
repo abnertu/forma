@@ -139,7 +139,7 @@ On Arch, `forma upgrade system` compiles the package, as it does for [the patche
 
 | Value | Store |
 | --- | --- |
-| `gnome-keyring` | The keyring of the deployment user |
+| `secret-service` | The [keyring](#keyring) of the deployment user |
 | `pass` | Pass, encrypted with GPG |
 | `none` | Forma writes no credential setting |
 
