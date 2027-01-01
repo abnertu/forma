@@ -191,7 +191,18 @@ in
       };
     };
     hyprpolkitagent.enable = enabledByDefault "the Hyprland Polkit authentication agent";
-    overview.enable = enabledByDefault "the Quickshell workspace overview";
+    overview = {
+      enable = enabledByDefault "the workspace overview that SUPER + A opens";
+      layout = lib.mkOption {
+        type = lib.types.enum [
+          "grid"
+          "list"
+        ];
+        default = "grid";
+        example = "list";
+        description = "`grid` shows all workspaces at once. `list` shows them one above the other, with the picked one large beside them.";
+      };
+    };
     tailscaleTray.enable = enabledByDefault "the Tailscale tray icon";
   };
   config = {

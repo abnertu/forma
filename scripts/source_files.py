@@ -218,9 +218,8 @@ LANGUAGES = (
         checks=(check_qml,),
     ),
     Language(
-        # The QML of the tests replaces modules of Quickshell.
         "QML configuration",
-        ("modules/overview/config/*.qml",),
+        ("modules/overview/quickshell/*.qml",),
         # modules/overview/.qmllint.ini holds the categories.
         linters=(on_files("qmllint", "-E"),),
     ),
@@ -300,7 +299,6 @@ WITHOUT_TOOL = (
     "*.ini",
     "*.env.in",
     "*.Caddyfile",
-    "*/qmldir",
     "files/home/.config/*/config",
     # Written by a program.
     "*.lock",
@@ -314,7 +312,6 @@ WITHOUT_TOOL = (
     "*.tape",
     "*.template",
     "*.gif",
-    "*.png",
     "docs/assets/mascot.svg",
     "checks/container/blob.bin",
     "checks/fixtures/runner-public/*.crt",

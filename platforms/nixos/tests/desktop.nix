@@ -72,6 +72,12 @@ pkgs.testers.runNixOSTest {
         print(report)
         assert "warn" not in report.lower() and "error" not in report.lower(), report
 
+    with subtest("SUPER+A opens the overview"):
+        # A key before Quickshell has registered its shortcut does nothing.
+        machine.wait_until_succeeds("su - fixture -c '${session} hyprctl globalshortcuts' | grep -q overview", timeout=60)
+        machine.send_key("meta_l-a")
+        machine.wait_until_succeeds("su - fixture -c '${session} hyprctl -j layers' | grep -q nix-config-overview", timeout=10)
+
     with subtest("fontconfig finds the bundled fonts and a machine font"):
         families = user("fc-list : family")
         for family in ("Noto Sans CJK TC", "Hack"):

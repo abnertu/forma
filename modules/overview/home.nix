@@ -7,20 +7,29 @@
   ...
 }:
 let
-  baseline = (import ../../lib/baseline.nix lib).value;
-  # The overview runs hyprctl from the platform's program directory.
-  quickshell = pkgs.runCommand "quickshell-configuration" { } ''
-    mkdir "$out"
-    cp -r ${./config} "$out/overview"
-    chmod -R u+w "$out"
-    substituteInPlace "$out/overview/services/HyprlandQuery.qml" \
-      --replace-fail /usr/bin/hyprctl ${formaConfig.desktop.paths.bin}/hyprctl
-  '';
+  baseline = import ../../lib/baseline.nix lib;
+  inherit (formaConfig.desktop) overview paths;
 in
-lib.mkIf formaConfig.desktop.overview.enable {
-  # The key stays `quickshell`, so a machine's replacement of it keeps working.
-  xdg.configFile.quickshell = {
-    source = baseline quickshell;
-    recursive = baseline true;
+lib.mkIf overview.enable {
+  xdg.configFile = {
+    # The key stays `quickshell`, so a machine's replacement of it keeps working.
+    quickshell = {
+      source = baseline.value (
+        import ./configuration.nix {
+          inherit pkgs;
+          inherit (paths) bin;
+          inherit (overview) layout;
+        }
+      );
+      recursive = baseline.value true;
+    };
+    # Noctalia renders the file at each change of the theme.
+    "noctalia/nix-config-overview.toml" = baseline.tree {
+      text = ''
+        [theme.templates.user.nix-config-overview]
+        input_path = "${./theme.template}"
+        output_path = "$XDG_STATE_HOME/nix-config/overview-theme.json"
+      '';
+    };
   };
 }

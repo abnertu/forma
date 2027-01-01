@@ -283,11 +283,19 @@ Whether to enable the Forma patches of the Noctalia taskbar and workspaces.
 
 ### `desktop.overview.enable`
 
-Whether to enable the Quickshell workspace overview.
+Whether to enable the workspace overview that SUPER + A opens.
 
 - Type: `boolean`
 - Default: `true`
 - Example: `true`
+
+### `desktop.overview.layout`
+
+`grid` shows all workspaces at once. `list` shows them one above the other, with the picked one large beside them.
+
+- Type: `one of "grid", "list"`
+- Default: `"grid"`
+- Example: `"list"`
 
 ### `desktop.sessionLock.appearance.clockFormat`
 

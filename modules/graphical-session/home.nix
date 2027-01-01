@@ -1,8 +1,8 @@
 # systemd user services of the Hyprland session; UWSM starts the session and
 # these units start its applications.
 {
+  config,
   lib,
-
   formaConfig,
   ...
 }:
@@ -90,9 +90,19 @@ in
       quickshell-overview = when formaConfig.desktop.overview.enable {
         Unit = graphicalUnit // {
           Description = "Quickshell workspace overview";
+          # Quickshell reads its configuration at its start only.
+          X-Restart-Triggers = [ "${config.xdg.configFile.quickshell.source}" ];
+          # Quickshell 0.3.2 can exit when a window closes during a capture. So
+          # the unit returns at once, and only a broken configuration, which
+          # fails 20 times within 15 seconds, leaves it failed.
+          StartLimitIntervalSec = 60;
+          StartLimitBurst = 20;
         };
         Service = restartableService // {
+          # Quickshell never sees a theme file whose directory appears later.
+          ExecStartPre = "${bin "mkdir"} -p %S/nix-config";
           ExecStart = "${bin "quickshell"} -c overview";
+          RestartSec = "500ms";
           Slice = "session-graphical.slice";
         };
         Install.WantedBy = [ "graphical-session.target" ];

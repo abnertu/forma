@@ -272,6 +272,13 @@ local layer_rules = {
     no_anim = true,
     ignore_alpha = 0,
   },
+  {
+    name = "overview",
+    match = { namespace = "^nix-config-overview$" },
+    blur = true,
+    ignore_alpha = 0,
+    no_anim = true,
+  },
 }
 
 ---@type HL.WorkspaceRuleSpec[]

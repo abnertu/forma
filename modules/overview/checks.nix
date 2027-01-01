@@ -1,11 +1,8 @@
-# Tests of the Quickshell overview's refresh and query logic.
-{ pkgs, pythonTest }:
-pythonTest "overview-refresh-tests" {
-  file = "${./tests}/test_query.py";
-  packages = [ pkgs.nodejs ];
-  setup = "node ${./tests/test_refresh.js} ${./config/services/Refresh.js}";
-  inputs = {
-    services = ./config/services;
-    runner = "${pkgs.qt6.qtdeclarative}/bin/qmltestrunner";
-  };
-}
+# Tests of the pure parts of the overview: its geometry, moves and search.
+{ pkgs }:
+pkgs.runCommand "overview-tests" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+  node ${./tests/test_layout.js} ${./quickshell/Layout.js}
+  node ${./tests/test_moves.js} ${./quickshell/Moves.js}
+  node ${./tests/test_search.js} ${./quickshell/Search.js}
+  touch "$out"
+''

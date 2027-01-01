@@ -29,7 +29,7 @@ from policy import (
     select,
     validated,
     without_conflicts,
-    without_lock_template,
+    without_declared_templates,
 )
 
 Runner = Callable[..., bytes]
@@ -423,7 +423,7 @@ class Sync:
                 str(target.relative_to(self.repo)),
             ]
         )
-        data, skipped = select(without_lock_template(self.export()))
+        data, skipped = select(without_declared_templates(self.export()))
         require(bool(data), "No eligible preferences; repository file left unchanged")
         changes = difference(policy.defaults, data)
         self.validate(merge(policy.defaults, changes))
@@ -467,7 +467,7 @@ class Sync:
         if policy is None:
             return None
 
-        live, _ = select(without_lock_template(self.export()))
+        live, _ = select(without_declared_templates(self.export()))
         changed = sorted(
             name
             for name in set(live) | set(policy.wanted)
@@ -498,7 +498,7 @@ class Sync:
             if path.name == "config.toml":
                 continue
 
-            data = without_lock_template(parse(read(path)))
+            data = without_declared_templates(parse(read(path)))
             require(
                 not data.get("include"),
                 "Included configuration needs manual ownership review",

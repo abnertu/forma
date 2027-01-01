@@ -5,7 +5,7 @@
   },
   "overrides": [
     {
-      "includes": ["modules/overview/config/**/*.js"],
+      "includes": ["modules/overview/quickshell/*.js"],
       "linter": { "rules": { "correctness": { "noUnusedVariables": "off" } } }
     }
   ]

@@ -9,24 +9,6 @@ local process = require("hyprconf.runtime.process")
 local M = {}
 
 ---@return nil
-function M.overview()
-  process.check(
-    process.run({
-      "qs",
-      "ipc",
-      "--newest",
-      "--any-display",
-      "-c",
-      "overview",
-      "call",
-      "overview",
-      "toggle",
-    }),
-    "Quickshell overview"
-  )
-end
-
----@return nil
 function M.kill_active()
   ---@type Hyprconf.HyprWindow
   local active = hyprctl.active_window()

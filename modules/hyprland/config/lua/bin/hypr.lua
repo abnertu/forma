@@ -27,7 +27,6 @@ local commands = {
   ["key-hints"] = { owner = "menus", action = "key_hints" },
   ["keybinds"] = { owner = "menus", action = "keybinds" },
   ["kill-active"] = { owner = "session", action = "kill_active" },
-  ["overview"] = { owner = "session", action = "overview" },
   ["portal-hyprland"] = { owner = "services", action = "portal_hyprland" },
   ["profile-selector"] = {
     owner = "profiles",

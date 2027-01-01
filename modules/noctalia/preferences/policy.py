@@ -86,15 +86,27 @@ def select(data: Settings) -> tuple[Settings, list[str]]:
     return selected, sorted(set(data) - set(selected))
 
 
-def without_lock_template(data: Settings) -> Settings:
-    """Drop the two keys that `modules/session-lock/home.nix` declares.
+# The templates of `modules/session-lock/home.nix` and `modules/overview/home.nix`.
+DECLARED_TEMPLATES = ("nix-config-session-lock", "nix-config-overview")
 
-    Forma declares this template in a file of its own, so that the colors of
-    the locker follow the wallpaper, and Noctalia exports it with the settings
-    of the person. Each other key of the theme, and of the template itself, is
-    a choice of the person: a change of the wallpaper writes none of them.
+
+def without_declared_templates(data: Settings) -> Settings:
+    """Drop the two keys of each theme template that Forma declares.
+
+    Forma declares each template in a file of its own, so that the colors of the
+    locker and of the overview follow the wallpaper, and Noctalia exports it
+    with the settings of the person. Each other key of the theme, and of a
+    template itself, is a choice of the person: a change of the wallpaper writes
+    none of them.
     """
-    path = ("theme", "templates", "user", "nix-config-session-lock")
+    for name in DECLARED_TEMPLATES:
+        data = without_template(data, name)
+
+    return data
+
+
+def without_template(data: Settings, template: str) -> Settings:
+    path = ("theme", "templates", "user", template)
     result = dict(data)
     tables = [result]
     for name in path:

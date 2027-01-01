@@ -50,6 +50,53 @@ uwsm stop
 
 While the compositor itself cannot start, tty1 tries again each 2 seconds and shows no shell. Log in on tty2 or over SSH.
 
+## Workspace overview
+
+SUPER + A opens and closes the overview of all workspaces and their windows. `desktop.overview.layout` chooses between two layouts:
+
+- `grid`, the default, shows each workspace in a cell.
+- `list` shows the workspaces one above the other, and the picked one large beside them.
+
+Arrows move a pick, and the workspace on the screen stays. In both layouts:
+
+| Act | Result |
+| --- | --- |
+| Enter | Goes to the picked window or workspace |
+| Escape | Clears the search text, then closes the overview |
+| Letters | Pick the first window whose class or title holds the text |
+| Tab, Shift + Tab | Walk the windows by last use. Windows that ask for attention come first |
+| Shift + a number key | Moves the picked window to that workspace |
+| Click | Goes to the window or the workspace. A click beside them closes the overview |
+| Middle click | Closes the window |
+| Drag | Moves the window to another workspace |
+| Wheel over a cell or the large workspace | Shows the next columns of a scrolling workspace |
+
+The other keys depend on the layout:
+
+| Keys | `grid` | `list` |
+| --- | --- | --- |
+| Arrows | Pick the next workspace | Up and Down pick a workspace, Left and Right a window |
+| Alt + Left, Right | Pick a column | |
+| Shift + arrows | Move the picked window to the next workspace | Up and Down move it |
+
+A red dot marks a window that asks for attention, and its workspace. The opening of a window alone gives no dot. A frame marks the part of a scrolling workspace that is on the screen. A number at each side counts the columns that are not shown.
+
+The colors follow Noctalia. Noctalia writes them to `~/.local/state/nix-config/overview-theme.json` at each change of the theme. The overview also takes the corner radius, the border width and the scale of the interface from Noctalia.
+
+Limits:
+
+- After a change of only the radius, the border or the scale, the overview waits for the next change of the theme. A restart of `quickshell-overview.service` also applies it.
+- A restart of the unit loses the attention marks.
+- A dropped window goes to the right end of a scrolling workspace.
+- The overview opens on the monitor with the focus. It shows the workspaces of all monitors.
+- A window that is off the screen can show its icon or its class instead of a picture.
+
+To open the overview from a script:
+
+```bash
+hyprctl dispatch 'hl.dsp.global("nix-config:overview")'
+```
+
 ## Keyring
 
 gnome-keyring keeps the secrets of the applications and the Git credentials. The password that opens the session lock also opens the keyring. The first unlock creates it. When you change your password with `passwd`, the keyring takes the new password too.
@@ -183,7 +230,7 @@ The client redirects host cameras to Windows through RDP, because Podman has no 
 Windows sees each host camera as a remote camera.
 WinBoat comes from Nix, as an exception to the native rule for GUI packages. Forma patches WinBoat and its FreeRDP client through a Nix overlay.
 Use Hyprland's window controls to move floating RemoteApp windows.
-Drag floating RemoteApp windows between workspaces in Overview.
+Drag floating RemoteApp windows between workspaces in the [workspace overview](#workspace-overview).
 Use the host input method in standalone RemoteApp windows.
 Input continues after the host input method restarts.
 Include `unicode:on` in custom `/kbd` arguments to use the host input method.

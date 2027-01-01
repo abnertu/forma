@@ -238,20 +238,24 @@ class SyncTests(Fixture):
                     sum(argv[1] == "eval" for argv in self.commands), evaluations
                 )
 
-    def session_lock_template(self):
-        """What Noctalia exports for the template that session-lock declares."""
+    def declared_templates(self):
+        """What Noctalia exports for the templates that Forma declares."""
         return {
             "nix-config-session-lock": {
                 "input_path": "/nix/store/fixture-theme.template",
                 "output_path": "$XDG_STATE_HOME/nix-config/session-lock-theme",
-            }
+            },
+            "nix-config-overview": {
+                "input_path": "/nix/store/fixture-overview.template",
+                "output_path": "$XDG_STATE_HOME/nix-config/overview-theme.json",
+            },
         }
 
-    def test_check_accepts_the_template_that_follows_the_theme(self):
+    def test_check_accepts_the_templates_that_follow_the_theme(self):
         self.exported = {
             "theme": {
                 "mode": "dark",
-                "templates": {"user": self.session_lock_template()},
+                "templates": {"user": self.declared_templates()},
             }
         }
         self.assertTrue(self.instance.check())
@@ -274,13 +278,13 @@ class SyncTests(Fixture):
         self.exported["bar"] = {"position": "left"}
         self.assertFalse(self.instance.check())
 
-    def test_capture_leaves_out_the_template_that_follows_the_theme(self):
+    def test_capture_leaves_out_the_templates_that_follow_the_theme(self):
         self.exported = {
             "theme": {
                 "mode": "light",
                 "templates": {
                     "user": sync.merge(
-                        self.session_lock_template(),
+                        self.declared_templates(),
                         {
                             "nix-config-session-lock": {"enabled": False},
                             "mine": {"enabled": True},
@@ -313,7 +317,7 @@ class SyncTests(Fixture):
         self.exported = {
             "theme": {
                 "mode": "dark",
-                "templates": {"user": self.session_lock_template()},
+                "templates": {"user": self.declared_templates()},
             }
         }
         self.assertFalse(self.instance.check())
@@ -671,9 +675,7 @@ class SyncTests(Fixture):
 
     def test_deploy_accepts_the_file_of_the_session_lock(self):
         (self.config / "nix-config-session-lock.toml").write_bytes(
-            sync.encode(
-                {"theme": {"templates": {"user": self.session_lock_template()}}}
-            )
+            sync.encode({"theme": {"templates": {"user": self.declared_templates()}}})
         )
         self.instance.deploy(replace=True)
         self.assertEqual(self.exported, {"theme": {"mode": "dark"}})

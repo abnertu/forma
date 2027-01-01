@@ -45,7 +45,6 @@ class HelperTests(unittest.TestCase):
             "ghostty",
             "swappy",
             "kill",
-            "qs",
         ):
             (self.bin / name).symlink_to(REPOSITORY / "tests/native.py")
 
@@ -257,14 +256,13 @@ assert(result.stdout=='partial' and result.stderr=='diagnostic')
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_session_failures_keep_native_diagnostics(self):
-        for command, native in (("overview", "qs"), ("kill-active", "kill")):
-            self.scenario = {
-                native: {"code": 9, "stderr": "session command failed"},
-                "hyprctl": {"stdout": '{"pid":12345}'},
-            }
-            result = self.run_helper(command)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("session command failed", result.stderr)
+        self.scenario = {
+            "kill": {"code": 9, "stderr": "session command failed"},
+            "hyprctl": {"stdout": '{"pid":12345}'},
+        }
+        result = self.run_helper("kill-active")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("session command failed", result.stderr)
 
     def test_notification_failure_does_not_discard_a_successful_capture(self):
         self.scenario["notify-send"] = {"code": 5, "stderr": "notification unavailable"}
