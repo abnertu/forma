@@ -7,7 +7,7 @@
   pkgs,
   # The fixture machine on Arch.
   machine,
-  # The same one with the package `fixture` of Cifra.
+  # The same one with Cifra.
   cifraMachine,
 }:
 let

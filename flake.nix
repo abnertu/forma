@@ -343,7 +343,7 @@
         # The image sources, the test driver and its script, which scripts/arch_lock.py runs.
         archLock = import ./platforms/arch/tests/session-lock.nix {
           inherit lib pkgs machine;
-          cifraMachine = (import ./lib/mk-flake.nix { inputs = fixtures.withCifra "fixture"; }) {
+          cifraMachine = mkFlake {
             modules = [
               fixture
               {

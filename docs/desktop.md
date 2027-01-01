@@ -175,13 +175,36 @@ services.cifra.enable = true;
 services.gnomeKeyring.enable = false;
 ```
 
-The present release of Cifra refuses the session of a user, so this configuration does not evaluate yet.
-
 - The provider changes with the next start of the machine. Restart the machine after you change the provider.
 - Cifra needs the [session lock](#session-lock), because only the password of the lock opens its keyring.
 - Only the deployment user gets Cifra. For another user, `passwd` works, and prints a message about the keyring that this user can ignore.
-- Cifra starts with an empty keyring. Its guide tells how to [import and export secrets](https://github.com/abnertu/cifra/blob/main/docs/move-passwords.md).
 - The package `gnome-keyring` can stay installed on Arch. Forma keeps its daemon from starting.
+
+Cifra starts with an empty keyring. To keep the secrets of gnome-keyring, import them **before** the deployment that turns Cifra on. The first unlock with Cifra makes a store, and the import refuses a store that exists.
+
+1. Close each application that keeps a password.
+2. Import the file, and type its password:
+
+   ```bash
+   systemd-run --user --scope -p MemorySwapMax=0 nix shell github:abnertu/cifra -c cifra import ~/.local/share/keyrings/login.keyring
+   ```
+
+3. Deploy when the last lines show `different: 0` and `missing: 0`. Start no application.
+4. Run `systemctl --user stop vesktop.service`. The deployment can start Vesktop again, and gnome-keyring runs until the restart.
+5. Restart the machine, and unlock the session.
+6. Compare the file with the store:
+
+   ```bash
+   systemd-run --user --scope -p MemorySwapMax=0 cifra import --verify ~/.local/share/keyrings/login.keyring
+   ```
+
+The import never changes the old file. The [guide of Cifra](https://github.com/abnertu/cifra/blob/main/docs/move-passwords.md) explains each result, and the export. If you deployed before the import, do these steps:
+
+1. Close each application that keeps a password. Secrets that it stored since the deployment are only in the new store.
+2. Run `systemctl --user stop cifra.socket cifra.service`.
+3. Move `~/.local/share/cifra` to another place.
+4. Import the file, as above.
+5. Restart the machine, and unlock the session.
 
 `cifra status` shows the state of the keyring, and `forma checkhealth` reports a state that needs you. If the status shows `stale password`, run `cifra repair-password`.
 

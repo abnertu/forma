@@ -257,33 +257,23 @@ let
   ];
   # environment.etc: the failed assertion messages, sorted because shared and
   # platform modules both own assertions, and the manifest entries.
-  etcFailed =
-    module:
+  failed =
+    machine:
     lib.sort lib.lessThan (
-      map (check: check.message) (
-        lib.filter (check: !check.assertion) (evaluate [ module ]).config.assertions
-      )
+      map (check: check.message) (lib.filter (check: !check.assertion) machine.config.assertions)
     );
-  # Cifra in place of gnome-keyring, with the named package of its flake.
+  etcFailed = module: failed (evaluate [ module ]);
+  # Cifra in place of gnome-keyring.
   cifraModule.services = {
     cifra.enable = true;
     gnomeKeyring.enable = false;
   };
-  cifraFixtures =
-    package:
-    import ./lib.nix {
-      inherit lib;
-      inputs = fixtures.withCifra package;
-    };
   cifraFailed =
-    package: module:
-    map (check: check.message) (
-      lib.filter (check: !check.assertion)
-        ((cifraFixtures package).evaluate [
-          cifraModule
-          module
-        ]).config.assertions
-    );
+    module:
+    failed (evaluate [
+      cifraModule
+      module
+    ]);
   etcFile = text: builtins.toFile "etc-entry" text;
   etcText =
     modules: name:
@@ -1033,19 +1023,35 @@ assert
     desktop.sessionLock.enable = true;
   } == [ "packages.hyprlock withdraws hyprlock, which session-lock requires" ];
 # modules/cifra: one provider of the secrets, which only the session lock opens.
-assert cifraFailed "fixture" { } == [ ];
+assert cifraFailed { } == [ ];
 assert
-  cifraFailed "fixture" { services.gnomeKeyring.enable = lib.mkForce true; } == [
+  cifraFailed { services.gnomeKeyring.enable = lib.mkForce true; } == [
     "services.cifra.enable needs services.gnomeKeyring.enable = false"
   ];
 assert
-  cifraFailed "fixture" { desktop.sessionLock.enable = false; } == [
+  cifraFailed { desktop.sessionLock.enable = false; } == [
     "services.cifra.enable needs desktop.sessionLock.enable, because only the session lock opens its keyring"
   ];
-assert cifraFailed "fixture" { desktop.enable = false; } == [ ];
+assert cifraFailed { desktop.enable = false; } == [ ];
 assert
-  cifraFailed "guarded" { } == [
-    "services.cifra.enable needs a package of Cifra with user units, and ${inputs.cifra.packages.x86_64-linux.guarded.name} has none"
+  let
+    inherit (inputs.cifra.packages.x86_64-linux) guarded;
+    withGuarded = import ./lib.nix {
+      inherit lib;
+      inputs =
+        lib.recursiveUpdateUntil
+          (
+            path: _: _:
+            lib.last path == "default"
+          )
+          inputs
+          {
+            cifra.packages.x86_64-linux.default = guarded;
+          };
+    };
+  in
+  failed (withGuarded.evaluate [ cifraModule ]) == [
+    "services.cifra.enable needs a package of Cifra with user units, and ${guarded.name} has none"
   ];
 # modules/neovim/home.nix: the configuration source.
 assert plainAndDefault (c: c.xdg.configFile."nvim".source) (v: {
@@ -1121,7 +1127,7 @@ assert
   let
     home =
       name:
-      ((cifraFixtures "fixture").home [
+      (fixtures.home [
         cifraModule
         {
           users.users.second = fixtures.login {
@@ -1178,7 +1184,7 @@ assert
     keyringFlags =
       name: module:
       let
-        home = ((cifraFixtures "fixture").home [ module ] name).config;
+        home = (fixtures.home [ module ] name).config;
       in
       map (lib.hasInfix "--password-store=gnome-libsecret") [
         (toString home.systemd.user.services.vesktop.Service.ExecStart)

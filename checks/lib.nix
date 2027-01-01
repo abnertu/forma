@@ -29,18 +29,6 @@ rec {
         python ${file}
         touch "$out"
       '';
-  # The flake inputs with another default package of Cifra. Its package `fixture`
-  # has the units and no guard, so only a test may take it.
-  withCifra =
-    package:
-    inputs
-    // {
-      cifra = inputs.cifra // {
-        packages.x86_64-linux = inputs.cifra.packages.x86_64-linux // {
-          default = inputs.cifra.packages.x86_64-linux.${package};
-        };
-      };
-    };
   modules = extra: [ ./fixtures/configuration.nix ] ++ extra;
   evaluate =
     extra:
