@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.39.0 (2027-01-01)
+
+### Features
+
+- **git**: Name the credential store secret-service (breaking)
+- **desktop**: Add Cifra as an optional Secret Service provider
+
+### Fixes
+
+- **desktop**: Keep the key of Vesktop in the Secret Service
+
+### Documentation
+
+- Show the desktop and the workspace overview
+
 ## 0.38.0 (2027-01-01)
 
 ### Features
