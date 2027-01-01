@@ -3,11 +3,11 @@
     "abnertu-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1798728057,
-        "narHash": "sha256-Uz1ObE+YabKykJI1S/+UfExdG6lffrTXXiFFA3Mcoi0=",
+        "lastModified": 1798792900,
+        "narHash": "sha256-RufNdgSDdbYLaQ34wlD4XEneZopJ2D/FdqRvkeWLu5g=",
         "owner": "abnertu",
         "repo": "skills",
-        "rev": "52f820e172341491066294edc7613c774019f053",
+        "rev": "38557c21dd1b4eff69935c419f3463b85e6bc76a",
         "type": "github"
       },
       "original": {

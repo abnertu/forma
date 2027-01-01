@@ -1324,7 +1324,7 @@ assert lib.all (module: !(valid module)) [
   { users.users.fixture.development.links.".config/nvim" = "/home/fixture/src/x"; }
   { users.users.fixture.development.links.".config/nvim/lua" = "/home/fixture/src/x"; }
   { users.users.fixture.development.links.".config" = "/home/fixture/src/x"; }
-  { users.users.fixture.development.links.".claude/skills/blueprint" = "/home/fixture/src/x"; }
+  { users.users.fixture.development.links.".claude/skills/work" = "/home/fixture/src/x"; }
   {
     users.users.Bad = {
       description = "Invalid name";

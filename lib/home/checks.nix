@@ -126,7 +126,7 @@ in
         test "$(readlink "$config/hyprland-source.lua")" = /home/tester/src/hyprland/hyprland.lua
       skills="$generation/home-files"
       for directory in .claude/skills .agents/skills; do
-        test "$(readlink -m "$skills/$directory/blueprint")" = /home/tester/src/skills/skills/blueprint
+        test "$(readlink -m "$skills/$directory/work")" = /home/tester/src/skills/skills/work
         [[ $(readlink -m "$skills/$directory/ask-matt") == /nix/store/* ]]
       done
       files="$generation/home-files"

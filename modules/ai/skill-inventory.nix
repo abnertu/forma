@@ -52,11 +52,11 @@ let
     "gh-skill"
   ] (name: "skills/${name}");
   bySource.abnertu = lib.genAttrs [
-    "blueprint"
     "code-quality"
     "record-demo"
     "setup-agent-prefs"
     "setup-repo-docs"
+    "work"
   ] (name: "skills/${name}");
   sourceKeys = {
     mattpocock = "matt-pocock-skills";
