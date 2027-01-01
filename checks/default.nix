@@ -40,7 +40,7 @@ in
       pkgs.bash
       pkgs.zsh
     ];
-    inputs = { inherit forma; };
+    inputs = { inherit forma homeGeneration; };
   };
   # The CLI reads these outputs by name, so the real Nix evaluates its expressions.
   checkout-values = pythonTest "checkout-values" {

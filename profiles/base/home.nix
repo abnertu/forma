@@ -66,6 +66,13 @@ in
             source "''${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-''${(%):-%n}.zsh"
           fi
         '')
+        # compinit and Oh My Zsh keep their cache while the number of files and
+        # the text of fpath stay the same. The profile link has the same text in
+        # each generation, so a renamed command would get no completion.
+        # The store path behind the link differs.
+        (lib.mkOrder 600 ''
+          fpath=("''${fpath[@]:A}")
+        '')
         (lib.mkOrder 1000 ''
           source ${pkgs.zsh-powerlevel10k}/share/zsh-powerlevel10k/powerlevel10k.zsh-theme
           [[ -r ${config.home.homeDirectory}/.p10k.zsh ]] && source ${config.home.homeDirectory}/.p10k.zsh

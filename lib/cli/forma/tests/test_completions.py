@@ -13,7 +13,8 @@ import time
 import unittest
 from pathlib import Path
 
-PACKAGE = Path(json.loads(os.environ["TEST_INPUTS"])["forma"])
+INPUTS = json.loads(os.environ["TEST_INPUTS"])
+PACKAGE = Path(INPUTS["forma"])
 ZSH_COMPLETE = Path(__file__).with_name("zsh-complete.zsh")
 
 
@@ -182,6 +183,31 @@ class CompletionTests(unittest.TestCase):
                     ),
                     {"dotnet.toml"},
                 )
+
+    def test_zsh_completes_a_command_that_replaced_another_one(self):
+        # Oh My Zsh caches the completions. Both generations have one file.
+        for name in (".zshenv", ".zshrc"):
+            source = Path(INPUTS["homeGeneration"]) / "home-files" / name
+            (self.home / name).symlink_to(source)
+
+        profile = self.home / "profile"
+        for command in ("before", "after"):
+            generation = self.home / command
+            functions = generation / "share/zsh/site-functions"
+            functions.mkdir(parents=True)
+            (functions / f"_{command}").write_text(f"#compdef {command}\n")
+            profile.unlink(missing_ok=True)
+            profile.symlink_to(generation)
+            result = subprocess.run(
+                ["zsh", "-i", "-c", f"print -r -- found=$_comps[{command}]"],
+                env={**self.env, "NIX_PROFILES": str(profile)},
+                cwd=self.home,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            with self.subTest(command):
+                self.assertIn(f"found=_{command}\n", result.stdout, result.stderr)
 
     def test_bash_readline_quotes_runner_files_and_enters_directories(self):
         (self.home / "with space.toml").touch()
