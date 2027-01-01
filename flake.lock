@@ -26,11 +26,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798751000,
-        "narHash": "sha256-M5ng1yeLTxjglIHOcKzm6arPQZLlE5kkddaRZd0wE/E=",
+        "lastModified": 1798808949,
+        "narHash": "sha256-OCrKwnzjEV+2BoqHbil2KaUP1i64Yff3p8eCaSovBjw=",
         "owner": "abnertu",
         "repo": "gitlab-runnerctl",
-        "rev": "fed220dd9bb529bf3b47e120f31b7c607f4eb2d4",
+        "rev": "5b853afa3b0fa10ac7fe79b9c88bc0d9c3dad936",
         "type": "github"
       },
       "original": {
@@ -83,11 +83,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798749867,
-        "narHash": "sha256-DJ3tXRAF+h90FkJ5xzs5U0eBoZeezIRgtZcCvEByJPM=",
+        "lastModified": 1798808900,
+        "narHash": "sha256-MdjXHpuuabwtwaLf+wxVmq4pT8J20vomwqYzQtqIpn0=",
         "owner": "abnertu",
         "repo": "host-engine",
-        "rev": "279b7dc9c1876674984b4297220a29407ea1ad74",
+        "rev": "2739fa60e376db0220b4f2e7ef4ac42b2655d811",
         "type": "github"
       },
       "original": {

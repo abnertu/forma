@@ -817,7 +817,7 @@ class SystemTests(unittest.TestCase):
             self.system.converge()
 
         self.assertTrue(self.files.pending("locale"))
-        self.assertEqual(list((self.root / "etc").glob(".nix-adapter.*")), [])
+        self.assertEqual(list((self.root / "etc").glob(".host-engine.*")), [])
         self.assertEqual(
             self.files.path(self.files.marker("locale")).stat().st_mode & 0o777, 0o600
         )
