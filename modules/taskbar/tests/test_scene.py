@@ -357,6 +357,25 @@ class SceneTests(unittest.TestCase):
         scene = self.wait_for([1], lambda scene: [scene["workspaces"][0]["id"]])
         self.assertLess(len(json.dumps(scene, ensure_ascii=False).encode()), 64 * 1024)
 
+    def test_dropped_windows_are_never_focused_or_urgent(self):
+        self.hyprland.clients = [client(number) for number in range(1, 1001)]
+        self.hyprland.focus = "0xa1000"
+        self.start()
+        self.wait_for(
+            ["0xa1000"],
+            lambda scene: [w["address"] for w in scene["windows"] if w["focused"]],
+        )
+
+        self.hyprland.emit("urgent>>a999")
+        scene = self.wait_for(
+            ["0xa999"],
+            lambda scene: [w["address"] for w in scene["windows"] if w["urgent"]],
+        )
+        kept = [window["address"] for window in scene["windows"]]
+        self.assertLess(len(kept), 1000)
+        self.assertEqual(kept[0], "0xa1")
+        self.assertEqual(kept[-2:], ["0xa999", "0xa1000"])
+
     def test_missing_session_gives_one_line(self):
         result = subprocess.run(
             [sys.executable, SCENE],

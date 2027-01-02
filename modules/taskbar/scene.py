@@ -255,7 +255,16 @@ def encode(scene: Json) -> bytes:
 
     while len(line) > LINE_BYTES:
         windows = scene["windows"]
-        scene["windows"] = windows[: len(windows) * LINE_BYTES // len(line)]
+        # The sort is stable, so the windows at the end of the taskbar go first.
+        first = sorted(
+            range(len(windows)),
+            key=lambda index: (
+                not windows[index]["focused"],
+                not windows[index]["urgent"],
+            ),
+        )
+        kept = sorted(first[: len(windows) * LINE_BYTES // len(line)])
+        scene["windows"] = [windows[index] for index in kept]
         line = json.dumps(scene, ensure_ascii=False).encode(errors="replace")
 
     return line

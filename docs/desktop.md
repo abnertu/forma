@@ -141,9 +141,9 @@ Limits:
 - The widgets need Hyprland and a horizontal bar.
 - An unmanaged X11 main window, such as an override-redirect fullscreen game, does not show.
 - Hyprland sends no event when a window becomes hidden. The change shows at the next event.
-- A deployment that changes the plugin restarts Noctalia.
+- A deployment that changes the plugin restarts Noctalia and Vicinae. An update of Python changes the plugin too.
 - If the widgets stay empty, `journalctl --user -u noctalia.service -g 'scene helper'` shows the reason.
-- If you changed the plugins in the settings of Noctalia before, its own list of enabled plugins wins. Then run `noctalia msg plugins enable forma/taskbar` once.
+- Noctalia can have a list of enabled plugins from its own settings. That list wins, and the plugin shows as `disabled` after the first deployment. Then run `noctalia msg plugins enable forma/taskbar` once.
 
 To remove the plugin, first take its widgets and its settings out of the snapshot, because `forma noctalia deploy` refuses a widget without its plugin. Then set `desktop.taskbar.enable = false;`.
 
