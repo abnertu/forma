@@ -204,6 +204,7 @@ in
       };
     };
     tailscaleTray.enable = enabledByDefault "the Tailscale tray icon";
+    taskbar.enable = enabledByDefault "the Noctalia plugin with the taskbar and workspaces widgets";
   };
   config = {
     # tty1 starts the desktop session: the entry of the session lock in a PAM

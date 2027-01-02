@@ -13,6 +13,7 @@ local title_max_width = noctalia.getConfig("title_max_width")
 local TITLE_GAP = 4
 -- A narrower title shows little more than its ellipsis.
 local TITLE_MIN_WIDTH = 20
+local COUNT_WIDTH = 30
 local LINE_HEIGHT = 2.5
 local INACTIVE_OPACITY = 0.78
 local PIN_OPACITY = 0.43
@@ -24,6 +25,7 @@ local scene = { windows = {}, workspaces = {} }
 local entries = {}
 local hovered = nil
 local icons = {}
+local names = {}
 
 local function dispatch(call)
   noctalia.runAsync({ paths.hyprctl, "dispatch", call })
@@ -48,6 +50,32 @@ local function icon(id)
   end
 
   return icons[id]
+end
+
+local function environment(name, default)
+  local value = noctalia.getenv(name)
+
+  return if value == nil or value == "" then default else value
+end
+
+-- Noctalia gives a script the icon of a desktop entry, but not its name.
+local function app_name(id)
+  if names[id] == nil then
+    names[id] = string.match(id, "[^.]+$") or id
+    local directories = environment("XDG_DATA_HOME", noctalia.expandPath("~/.local/share"))
+      .. ":"
+      .. environment("XDG_DATA_DIRS", "/usr/local/share:/usr/share")
+    for _, directory in string.split(directories, ":") do
+      local text = noctalia.readFile(`{directory}/applications/{id}.desktop`)
+      local name = text and string.match(text, "%[Desktop Entry%].-\nName=([^\r\n]+)")
+      if name then
+        names[id] = name
+        break
+      end
+    end
+  end
+
+  return names[id]
 end
 
 local function window_entry(window)
@@ -99,7 +127,7 @@ local function build_entries()
 
     is_pin[class] = true
     if not running[class] then
-      table.insert(result, { key = `pin:{id}`, id = id, title = string.match(id, "[^.]+$") or id })
+      table.insert(result, { key = `pin:{id}`, id = id, title = app_name(id) })
     end
 
     for _, window in windows do
@@ -184,11 +212,52 @@ local function tile(entry, label_width)
   })
 end
 
+-- Without titles, `max_width` still has to hold the icons. The range moves with
+-- the focus, and a count stands for the entries outside it.
+local function visible_range()
+  local step = icon_size + spacing
+  if #entries * step - spacing <= max_width then
+    return 1, #entries
+  end
+
+  local size = math.max(1, math.floor((max_width - COUNT_WIDTH) / step))
+  local last = size
+  for index, entry in entries do
+    if entry.window and entry.window.focused then
+      last = math.max(size, index)
+    end
+  end
+
+  return last - size + 1, last
+end
+
+local function count(first, last)
+  local is_urgent = false
+  for index, entry in entries do
+    local is_hidden = index < first or index > last
+    is_urgent = is_urgent or (is_hidden and entry.window ~= nil and entry.window.urgent)
+  end
+
+  return ui.row({ key = "count", width = COUNT_WIDTH, justify = "center" }, {
+    ui.label({
+      key = "label",
+      text = `+{#entries - (last - first + 1)}`,
+      fontSize = 11,
+      color = if is_urgent then "error" else nil,
+    }),
+  })
+end
+
 local function draw()
   local label_width = title_width(math.max(1, #entries))
+  local first, last = visible_range()
   local tiles = {}
-  for _, entry in entries do
-    table.insert(tiles, tile(entry, label_width))
+  for index = first, last do
+    table.insert(tiles, tile(entries[index], label_width))
+  end
+
+  if #tiles < #entries then
+    table.insert(tiles, count(first, last))
   end
 
   barWidget.render(ui.row({ gap = spacing, align = "center" }, tiles))

@@ -98,6 +98,12 @@
     home = [ { always = ./system/home.nix; } ];
   };
   tailscale.module = ./tailscale/module.nix;
+  taskbar.home = [
+    {
+      switch = "graphical-session";
+      module = ./taskbar/home.nix;
+    }
+  ];
   vesktop = {
     module = ./vesktop/module.nix;
     home = [

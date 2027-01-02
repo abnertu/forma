@@ -73,7 +73,6 @@ default = 520
 min = 100
 max = 4000
 step = 10
-visible_when = { key = "show_titles", values = ["true"] }
 
 [[widget.setting]]
 key = "icon_size"

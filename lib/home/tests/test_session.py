@@ -70,6 +70,25 @@ class SessionTests(unittest.TestCase):
         self.assertTrue((UNITS / "quickshell-overview.service").exists())
         self.assertTrue((UNITS / "../../quickshell/overview/shell.qml").exists())
 
+    def test_taskbar_plugin_follows_its_option(self):
+        plugin = UNITS / "../../../.local/share/noctalia/plugins/taskbar"
+        enabled = UNITS / "../../noctalia/nix-config-taskbar.toml"
+        for path in (plugin, enabled):
+            self.assertEqual(path.exists(), INPUTS["taskbar"])
+
+        if INPUTS["taskbar"]:
+            # Home Manager makes each link again at every activation. Noctalia
+            # sees that for a link to a file, and not for a link to a directory.
+            self.assertTrue(plugin.is_symlink())
+            self.assertTrue((plugin / "paths.luau").exists())
+
+    def test_noctalia_restarts_for_a_change_of_the_plugin_only(self):
+        unit, other, changed, off = (
+            Path(path).read_text() for path in INPUTS["noctalia"]
+        )
+        self.assertEqual(unit, other)
+        self.assertEqual(len({unit, changed, off}), 3)
+
     def test_tray_consumers_and_degraded_launcher(self):
         names = ["tailscale-systray", "vesktop", "vicinae"]
         if INPUTS["openrazer"]:

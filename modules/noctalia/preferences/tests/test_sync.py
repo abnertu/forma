@@ -84,8 +84,11 @@ class Fixture(unittest.TestCase):
 
         if Path(argv[0]).name == "noctalia":
             if len(argv) > 2 and argv[2] == "validate":
-                sync.parse(Path(argv[3]).read_bytes())
-                fallback = b"WARN fixture" if self.validation_warning else b"valid"
+                candidate = sync.parse(Path(argv[3]).read_bytes())
+                enabled = candidate.get("plugins", {}).get("enabled", [])
+                is_unknown = set(candidate.get("plugin_settings", {})) - set(enabled)
+                is_bad = self.validation_warning or is_unknown
+                fallback = b"WARN fixture" if is_bad else b"valid"
 
                 return self.validation_output or fallback
 
@@ -277,6 +280,22 @@ class SyncTests(Fixture):
 
         self.exported["bar"] = {"position": "left"}
         self.assertFalse(self.instance.check())
+
+    def test_capture_takes_the_settings_of_the_taskbar_and_of_no_other_plugin(self):
+        self.exported["plugin_settings"] = {
+            "forma/taskbar": {"pinned": ["thunar"]},
+            "other/plugin": {"api_token": "synthetic-private-marker"},
+        }
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.instance.capture()
+
+        self.assertRegex(output.getvalue(), "Excluded sections .*: plugin_settings;")
+        self.assertEqual(
+            sync.parse(self.target.read_bytes())["plugin_settings"],
+            {"forma/taskbar": {"pinned": ["thunar"]}},
+        )
+        self.assertTrue(self.instance.check())
 
     def test_capture_leaves_out_the_templates_that_follow_the_theme(self):
         self.exported = {

@@ -100,6 +100,53 @@ To open the overview from a script:
 hyprctl dispatch 'hl.dsp.global("nix-config:overview")'
 ```
 
+## Taskbar and workspaces
+
+Forma installs a Noctalia plugin with two widgets for the bar: `forma/taskbar:taskbar` and `forma/taskbar:workspaces`. Both show only windows that you can reach. They leave out hidden windows, X11 menus, notification popups and the resize edges of RemoteApp windows. Forma does not place the widgets, because the bar layout is yours.
+
+Run `forma switch` first. `forma noctalia deploy` and `forma noctalia capture` refuse a widget whose plugin is not installed.
+
+Add the widgets to the bar in the settings of Noctalia, or in the [snapshot](#noctalia-preferences):
+
+```toml
+[widget.windows]
+type = "forma/taskbar:taskbar"
+
+[widget.spaces]
+type = "forma/taskbar:workspaces"
+
+[plugin_settings."forma/taskbar"]
+pinned = ["zen", "com.mitchellh.ghostty", "thunar"]
+```
+
+Then put `windows` and `spaces` into a list of the bar. A capture takes the widgets and the pins into the snapshot. It takes the settings of no other plugin.
+
+| Act | Result |
+| --- | --- |
+| Click on a window | Goes to the window |
+| Click on a pin without a window | Starts the application |
+| Middle click on a window | Closes the window |
+| Right click on a window | Opens a menu: float, fullscreen, move to workspace 1 to 5, close |
+| Wheel over the taskbar | Goes to the next window |
+| Click on a workspace, or the wheel over the workspaces | Goes to the workspace |
+
+A window that asks for attention shows in the error color, and its workspace too.
+
+`pinned` takes the ids of desktop entries. A window belongs to a pin when its class is the same as the id. Each window has an entry of its own, also when its application is pinned. A pinned application shows neither its pin nor its window while the window is on another monitor, or on another workspace with `active_workspace_only`.
+
+Many windows make the titles shorter, and then the titles go away. After that, a number such as `+12` stands for the windows without room. The focused window always shows.
+
+Limits:
+
+- The widgets need Hyprland and a horizontal bar.
+- An unmanaged X11 main window, such as an override-redirect fullscreen game, does not show.
+- Hyprland sends no event when a window becomes hidden. The change shows at the next event.
+- A deployment that changes the plugin restarts Noctalia.
+- If the widgets stay empty, `journalctl --user -u noctalia.service -g 'scene helper'` shows the reason.
+- If you changed the plugins in the settings of Noctalia before, its own list of enabled plugins wins. Then run `noctalia msg plugins enable forma/taskbar` once.
+
+To remove the plugin, first take its widgets and its settings out of the snapshot, because `forma noctalia deploy` refuses a widget without its plugin. Then set `desktop.taskbar.enable = false;`.
+
 ## Keyring
 
 gnome-keyring keeps the secrets of the applications and the Git credentials. The password that opens the session lock also opens the keyring. The first unlock creates it. When you change your password with `passwd`, the keyring takes the new password too.

@@ -72,6 +72,10 @@ pkgs.testers.runNixOSTest {
         print(report)
         assert "warn" not in report.lower() and "error" not in report.lower(), report
 
+    with subtest("the home installs the taskbar plugin and Noctalia runs it"):
+        machine.wait_until_succeeds("su - fixture -c '${session} noctalia msg plugins list' | grep -E '^forma/taskbar .* enabled$'", timeout=60)
+        machine.wait_until_succeeds("pgrep -u fixture -f '^/nix/store/.*-scene.py$'", timeout=60)
+
     with subtest("SUPER+A opens the overview"):
         # A key before Quickshell has registered its shortcut does nothing.
         machine.wait_until_succeeds("su - fixture -c '${session} hyprctl globalshortcuts' | grep -q overview", timeout=60)

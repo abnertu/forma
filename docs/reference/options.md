@@ -446,6 +446,14 @@ Whether to enable the Tailscale tray icon.
 - Default: `true`
 - Example: `true`
 
+### `desktop.taskbar.enable`
+
+Whether to enable the Noctalia plugin with the taskbar and workspaces widgets.
+
+- Type: `boolean`
+- Default: `true`
+- Example: `true`
+
 ## `environment`
 
 ### `environment.etc`

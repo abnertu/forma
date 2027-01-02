@@ -10,7 +10,7 @@
   "settings.show_titles.label": "Show window titles",
   "settings.title_max_width.label": "Maximum width of a title",
   "settings.max_width.label": "Maximum width of the taskbar",
-  "settings.max_width.description": "Titles get shorter, and then go away, to stay within this width.",
+  "settings.max_width.description": "Titles get shorter and then go away to stay within this width. After that, a count stands for the windows without room.",
   "settings.icon_size.label": "Icon size",
   "settings.spacing.label": "Space between entries",
   "menu.float": "Float or tile",

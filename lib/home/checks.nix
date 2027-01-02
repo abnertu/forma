@@ -21,7 +21,8 @@ let
       _: service: builtins.elem "graphical-session.target" (lib.toList (service.Unit.PartOf or [ ]))
     ) home.config.systemd.user.services
   );
-  # A minimal session home; the full variant adds OpenRazer and Noctalia storage.
+  # A minimal session home; the full variant adds OpenRazer, Noctalia storage and
+  # the taskbar plugin.
   fixture =
     full:
     let
@@ -30,12 +31,42 @@ let
     fixtures.home [
       {
         hardware.openrazer.enable = full;
+        desktop.taskbar.enable = full;
         users.users.${username} = fixtures.login {
           homeDirectory = if full then "/home/tester" else "/home/team/second";
           modules = [ "graphical-session" ] ++ lib.optional full "noctalia-storage";
         };
       }
     ] username;
+  # The unit of Noctalia in four homes: two that differ elsewhere, one with
+  # another plugin, and one without the plugin.
+  noctaliaUnits =
+    map
+      (
+        {
+          home ? { },
+          taskbar ? true,
+        }:
+        (fixtures.home [
+          {
+            desktop.taskbar.enable = taskbar;
+            users.users.tester =
+              fixtures.login {
+                homeDirectory = "/home/tester";
+                modules = [ "graphical-session" ];
+              }
+              // {
+                inherit home;
+              };
+          }
+        ] "tester").config.xdg.configFile."systemd/user/noctalia.service".source
+      )
+      [
+        { }
+        { home.home.file.other.text = ""; }
+        { home.xdg.dataFile."noctalia/plugins/taskbar".source = ./tests; }
+        { taskbar = false; }
+      ];
   sessionTest =
     name: full:
     pythonTest name {
@@ -48,6 +79,8 @@ let
         units = "${(fixture full).activationPackage}/home-files/.config/systemd/user";
         storage = full;
         openrazer = full;
+        taskbar = full;
+        noctalia = map toString noctaliaUnits;
       };
     };
   loginHome = fixtures.home [
@@ -76,6 +109,7 @@ in
     })
     taskbar
     taskbar-scene
+    taskbar-strip
     ;
   herdr-focus = import ../../modules/herdr/checks.nix { inherit pkgs pythonTest; };
   noctalia-config = import ../../modules/noctalia/preferences/checks.nix {

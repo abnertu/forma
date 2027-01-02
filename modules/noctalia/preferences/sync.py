@@ -20,6 +20,7 @@ from typing import Any, cast
 
 from policy import (
     SECTIONS,
+    TASKBAR,
     Settings,
     difference,
     encode,
@@ -253,7 +254,9 @@ class Sync:
     def validate(self, data: Settings) -> None:
         with tempfile.TemporaryDirectory(prefix="noctalia-validate-") as directory:
             candidate = Path(directory) / "config.toml"
-            candidate.write_bytes(encode(data))
+            # Noctalia knows the widgets and the settings of a plugin only when
+            # the same configuration enables it.
+            candidate.write_bytes(encode(data | {"plugins": {"enabled": [TASKBAR]}}))
             result = self.run(
                 [self.program("noctalia"), "config", "validate", str(candidate)]
             )

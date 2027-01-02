@@ -29,8 +29,11 @@ SECTIONS = frozenset(
         "control_center",
         "accessibility",
         "night_light",
+        "plugin_settings",
     }
 )
+TASKBAR = "forma/taskbar"
+"""The plugin of Forma. The settings of another plugin can hold a key."""
 REVIEW = re.compile(
     r"password|secret|token|credential|account|command|exec|script|hook|action|keybind|url",
     re.IGNORECASE,
@@ -78,12 +81,20 @@ def without_review_keys(value: object) -> object:
 
 
 def select(data: Settings) -> tuple[Settings, list[str]]:
+    plugins: Settings = data.get("plugin_settings", {})
+    own = {name: value for name, value in plugins.items() if name == TASKBAR and value}
+    excluded = {"plugin_settings"} if own != plugins else set[str]()
+    data = {key: value for key, value in data.items() if key != "plugin_settings"}
+    if own:
+        data["plugin_settings"] = own
+
     selected = {
         key: without_review_keys(value)
         for key, value in data.items()
         if key in SECTIONS and not needs_review(value)
     }
-    return selected, sorted(set(data) - set(selected))
+
+    return selected, sorted(excluded | (set(data) - set(selected)))
 
 
 # The templates of `modules/session-lock/home.nix` and `modules/overview/home.nix`.
