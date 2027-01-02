@@ -196,6 +196,8 @@ let
   appPatches = [
     ./guest-credentials.patch
     ./enable-remoteapp-xim.patch
+    # After enable-remoteapp-xim.patch, which sets the context of its arguments.
+    ./remoteapp-command-pipe.patch
     ./guest-start.patch
     ./guest-time-zone.patch
   ];

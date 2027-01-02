@@ -234,6 +234,13 @@
         };
         firewall-ruleset = import ./checks/firewall.nix { inherit lib pkgs inputs; };
         gvfs-module-parts = import ./checks/gvfs-module-parts.nix { inherit lib pkgs inputs; };
+        # A fake FreeRDP client reads the launch pipe; no program of WinBoat is built.
+        winboat-remoteapp-launch =
+          pkgs.runCommand "winboat-remoteapp-launch" { nativeBuildInputs = [ pkgs.nodejs ]; }
+            ''
+              node ${./modules/winboat/tests/remoteapp-launch.js} ${winboat.patchedSources}/app
+              touch "$out"
+            '';
         inherit (import ./checks/source.nix { inherit lib pkgs; })
           source-format
           source-lint

@@ -1,0 +1,230 @@
+diff --git a/src/renderer/lib/remoteapp.ts b/src/renderer/lib/remoteapp.ts
+new file mode 100644
+--- /dev/null
++++ b/src/renderer/lib/remoteapp.ts
+@@ -0,0 +1,146 @@
++import type { ChildProcess } from "node:child_process";
++
++const fs: typeof import("node:fs") = require("node:fs");
++
++const { O_RDONLY, O_WRONLY, O_NONBLOCK } = fs.constants;
++
++// FreeRDP reads this much from its pipe at once and drops the rest.
++const MAX_MESSAGE_BYTES = 1024;
++const POLL_MS = 100;
++// A client makes its pipe at the first desktop order of Windows, and can start its own app at a later one.
++const SETTLE_MS = 1000;
++
++export type RemoteApp = { program: string; arguments: string };
++
++type Client = {
++    process: ChildProcess;
++    /** The arguments of the connection; null for a full desktop, which takes no further app. */
++    connection: string | null;
++    startedAt: number;
++};
++
++const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
++
++/**
++ * Starts each RemoteApp in the session of the running FreeRDP client.
++ * Windows allows one session, so a second client would end the first one and make all its windows again.
++ */
++export class RemoteAppLauncher {
++    #client: Client | null = null;
++    #queue: Promise<unknown> = Promise.resolve();
++    readonly #limits: { connectMs: number; readMs: number };
++
++    // The log of a slow guest shows connections that took 36 seconds.
++    constructor(limits = { connectMs: 60_000, readMs: 5_000 }) {
++        this.#limits = limits;
++    }
++
++    /** Starts a client that replaces the session, without a wait for earlier launches. */
++    replace<T extends { child: ChildProcess }>(connection: string | null, start: () => T): T {
++        const execution = start();
++        this.#client = { process: execution.child, connection, startedAt: Date.now() };
++        return execution;
++    }
++
++    /**
++     * Sends the app to the running client, or starts a client when none takes it.
++     * The result wraps the execution of a new client, because an await of the bare promise would wait for its end.
++     */
++    launch<T extends { child: ChildProcess }>(
++        connection: string,
++        app: RemoteApp,
++        start: () => T,
++    ): Promise<{ execution: T | null }> {
++        // One launch at a time: FreeRDP loses the second of two messages that it reads at once.
++        const launched = this.#queue.then(async () => {
++            const client = this.#client;
++            if (client?.connection === connection && (await this.#send(client, app))) return { execution: null };
++
++            return { execution: this.replace(connection, start) };
++        });
++        this.#queue = launched.catch(() => {});
++        return launched;
++    }
++
++    /** False when the client did not read the message. The pipe then holds no message any more. */
++    async #send(client: Client, app: RemoteApp): Promise<boolean> {
++        // FreeRDP sends no flags for the app of its command line either.
++        const message = Buffer.from(JSON.stringify({ flags: 0, ...app }));
++        if (message.length > MAX_MESSAGE_BYTES) return false;
++
++        const pipe = await this.#waitForPipe(client);
++        if (pipe === null) return false;
++
++        const descriptors: number[] = [];
++        try {
++            const writer = fs.openSync(pipe, O_WRONLY | O_NONBLOCK);
++            descriptors.push(writer);
++            // The client can reuse the number of a closed pipe for another file.
++            if (!fs.fstatSync(writer).isFIFO()) return false;
++
++            // This reader keeps the message when the client ends, and takes it back from a client that hangs.
++            const reader = fs.openSync(pipe, O_RDONLY | O_NONBLOCK);
++            descriptors.push(reader);
++
++            const deadline = Date.now() + this.#limits.readMs;
++            while (true) {
++                fs.writeSync(writer, message);
++                await sleep(POLL_MS);
++                if (!takeBack(reader)) return true;
++                if (hasEnded(client) || Date.now() >= deadline) return false;
++            }
++        } catch {
++            return false;
++        } finally {
++            descriptors.forEach(descriptor => fs.closeSync(descriptor));
++        }
++    }
++
++    async #waitForPipe(client: Client): Promise<string | null> {
++        const deadline = client.startedAt + this.#limits.connectMs;
++        let waited = false;
++        while (!hasEnded(client)) {
++            if (findPipe(client.process.pid!) !== null) {
++                if (waited) await sleep(SETTLE_MS);
++                // The client can change its files during the wait.
++                return findPipe(client.process.pid!);
++            }
++            if (Date.now() >= deadline) return null;
++
++            waited = true;
++            await sleep(POLL_MS);
++        }
++        return null;
++    }
++}
++
++function hasEnded({ process }: Client): boolean {
++    return process.exitCode !== null || process.signalCode !== null;
++}
++
++/**
++ * Finds the launch pipe among the open files of the client, so it is never the pipe of another client.
++ * The path through /proc also works after a replaced client removed the name of the pipe.
++ */
++function findPipe(pid: number): string | null {
++    const directory = `/proc/${pid}/fd`;
++    try {
++        for (const name of fs.readdirSync(directory)) {
++            const file = `${directory}/${name}`;
++            if (fs.readlinkSync(file).includes("/freerdp-rail-v1-")) return file;
++        }
++    } catch {
++        // The client ended or closed a file during the search.
++    }
++    return null;
++}
++
++/** False when the pipe is empty, because the client read the message. */
++function takeBack(reader: number): boolean {
++    try {
++        return fs.readSync(reader, Buffer.alloc(MAX_MESSAGE_BYTES)) > 0;
++    } catch (e) {
++        if ((e as NodeJS.ErrnoException).code === "EAGAIN") return false;
++        throw e;
++    }
++}
+diff --git a/src/renderer/lib/winboat.ts b/src/renderer/lib/winboat.ts
+--- a/src/renderer/lib/winboat.ts
++++ b/src/renderer/lib/winboat.ts
+@@ -21,2 +21,3 @@ import { setIntervalImmediately } from "../utils/interval";
+ import { ExecFileAsyncError } from "./exec-helper";
++import { RemoteAppLauncher } from "./remoteapp";
+ import { ContainerManager, ContainerStatus } from "./containers/container";
+@@ -228,2 +229,3 @@ export class Winboat {
+     #qmpInterval: NodeJS.Timeout | null = null;
++    readonly #launcher = new RemoteAppLauncher();
+ 
+@@ -654,3 +656,3 @@ export class Winboat {
+                 `/wm-class:winboat.remoteapp.${cleanAppName}`,
+-                `/app:program:${app.Path},name:${cleanAppName},cmd:"${app.Args}"`,
++                `/app:program:${app.Path},name:${cleanAppName},command-pipe:on,cmd:"${app.Args}"`,
+             ]);
+@@ -659,2 +661,4 @@ export class Winboat {
+         args = args.filter((v, _i, _a) => v.trim() !== "");
++        // The last two arguments of a RemoteApp name the app. The others describe the connection.
++        const connection = app.Path == InternalApps.WINDOWS_DESKTOP ? null : args.slice(0, -2).join("\n");
+ 
+@@ -669,3 +673,13 @@ export class Winboat {
+         try {
+-            await freeRDPInstallation.exec(args, password);
++            const start = () => freeRDPInstallation.start(args, password);
++            if (connection === null) {
++                await this.#launcher.replace(null, start);
++                return;
++            }
++
++            // FreeRDP keeps the quotes of cmd, so the running client gets them too.
++            const remoteApp = { program: app.Path, arguments: `"${app.Args}"` };
++            const { execution } = await this.#launcher.launch(connection, remoteApp, start);
++            if (execution === null) logger.info(`The running FreeRDP client starts ${app.Name}`);
++            await execution;
+         } catch (e) {
+diff --git a/src/renderer/utils/getFreeRDP.ts b/src/renderer/utils/getFreeRDP.ts
+--- a/src/renderer/utils/getFreeRDP.ts
++++ b/src/renderer/utils/getFreeRDP.ts
+@@ -1,3 +1,6 @@
++import type { PromiseWithChild } from "node:child_process";
+ import { execFileAsync } from "../lib/exec-helper";
+ 
++const { spawn }: typeof import("node:child_process") = require("node:child_process");
++
+ export class FreeRDPInstallation {
+@@ -11,3 +14,3 @@ export class FreeRDPInstallation {
+ 
+-    exec(args: string[], password?: string): Promise<{
++    exec(args: string[]): Promise<{
+         stdout: string;
+@@ -15,8 +18,21 @@ export class FreeRDPInstallation {
+     }> {
+-        const execution = execFileAsync(this.file, this.defaultArgs.concat(args));
+-        if (password !== undefined) {
+-            execution.child.stdin?.on("error", () => execution.child.kill());
+-            execution.child.stdin?.end(password + "\n");
+-        }
+-        return execution;
++        return execFileAsync(this.file, this.defaultArgs.concat(args));
++    }
++
++    /**
++     * Runs a client, which can live for weeks. The promise rejects with the exit code.
++     * Nothing keeps the output: execFile would collect it and end the client after 1 MiB.
++     */
++    start(args: string[], password: string): PromiseWithChild<void> {
++        const child = spawn(this.file, this.defaultArgs.concat(args), { stdio: ["pipe", "ignore", "ignore"] });
++        child.stdin.on("error", () => child.kill());
++        child.stdin.end(password + "\n");
++        const ended = new Promise<void>((resolve, reject) => {
++            child.on("error", reject);
++            child.on("exit", (code, signal) => {
++                if (code === 0) resolve();
++                else reject(Object.assign(new Error("FreeRDP failed"), { code, signal }));
++            });
++        });
++        return Object.assign(ended, { child });
+     }

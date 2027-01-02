@@ -248,6 +248,16 @@ A new installation takes the time from the host itself.
 Install each undeclared Windows app inside the virtual machine.
 Start installed apps from WinBoat.
 WinBoat uses its bundled FreeRDP client to show Windows apps in Hyprland.
+Windows has one session, so each further app opens in the client of the first app. The open windows stay on their workspaces.
+These launches start a new client, which ends the earlier one. Windows that stay open then move to the current workspace:
+
+- `Windows Desktop`, and the first app after it.
+- The first app after a restart of WinBoat or a change of its FreeRDP settings.
+- An app whose program path and arguments together exceed about 1000 bytes.
+- An app that the client does not accept within 5 seconds, or within 60 seconds of the start of the client.
+
+If an app does not appear although Windows runs, start `Windows Desktop`, which forces a new connection.
+The next app then starts a new client.
 The client redirects host cameras to Windows through RDP, because Podman has no USB passthrough.
 Windows sees each host camera as a remote camera.
 WinBoat comes from Nix, as an exception to the native rule for GUI packages. Forma patches WinBoat and its FreeRDP client through a Nix overlay.
@@ -259,6 +269,7 @@ Use the host input method in standalone RemoteApp windows.
 Input continues after the host input method restarts.
 Include `unicode:on` in custom `/kbd` arguments to use the host input method.
 Each RemoteApp window has the class `winboat.remoteapp.<App>`.
+`<App>` is the app that started the client. The windows of each later app in that client have the same class.
 The taskbar can give a RemoteApp the name and icon of an installed application with the same name, such as `microsoft-edge` for `Microsoft Edge`.
 Without such an application, the taskbar shows the class as the name and a generic icon.
 A desktop entry with that exact `StartupWMClass` sets the name and icon of the RemoteApp.
