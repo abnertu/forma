@@ -112,6 +112,13 @@ The inputs `host-engine` and `gitlab-runner` stay too, because their code runs a
 3. Run `just check` and `just container-test`.
 4. Commit the lock with `fix` or `feat`, so that the changelog names the change.
 
+The input `cifra` stays as well, because its programs hold the secrets of the user. To move it:
+
+1. Run `nix flake update cifra`.
+2. Read the changes of the repository between the old and the new commit.
+3. Run `just check`. It starts the VM tests of the keyring.
+4. Commit the lock with `fix` or `feat`.
+
 When a release contains every patch of a package, an issue asks you to remove the patched build. Until then, the build follows Arch without a patch.
 
 When the update of a patched package stops, do the step that the issue names:
