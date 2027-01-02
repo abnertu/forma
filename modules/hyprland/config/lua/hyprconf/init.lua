@@ -16,6 +16,7 @@ local modules = {
   "hyprconf.compositor.animations",
   "hyprconf.input.binds",
   "hyprconf.compositor.rules",
+  "hyprconf.compositor.remoteapps",
 }
 
 ---@return nil

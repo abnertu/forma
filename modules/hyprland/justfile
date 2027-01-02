@@ -28,6 +28,7 @@ keymap:
     set -euo pipefail
     {{ quote(lua) }} tests/keymap_callbacks.lua
     {{ quote(lua) }} tests/hotplug.lua
+    {{ quote(lua) }} tests/remoteapps.lua
     actual=$(mktemp)
     trap 'rm -f "$actual"' EXIT
     {{ quote(lua) }} tests/keymap.lua >"$actual"

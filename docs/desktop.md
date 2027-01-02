@@ -253,6 +253,8 @@ Windows sees each host camera as a remote camera.
 WinBoat comes from Nix, as an exception to the native rule for GUI packages. Forma patches WinBoat and its FreeRDP client through a Nix overlay.
 Use Hyprland's window controls to move floating RemoteApp windows.
 Drag floating RemoteApp windows between workspaces in the [workspace overview](#workspace-overview).
+A move to another workspace also moves the resize edges of a RemoteApp window.
+On a special or hidden workspace, a change of its position or size sends the edges to the shown normal workspace until the next move.
 Use the host input method in standalone RemoteApp windows.
 Input continues after the host input method restarts.
 Include `unicode:on` in custom `/kbd` arguments to use the host input method.
