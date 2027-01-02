@@ -137,20 +137,7 @@ let
         reloadTriggers = [ "one" ];
       };
     } { }).systemd.services.fixture-dropin;
-  # The desktop fixture's Noctalia with the Forma patch on or off.
-  desktopNoctalia =
-    patch:
-    ((import ../lib/mk-flake.nix { inherit inputs; }) {
-      modules = [
-        ./fixtures/nixos-desktop/configuration.nix
-        { desktop.noctalia.patch = lib.mkForce patch; }
-      ];
-    }).nixosConfigurations.nixdesktop.pkgs.noctalia;
-  patchedNoctalia = desktopNoctalia true;
 in
-assert lib.assertMsg (
-  patchedNoctalia.drvPath != (desktopNoctalia false).drvPath
-) "desktop.noctalia.patch leaves the NixOS noctalia package unchanged";
 assert lib.assertMsg (lib.any (lib.hasInfix "networking.nftables.enable flushes") nftablesMessages)
   "NixOS accepts networking.nftables.enable";
 assert lib.assertMsg (

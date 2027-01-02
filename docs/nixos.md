@@ -66,7 +66,6 @@ A system rollback also rolls back that home.
 - `uninstall`, `forget`, `changes`, `install`, `ai` and `hotspot` exit 2 on NixOS.
 - NixOS has no pacman cache, so it ignores `arch.paccache.enable` and `arch.paccache.keep`.
 - `boot.grub.password` needs `boot.loader.grub.enable` and the first NixOS entry as the default. The entries of older generations ask for the password. A failed check of the hash file stops the boot loader installation, and the last menu stays. See [GRUB password](system-settings.md#grub-password).
-- With `desktop.noctalia.patch`, the overlay patches Noctalia. See [Patched Noctalia](desktop.md#patched-noctalia).
 - `forma noctalia deploy` switches the whole system. See [Deploy Noctalia preferences](desktop.md#deploy-noctalia-preferences).
 
 ## Unsupported features

@@ -112,11 +112,10 @@ class LandUpdateTest(unittest.TestCase):
         """Another day: the issues stay, and the runs and faults are new."""
         self.github(issues=self.result()["issues"], **scenario)
 
-    def land(self, deadline: float = 60, **options: str) -> int:
+    def land(self, deadline: float = 60) -> int:
         return self.script(
-            *("land", "--target=main", "--branch=automation/demo", "--once=pin"),
+            *("land", "--target=main", "--branch=automation/demo"),
             *(f"--deadline={deadline}", "--poll=0"),
-            **options,
         )
 
     def result(self) -> dict:
@@ -179,55 +178,18 @@ class LandUpdateTest(unittest.TestCase):
         self.assertEqual(self.land(), 0)
         self.assertEqual([i["state"] for i in self.issues()], ["closed"])
 
-    def test_a_schedule_tests_a_failed_update_again_only_when_it_changed(self) -> None:
-        self.github(results={"validate.yml": ["failure", "failure"]})
-        self.assertEqual(self.land(event="schedule"), 1)
-        failed = self.result()
-
-        # The next day brings a new commit with the same content.
-        self.commit("other", "a new archive date\n")
-        self.assertEqual(self.land(event="schedule"), 0)
-        self.assertEqual(self.result(), failed)
-        self.assertEqual(self.main(), self.base)
-
-        self.assertEqual(self.land(), 1)
-        self.commit("pin", "newer\n")
-        self.assertEqual(self.land(event="schedule"), 1)
-        (issue,) = self.issues()
-        self.assertEqual(len(issue["comments"]), 2)
-
-        self.script("resolve")
-        self.assertEqual(self.land(event="schedule"), 1)
-
-    def test_a_schedule_repeats_an_update_that_got_no_result(self) -> None:
-        self.github(missing=["validate.yml"])
-        self.assertEqual(self.land(deadline=0, event="schedule"), 1)
-        self.github(issues=self.result()["issues"])
-        self.assertEqual(self.land(event="schedule"), 0)
-        self.assertEqual(self.main(), self.update)
-
-    def test_a_schedule_reports_each_reason_one_time(self) -> None:
-        for reason, status, comments in (
-            ("no patch applies", 1, 0),
-            ("no patch applies", 0, 0),
-            ("no network", 1, 1),
-            ("no patch applies", 0, 1),
-        ):
-            status_of_report = self.script("report", "--once", reason, event="schedule")
-            self.assertEqual(status_of_report, status)
+    def test_each_report_fails_and_shares_one_issue(self) -> None:
+        for comments, reason in enumerate(("no patch applies", "no network")):
+            self.assertEqual(self.script("report", reason), 1)
             (issue,) = self.issues()
+            self.assertIn(reason, issue["body"])
             self.assertEqual(len(issue["comments"]), comments)
-
-        self.assertEqual(self.script("report", "--once", "no network"), 1)
-        self.assertEqual(self.script("report", "no network", event="schedule"), 1)
 
     def test_a_report_without_a_reason_opens_no_issue(self) -> None:
         for reason in ("", " \n"):
-            for event in ("schedule", "workflow_dispatch"):
-                with self.subTest(reason=reason, event=event):
-                    status = self.script("report", "--once", reason, event=event)
-                    self.assertNotEqual(status, 0)
-                    self.assertEqual(self.issues(), [])
+            with self.subTest(reason=reason):
+                self.assertNotEqual(self.script("report", reason), 0)
+                self.assertEqual(self.issues(), [])
 
     def test_a_run_without_a_result_stops_at_the_deadline(self) -> None:
         # The fake numbers two runs for each workflow; the ISO test is the third.

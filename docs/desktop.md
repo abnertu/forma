@@ -540,48 +540,6 @@ forma noctalia deploy --recover
 
 Recovery restores content only if the current state matches the recorded transition. Resolve concurrent edits manually.
 
-## Patched Noctalia
-
-Upstream Noctalia lists every Hyprland client in its taskbar and workspaces.
-The Noctalia of Forma behaves as follows:
-
-- A taskbar click focuses a window that Hyprland names by its stableId instead of its address.
-- A client that Hyprland reports as `hidden` adds no taskbar entry and does not occupy its workspace.
-- A title change of a window shows in the taskbar without a focus change.
-- A floating XWayland client without a foreign toplevel adds no taskbar entry and does not occupy its workspace. This skips X11 menus, input method popups, notification popups and resize edges.
-- A floating XWayland client without a title can lack the toplevel mapping, or its mapping request can fail. Then it adds no taskbar entry and does not occupy its workspace.
-- With a foreign toplevel, an untitled floating XWayland window is a window as each other. A click on its entry focuses it.
-
-Limits:
-
-- Without the toplevel mapping, or after a mapping request failed, an untitled floating XWayland window, such as an untitled dialog, gets no workspace count. Its taskbar entry then comes only from its foreign toplevel. A bar with an output filter drops that entry.
-- A managed floating XWayland window shows in the taskbar and counts for its workspace after Hyprland answers the mapping request. This is a short delay.
-- Until the first mapping answer after a start, no floating XWayland client shows or counts.
-- An unmanaged X11 main window, such as an override-redirect fullscreen game or an unmanaged Wine window, gets no taskbar entry and no workspace count.
-- A hidden client, such as a swallowed window, gets no workspace count. A bar with an output filter drops its taskbar entry. Hyprland cannot focus a hidden client, so a click on its entry does nothing.
-- Hyprland sends no event when `hidden` changes. The change shows at the next focus change.
-
-`desktop.noctalia.patch` is on by default. Set it to `false` to use the unpatched package.
-
-On Arch, `forma upgrade system` builds the patched package with `makepkg` after the repository transaction. It runs the upstream tests first.
-In the release test of v0.30.0, a first deployment with this build took 1593 s on a virtual machine with four CPUs.
-The build follows the repository package: it adds a revision, such as `5.8.0-1.1` for `5.8.0-1`.
-Then pacman installs it, and the shell restarts.
-A failed build or test installs nothing.
-A build that does not start puts the repository package back, and the upgrade stops.
-The repository upgrade holds `noctalia` while the option is on.
-A routine `forma switch` stops with exit 3 while the declared build is not installed. `forma plan` lists the build.
-When you turn the option off, the next `forma upgrade system` installs the repository package again.
-Without the desktop, it removes the package if Forma installed it and no other package needs it. Otherwise it restores the repository package. `forma uninstall` does the same.
-To keep a build installed but unmanaged, set `desktop.noctalia.patch = false`. Then run `forma forget patchedpackage:noctalia` before the next `forma upgrade system`.
-`forma checkhealth` warns when the installed build differs from the declaration. It also warns when the repository release moved on. Then adopt a Forma that follows the new release, or turn the option off.
-It also warns when the repository holds an older release than the build follows, as after an archive date that lags. Then run `forma upgrade system` again when the repository has that release.
-A build that no longer starts after a library upgrade is rebuilt by the next `forma upgrade system`.
-
-Forma pins the Noctalia source of the version that the patches target.
-On NixOS, the Noctalia package of the overlay builds the patched source with the nixpkgs recipe.
-The pin can be older than the Noctalia of `nixpkgs-unstable`, until the patches fit the newer release.
-
 ## Noctalia encrypted storage
 
 The Noctalia file storage key lives outside Git and the store, at `~/.local/share/noctalia/file-key-v1/master-key`. Activation generates a missing key. Encrypted data that you restore without its original key is unreadable. Back up the key and the data together, as [Backup](install.md#backup) describes.
@@ -596,6 +554,12 @@ systemctl --user show noctalia.service -p MainPID
 ```
 
 The watcher PID must belong to Noctalia. A shell restart must recover the tray while unrelated applications keep running.
+
+On Arch, `forma upgrade system` replaces the package of Noctalia and restarts nothing. The running shell stays the old one. To start the new one, log in again or run:
+
+```bash
+systemctl --user restart noctalia.service
+```
 
 ## Live development
 

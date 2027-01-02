@@ -273,14 +273,6 @@ Whether to enable the Hyprland Polkit authentication agent.
 - Default: `true`
 - Example: `true`
 
-### `desktop.noctalia.patch`
-
-Whether to enable the Forma patches of the Noctalia taskbar and workspaces.
-
-- Type: `boolean`
-- Default: `true`
-- Example: `true`
-
 ### `desktop.overview.enable`
 
 Whether to enable the workspace overview that SUPER + A opens.

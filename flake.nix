@@ -206,9 +206,6 @@
         # Update Flake Lock judges a new release by this derivation, so a change
         # of the overlay that breaks only this one must fail here.
         winboat-patched-source = winboat.patchedSources;
-        # The patched source with the recipe of nixpkgs, which no NixOS check
-        # builds. Build Patched Packages runs the tests of the source.
-        noctalia-package = (import ./modules/noctalia/overlay.nix { inherit inputs; } pkgs pkgs).noctalia;
       };
       otherChecks = {
         configuration = import ./checks/configuration.nix { inherit lib pkgs inputs; };

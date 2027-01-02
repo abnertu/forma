@@ -19,7 +19,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `amdgpu_top` | amd-graphics | default | `amdgpu_top` |  |
 | `baobab` | desktop | default | `baobab` |  |
 | `base-devel` | base | required | `base-devel` |  |
-| `base-devel` | noctalia-build | required | `base-devel` |  |
 | `bat` | profile-base | default | `bat` |  |
 | `bc` | profile-base | default | `bc` |  |
 | `bibata-cursor-theme` | desktop | default | `bibata-cursor-theme-bin` (AUR) |  |
@@ -99,7 +98,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `loupe` | desktop | default | `loupe` |  |
 | `lsd` | profile-base | required | `lsd` |  |
 | `lua` | desktop | required | `lua` |  |
-| `meson` | noctalia-build | required | `meson` |  |
 | `mpv` | desktop | default | `mpv` |  |
 | `mpv-mpris` | desktop | default | `mpv-mpris` |  |
 | `mpvpaper` | desktop | default | `mpvpaper` (AUR) |  |
@@ -113,7 +111,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `nftables` | firewall | required | `nftables` |  |
 | `nftables` | virt-manager | required | `nftables` |  |
 | `nix-output-monitor` | profile-dev | default | `nix-output-monitor` | yes |
-| `nlohmann-json` | noctalia-build | required | `nlohmann-json` |  |
 | `nm-connection-editor` | networkmanager | default | `nm-connection-editor` |  |
 | `noctalia` | noctalia | required | `noctalia` |  |
 | `nodejs` | profile-dev | default | `npm` |  |
@@ -136,7 +133,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `passt` | podman | required | `passt` |  |
 | `pavucontrol` | desktop | default | `pavucontrol` |  |
 | `pipewire` | desktop | required | `pipewire` |  |
-| `pipewire` | noctalia-build | required | `pipewire` |  |
 | `pipewire-alsa` | desktop | default | `pipewire-alsa` |  |
 | `pipewire-audio` | desktop | default | `pipewire-audio` |  |
 | `pipewire-pulse` | desktop | required | `pipewire-pulse` |  |
@@ -166,7 +162,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `shadow` | podman | required | `shadow` |  |
 | `slirp4netns` | gitlab-runner | required | `slirp4netns` |  |
 | `slurp` | desktop | required | `slurp` |  |
-| `stb` | noctalia-build | required | `stb` |  |
 | `sunshine` | sunshine | required | `sunshine` (LizardByte) |  |
 | `swappy` | desktop | required | `swappy` |  |
 | `systemd` | base | required | `systemd` |  |
@@ -176,7 +171,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `thunar-volman` | desktop | default | `thunar-volman` |  |
 | `tldr` | profile-base | default | `tldr` |  |
 | `tree-sitter` | neovim | default | `tree-sitter-cli` |  |
-| `ttf-dejavu` | noctalia-build | required | `ttf-dejavu` |  |
 | `ttf-droid` | desktop | default | `ttf-droid` |  |
 | `ttf-fantasque-nerd` | desktop | default | `ttf-fantasque-nerd` |  |
 | `ttf-fira-code` | desktop | default | `ttf-fira-code` |  |
@@ -196,7 +190,6 @@ Its Arch name is the pacman package that `forma packages` reports as a duplicate
 | `vlc` | workstation-tools | default | `vlc` |  |
 | `vulkan-radeon` | amd-graphics | required | `vulkan-radeon` |  |
 | `vulkan-tools` | base | default | `vulkan-tools` |  |
-| `wayland-protocols` | noctalia-build | required | `wayland-protocols` |  |
 | `wget` | profile-base | default | `wget` |  |
 | `winboat` | winboat | required | `winboat` | yes |
 | `wine` | wine | default | `wine` |  |

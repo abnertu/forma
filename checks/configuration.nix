@@ -1317,17 +1317,6 @@ assert
     networking.hotspot.uplink = "wifi0";
   } == [ ];
 assert switchesWork;
-# The marker of a patched build names its source, not a store path: a lock
-# update alone would otherwise rebuild the package and stop `forma switch`.
-assert
-  let
-    markers =
-      inputs:
-      map (patched: patched.marker)
-        ((import ./lib.nix { inherit inputs lib; }).evaluate [ ]).config.arch.patched;
-  in
-  markers inputs != [ ]
-  && markers inputs == markers (inputs // { nixpkgs-unstable = inputs.nixpkgs; });
 assert lib.all evaluates (outputValues (fixtures.flake [ ]));
 assert lib.all (value: !evaluates value) (
   outputValues (fixtures.flake [ { packages.not-a-package.enable = false; } ])

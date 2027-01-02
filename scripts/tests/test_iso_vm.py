@@ -35,10 +35,9 @@ RESTORE_CORE_VERSION = "0.0.710"
 # line or the serial log.
 TOKEN_ENV = "FORMA_TEST_GITHUB_TOKEN"
 TOKEN_NAME = "opt/forma/github-token"
-# The guest memory and the limit of the first deployment, in MB and seconds,
-# without and with the patched Noctalia build.
-MEMORY = {False: 4096, True: 6144}
-DEPLOYMENT_LIMIT = {False: 2700, True: 4500}
+# The guest memory in MB, and the limit of the first deployment in seconds.
+MEMORY = 4096
+DEPLOYMENT_LIMIT = 2700
 # The guest's launcher archive, whose release.json names the Forma source.
 LAUNCHER = "/var/lib/nix-config/bootstrap/launcher.pyz"
 # The tries and the wait in seconds of the source prefetch. Three runs lost
@@ -536,7 +535,7 @@ class Guest:
         return transcript
 
 
-def guest_command(case, code, iso=None, memory=MEMORY[False]):
+def guest_command(case, code, iso=None):
     command = [
         "qemu-system-x86_64",
         "-enable-kvm",
@@ -545,7 +544,7 @@ def guest_command(case, code, iso=None, memory=MEMORY[False]):
         "-machine",
         "q35",
         "-m",
-        str(memory),
+        str(MEMORY),
         "-smp",
         str(min(os.cpu_count() or 2, 4)),
         "-display",
@@ -657,20 +656,7 @@ def login(guest, hostname):
     )
 
 
-def version_check(patched_noctalia, log):
-    """The shell command that fails when LOG records a changed package version.
-
-    With the patched Noctalia build, a `noctalia` upgrade or downgrade passes:
-    the build can follow another release than the archive date holds."""
-    command = f"grep -E '\\[ALPM\\] (up|down)graded' {log}"
-    if patched_noctalia:
-        # The space and parenthesis keep noctalia-qs and similar names out.
-        command += " | grep -Ev '\\[ALPM\\] (up|down)graded noctalia \\('"
-
-    return f"if {command}; then exit 1; fi"
-
-
-def prepare_first_plan(guest, patched_noctalia):
+def prepare_first_plan(guest):
     """Stop the fresh case's first resume, check the mirrors, and resume again."""
     # The bootstrap archive mirrorlist must be gone before the first plan.
     guest.send("no")
@@ -686,33 +672,10 @@ def prepare_first_plan(guest, patched_noctalia):
         'grep -Eq \'^ +"https://[^"]+"$\''
     )
     print("Seeded arch.mirrors from the live mirrors", flush=True)
-    # The patched Noctalia build takes half an hour on the guest's cores.
-    # Publish Release builds it here with --patched-noctalia; the Build
-    # Patched Noctalia workflow builds it on the runner.
-    if not patched_noctalia:
-        guest.shell(
-            "sed -i '0,/^{$/s//{\\n  desktop.noctalia.patch = false;/' ~/.config/forma/configuration.nix && "
-            "grep -Fqx '  desktop.noctalia.patch = false;' ~/.config/forma/configuration.nix"
-        )
-
     begin_resume(guest)
 
 
-def verify_patched_noctalia(guest):
-    """Fail unless pacman installed the patched build; print its log lines."""
-    # Only the patched package installs the marker.
-    changes = guest.shell(
-        "pacman -Qo /usr/share/noctalia/nix-config-source && "
-        "grep -E '\\[ALPM\\] [a-z]+ noctalia \\(' /var/log/pacman.log"
-    )
-    for line in changes.decode(errors="replace").splitlines():
-        if "[ALPM]" in line:
-            print(line[line.index("[ALPM]") :].strip(), flush=True)
-
-    print("Built and installed the patched Noctalia", flush=True)
-
-
-def resume(guest, revision, lock_hash, patched_noctalia=False):
+def resume(guest, revision, lock_hash):
     login(guest, "iso-restore" if revision else "iso-fresh")
     guest.shell(
         "test -s /boot/initramfs-linux.img && pacman -Q linux-firmware && findmnt --mountpoint /efi"
@@ -724,19 +687,19 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
 
     begin_resume(guest)
     if not revision:
-        prepare_first_plan(guest, patched_noctalia)
+        prepare_first_plan(guest)
 
     plan_deployment(guest, "Apply this workstation deployment?")
     print("Validated the first deployment plan", flush=True)
     guest.send("y")
     started = time.monotonic()
-    transcript, status = read_resume_status(
-        guest, timeout=DEPLOYMENT_LIMIT[patched_noctalia]
-    )
+    transcript, status = read_resume_status(guest, timeout=DEPLOYMENT_LIMIT)
     print(f"The first deployment took {time.monotonic() - started:.0f} s", flush=True)
     # The base and the first deployment must come from one package date, so
-    # the deployment changes no installed version but the patched Noctalia.
-    guest.shell(version_check(patched_noctalia, "/var/log/pacman.log"))
+    # the deployment changes no installed version.
+    guest.shell(
+        "if grep -E '\\[ALPM\\] (up|down)graded' /var/log/pacman.log; then exit 1; fi"
+    )
     if status != b"0":
         error = RuntimeError(
             f"Expected resume exit 0, got {status.decode()}\n{log_tail(transcript)}"
@@ -751,9 +714,6 @@ def resume(guest, revision, lock_hash, patched_noctalia=False):
         'printf "%s\\n" "$generation" > "$HOME/.local/state/nix-config/fixture-home-generation"'
     )
     print("Completed the Arch and embedded home deployment", flush=True)
-    if patched_noctalia:
-        verify_patched_noctalia(guest)
-
     if not revision:
         # The mirrors cache package files; the archive date serves the databases.
         guest.shell(
@@ -998,7 +958,7 @@ def verify_reboot(guest, revision):
     guest.process.wait(timeout=120)
 
 
-def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=False):
+def run(repo, iso, firmware, variables, mode, release_asset):
     if not os.access("/dev/kvm", os.R_OK | os.W_OK):
         raise RuntimeError("The installer VM needs access to /dev/kvm")
 
@@ -1031,12 +991,9 @@ def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=Fa
                 cases = {mode: cases[mode]}
 
             for name, revision in cases.items():
-                # The restore case ignores --patched-noctalia.
-                patched = patched_noctalia and not revision
-                memory = MEMORY[patched]
                 print(
-                    f"Install and boot {name} workstation: guest memory {memory} MB, "
-                    f"first deployment limit {DEPLOYMENT_LIMIT[patched]} s",
+                    f"Install and boot {name} workstation: guest memory {MEMORY} MB, "
+                    f"first deployment limit {DEPLOYMENT_LIMIT} s",
                     flush=True,
                 )
                 case = work / name
@@ -1053,28 +1010,20 @@ def run(repo, iso, firmware, variables, mode, release_asset, patched_noctalia=Fa
                 )
                 (public / "install.sh").write_bytes(install_asset)
                 network = Network()
-                with Guest(
-                    guest_command(case, firmware, iso, memory), network
-                ) as guest:
+                with Guest(guest_command(case, firmware, iso), network) as guest:
                     install(guest, port, revision, public, locked_snapshot(repo))
 
                 if revision:
-                    with Guest(
-                        guest_command(case, firmware, memory=memory), network
-                    ) as guest:
+                    with Guest(guest_command(case, firmware), network) as guest:
                         verify_recovery(guest, revision, lock_hash, failures)
                         check_downloads(guest)
 
-                with Guest(
-                    guest_command(case, firmware, memory=memory), network
-                ) as guest:
-                    resume(guest, revision, lock_hash, patched)
+                with Guest(guest_command(case, firmware), network) as guest:
+                    resume(guest, revision, lock_hash)
                     if revision:
                         check_downloads(guest)
 
-                with Guest(
-                    guest_command(case, firmware, memory=memory), network
-                ) as guest:
+                with Guest(guest_command(case, firmware), network) as guest:
                     verify_reboot(guest, revision)
                     if revision:
                         check_downloads(guest)
@@ -1091,11 +1040,6 @@ if __name__ == "__main__":
     parser.add_argument("--variables", type=Path, required=True)
     parser.add_argument("--mode", choices=("fresh", "restore"))
     parser.add_argument("--release-asset", type=Path)
-    parser.add_argument(
-        "--patched-noctalia",
-        action="store_true",
-        help="build the patched Noctalia in the fresh case's first deployment",
-    )
     args = parser.parse_args()
     run(
         args.repo,
@@ -1104,5 +1048,4 @@ if __name__ == "__main__":
         args.variables,
         args.mode,
         args.release_asset,
-        args.patched_noctalia,
     )

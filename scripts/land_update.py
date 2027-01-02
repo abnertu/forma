@@ -6,13 +6,8 @@ to the target branch without force and starts Validate there. It reruns the fail
 When the target moved, it rebases the commit and tests the new one.
 
 A failure leaves the target as it is, opens an issue for the update, and exits 1.
-`report` opens the same issue for a failure before `land`, and exits 1.
-`resolve` closes it.
-
-The issue keeps every failure while it is open. A scheduled run exits 0 without
-a new notice when `--once` finds the failure in the issue: the reason of a
-`report`, or the content of the path when its tests failed. A run that a person
-starts always tests and reports.
+`report` opens the same issue for a failure before `land`, and exits 1. The issue
+keeps every failure while it is open. The next update that lands closes it.
 
 Three commands prepare a release that waits for a person, and never push to the
 target. `offer` opens one issue for the release and prints its number when this
@@ -37,7 +32,6 @@ WORKFLOWS = (
     "validate.yml",
     "test-deployment-lifecycle.yml",
     "test-iso-installation.yml",
-    "build-patched-packages.yml",
 )
 PUSHES = 3
 # The line of an issue text that holds the result of the prepared branch.
@@ -205,13 +199,6 @@ def open_issues(update: str) -> dict[str, str]:
     }
 
 
-def known(update: str, text: str) -> bool:
-    """Whether a scheduled run finds the text in an open issue of the update."""
-    return os.environ.get("GITHUB_EVENT_NAME") == "schedule" and any(
-        text in body for body in open_issues(update).values()
-    )
-
-
 def update_run() -> str:
     server = os.environ.get("GITHUB_SERVER_URL", "")
     repository = os.environ.get("GITHUB_REPOSITORY", "")
@@ -321,22 +308,11 @@ def reject(number: str, branch: str, reason: str) -> None:
 
 
 def land_or_report(options: argparse.Namespace) -> None:
-    content = ""
-    if options.once:
-        tree = output("git", "rev-parse", f"HEAD:{options.once}")
-        content = f"Content of `{options.once}`: {tree}"
-        if known(options.update, content):
-            print("This update failed before. Start the workflow to test it again.")
-            return
-
     deadline = time.monotonic() + options.deadline
     try:
         land(options.target, options.branch, deadline, options.poll)
     except (Stop, subprocess.CalledProcessError) as stop:
         reason = f"{stop}\n\nThe update stays on the branch `{options.branch}`."
-        if isinstance(stop, Failed):
-            reason += f"\n{content}"
-
         report(options.update, reason)
 
         raise SystemExit(str(stop)) from None
@@ -351,13 +327,10 @@ def arguments() -> argparse.Namespace:
     landing = commands.add_parser("land")
     landing.add_argument("--target", required=True)
     landing.add_argument("--branch", required=True)
-    landing.add_argument("--once", metavar="PATH")
     landing.add_argument("--deadline", type=float, default=5 * 3600)
     landing.add_argument("--poll", type=float, default=30)
     reporting = commands.add_parser("report")
-    reporting.add_argument("--once", action="store_true")
     reporting.add_argument("reason")
-    commands.add_parser("resolve")
     offering = commands.add_parser("offer")
     offering.add_argument("--pinned", required=True)
     offering.add_argument("--release", required=True)
@@ -377,21 +350,14 @@ def arguments() -> argparse.Namespace:
 def main() -> None:
     options = arguments()
     if options.command == "report":
-        # An empty reason is part of every issue, so `--once` would hide a failure.
         if not options.reason.strip():
             raise SystemExit("report needs a reason")
-
-        if options.once and known(options.update, options.reason):
-            print("An open issue has this failure.")
-            return
 
         report(options.update, options.reason)
 
         raise SystemExit(1)
 
-    if options.command == "resolve":
-        resolve(options.update)
-    elif options.command == "offer":
+    if options.command == "offer":
         print(offer(options.update, options.pinned, options.release))
     elif options.command == "test":
         deadline = time.monotonic() + options.deadline

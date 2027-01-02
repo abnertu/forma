@@ -63,11 +63,9 @@ Each step prints its duration. The installation of a new machine prints three du
 
 `just aur-lock` moves `checks/fixtures/aur.lock` to the AUR head with `--yes`, without a review. It sets `FORMA_AUR_LOCK`, which replaces the lock path of `forma upgrade aur`. Run it when the fixture declares a new AUR package.
 
-`just check-patched PACKAGE` builds, tests and installs a patched package, such as `noctalia`, with makepkg in an Arch container. It keeps a ccache in `~/.cache/forma/ccache` unless you give another directory.
-
 `just arch-lock` types passwords into the lock screen of the fixture machine, in a VM with the packages of Arch. The VM checks of NixOS run other versions of hyprlock, Hyprland and PAM. It needs podman and `/dev/kvm`, and no root. Podman builds the image `localhost/forma-arch-lock`, and the NixOS test driver starts a disk from it. The VM reads the Nix store of the host. The disk is in `~/.cache/forma` during the test. The image stays, so a later run downloads no package until the lock file below moves. An image of an earlier run stays without a name, and `podman image prune` removes it.
 
-[`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just arch-lock`, `just check-patched` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `FORMA_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes the newest day before today that the archive holds. Update Flake Lock moves the lock to that day each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
+[`checks/arch.json`](../checks/arch.json) locks the Arch base of the Arch containers: an Arch Linux Archive date and an `archlinux` image from the day before. The container test, `just arch-lock` and the Hyprland job of Validate install the packages of that date. A test result then changes only with the code or with this lock. The ISO test installs the packages of that date too: it sets `FORMA_TEST_SNAPSHOT`, which only the ISO installer reads. An ordinary installation takes the newest day before today that the archive holds. Update Flake Lock moves the lock to that day each week. To move it by hand, run `python3 scripts/arch_pin.py update`.
 
 ## Workflows
 
@@ -75,26 +73,18 @@ Each step prints its duration. The installation of a new machine prints three du
 | --- | --- | --- |
 | Validate | pushes to `main`, pull requests, request | flake checks, NixOS VM checks, the evaluation of every flake output, installer policy, Hyprland, `just arch-lock`, the WinBoat guest scripts and server on Windows |
 | Test Deployment Lifecycle | deployment changes in pushes to `main` and pull requests, weekly, request | `just container-test` |
-| Test ISO Installation | installer changes in pushes to `main` and pull requests, request | fresh and restore ISO installations; with the `patched_noctalia` input, as in Publish Release, the fresh one builds the patched Noctalia |
-| Build Patched Packages | changes of the patched packages and the lock in pushes to `main` and pull requests, weekly, request | `just check-patched` for each package |
-| Publish Release | request; on a branch it runs the four workflows only, and a pushed tag starts nothing for now | all four workflows above, then the release |
-| Update Flake Lock | daily for the patched packages and WinBoat, weekly for the rest, request | the Arch release of Noctalia, the flake inputs and `checks/arch.json`; it lands each update that passes the first four workflows. It prepares a new WinBoat on a branch and never lands it |
+| Test ISO Installation | installer changes in pushes to `main` and pull requests, request | fresh and restore ISO installations |
+| Publish Release | request; on a branch it runs the three workflows only, and a pushed tag starts nothing for now | all three workflows above, then the release |
+| Update Flake Lock | daily for WinBoat, weekly for the rest, request | the flake inputs and `checks/arch.json`; it lands an update that passes the first three workflows. It prepares a new WinBoat on a branch and never lands it |
 
 ## Automatic updates
 
-Update Flake Lock pushes to `main` without a review. It does steps 1 and 3 daily and all steps weekly:
+Update Flake Lock pushes to `main` without a review. It does step 2 daily and both steps weekly:
 
-1. It moves the pin of Noctalia to its release in Arch `extra`. It drops each patch that the release contains. The other patches must apply without fuzz. A new release waits until the Arch Linux Archive holds it for the date of the next test base.
-2. It updates the flake inputs. A failed update of a patched package does not stop this step.
-3. It opens an issue when nixpkgs has a new WinBoat, and [prepares the release](#a-new-winboat) on a branch. It never lands this branch.
+1. It updates the flake inputs and `checks/arch.json`.
+2. It opens an issue when nixpkgs has a new WinBoat, and [prepares the release](#a-new-winboat) on a branch. It never lands this branch.
 
-Each update is one commit on a branch `automation/*`. After an update of step 1 or 2 lands, Validate runs on `main` to record the passed checks. When a workflow fails two times, `main` stays as it is. An issue then names the failed run, and the next update that lands closes it.
-
-When the tests reject the update of a patched package, or its patches do not fit, the schedule gives one notice. It tries again after one of these events:
-
-- Arch has a new release.
-- The module of the package, `modules/noctalia/`, changed.
-- You closed the issue.
+Each update is one commit on a branch `automation/*`. After an update of step 1 lands, Validate runs on `main` to record the passed checks. When a workflow fails two times, `main` stays as it is. An issue then names the failed run, and the next update that lands closes it.
 
 To repeat an update at once, run `gh workflow run update-flake-lock.yml`.
 
@@ -119,22 +109,11 @@ The input `cifra` stays as well, because its programs hold the secrets of the us
 3. Run `just check`. It starts the VM tests of the keyring.
 4. Commit the lock with `fix` or `feat`.
 
-When a release contains every patch of a package, an issue asks you to remove the patched build. Until then, the build follows Arch without a patch.
-
-When the update of a patched package stops, do the step that the issue names:
-
-- A patch does not apply: rebase it onto the new tag and write it to the module. If upstream fixed the fault in another way, delete the patch and its name in `source.json`.
-- Arch changed the PKGBUILD: apply the change to `module.nix`. Then set `archPackaging` in `source.json` to the digest in the issue.
-- Arch changed an install script: copy it to the module.
-- Arch changed the epoch: set `archEpoch` in `source.json`.
-
-Push the correction, then start the workflow again.
-
 ### A new WinBoat
 
 `modules/winboat/recipe/` is an unchanged copy of the recipe of nixpkgs. `modules/winboat/overlay.nix` holds every change of Forma.
 
-For a new release, the workflow copies the recipe to the branch `automation/update-winboat`. Then it applies the patches and edits of Forma to the new source. When they fit, it runs the first four workflows on the branch. A comment in the issue gives the result:
+For a new release, the workflow copies the recipe to the branch `automation/update-winboat`. Then it applies the patches and edits of Forma to the new source. When they fit, it runs the first three workflows on the branch. A comment in the issue gives the result:
 
 - The branch is ready.
 - A workflow failed two times. The comment names the run.

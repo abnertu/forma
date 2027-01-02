@@ -72,14 +72,6 @@ in
       entry = "${../scripts}/install.sh";
     };
   };
-  update-patched = pythonTest "update-patched" {
-    file = "${../scripts}/tests/test_update_patched.py";
-    packages = [ pkgs.git ];
-    inputs = {
-      script = "${../scripts}/update_patched.py";
-      modules = ../lib/cli/forma/forma;
-    };
-  };
   land-update = pythonTest "land-update" {
     file = "${../scripts}/tests/test_land_update.py";
     packages = [ pkgs.git ];

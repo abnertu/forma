@@ -155,6 +155,4 @@ aur [
   pacman-contrib.nix = false;
   realtime-privileges.nix = false;
   rtirq.nix = false;
-  nlohmann-json.nix = "nlohmann_json";
-  ttf-dejavu.nix = "dejavu_fonts";
 }

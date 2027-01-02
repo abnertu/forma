@@ -28,17 +28,9 @@ jobs:
   verify_iso:
     name: Verify Installation Before Publication
     uses: ./.github/workflows/test-iso-installation.yml
-    with:
-      patched_noctalia: true
-  verify_patched_packages:
-    name: Verify Patched Packages Before Publication
-    uses: ./.github/workflows/build-patched-packages.yml
-    permissions:
-      contents: read
-      actions: write
   publish_release:
     name: Verify Version and Publish GitHub Release
-    needs: [validate, verify_lifecycle, verify_iso, verify_patched_packages]
+    needs: [validate, verify_lifecycle, verify_iso]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:

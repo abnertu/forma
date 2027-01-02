@@ -73,7 +73,6 @@ To try local Forma changes, pass `--override-input forma path:<checkout>` to `pl
 - Backup files beside managed home files.
 - A development link whose local source is missing.
 - Packages that two managers install.
-- A patched package that differs from its declared build, or whose repository release is newer or older than the release that the build follows.
 - A [WinBoat guest](desktop.md#winboat-guest-apps) report that names a problem or that Forma refused.
 - A declared mirror that does not answer with its sync time, or that last synced more than one day ago.
 

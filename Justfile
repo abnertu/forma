@@ -35,10 +35,6 @@ check-install:
 check-hyprland:
     just --justfile {{ quote(justfile_directory() + "/modules/hyprland/justfile") }} check
 
-# Build a patched package, such as noctalia, with makepkg in an Arch container.
-check-patched package ccache=(env("XDG_CACHE_HOME", env("HOME") + "/.cache") + "/forma/ccache"):
-    python3 {{ quote(justfile_directory() + "/scripts/build_patched.py") }} {{ quote(package) }} --repo {{ quote(justfile_directory()) }} --ccache {{ quote(ccache) }}
-
 # Lock the fixture's AUR packages at the AUR head, with the checkout's own forma.
 aur-lock:
     FORMA_AUR_LOCK={{ quote(justfile_directory() + "/checks/fixtures/aur.lock") }} nix run {{ quote(justfile_directory()) }}#forma -- --dir {{ quote(justfile_directory()) }} upgrade aur --yes
