@@ -304,6 +304,7 @@ These launches start a new client, which ends the earlier one. Windows that stay
 - An app that the client does not accept within 5 seconds, or within 60 seconds of the start of the client.
 
 If an app does not appear although Windows runs, start `Windows Desktop`, which forces a new connection.
+While an app is open, Windows then asks whether to disconnect another user. `Yes` disconnects the open apps.
 The next app then starts a new client.
 The client redirects host cameras to Windows through RDP, because Podman has no USB passthrough.
 Windows sees each host camera as a remote camera.
