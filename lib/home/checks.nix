@@ -69,7 +69,14 @@ in
 {
   overview = import ../../modules/overview/checks.nix { inherit pkgs; };
   inherit (import ../../modules/session-lock/checks.nix { inherit pkgs pythonTest; }) session-start;
-  inherit (import ../../modules/taskbar/checks.nix { inherit pythonTest; }) taskbar-scene;
+  inherit
+    (import ../../modules/taskbar/checks.nix {
+      inherit pkgs pythonTest;
+      inherit (inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}) noctalia;
+    })
+    taskbar
+    taskbar-scene
+    ;
   herdr-focus = import ../../modules/herdr/checks.nix { inherit pkgs pythonTest; };
   noctalia-config = import ../../modules/noctalia/preferences/checks.nix {
     inherit pkgs adapterPython pythonTest;

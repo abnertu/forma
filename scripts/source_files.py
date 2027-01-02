@@ -196,6 +196,14 @@ LANGUAGES = (
         ),
     ),
     Language(
+        # The .luaurc above each file holds the globals and the lints.
+        "Luau",
+        ("*.luau",),
+        formatters=(on_files("stylua"),),
+        checks=(on_files("stylua", "--check"),),
+        linters=(on_files("luau-analyze"),),
+    ),
+    Language(
         "C",
         ("*.c",),
         formatters=(on_files("clang-format", "-i"),),
@@ -289,6 +297,8 @@ COPIED = (
 WITHOUT_TOOL = (
     # The configuration of luacheck, in Lua without the suffix.
     "modules/hyprland/.luacheckrc",
+    # JSON with comments, without the suffix.
+    "modules/taskbar/.luaurc",
     # The configuration of applications, in formats of their own.
     ".editorconfig",
     ".gitattributes",

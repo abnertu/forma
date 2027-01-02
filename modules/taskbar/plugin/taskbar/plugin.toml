@@ -1,0 +1,112 @@
+id = "forma/taskbar"
+name = "Taskbar and workspaces"
+version = "1.0.0"
+plugin_api = 63
+author = "forma"
+license = "GPL-3.0-or-later"
+icon = "layout-navbar"
+description = "The windows and the workspaces of Hyprland, without the windows that nobody can see."
+tags = ["bar", "hyprland"]
+
+[[setting]]
+key = "pinned"
+type = "string_list"
+label_key = "settings.pinned.label"
+description_key = "settings.pinned.description"
+default = []
+
+[[service]]
+id = "scene"
+entry = "service.luau"
+
+[[widget]]
+id = "taskbar"
+entry = "taskbar.luau"
+hover_highlight = false
+
+[widget.actions]
+# The default opens the settings, and `onMiddleClick` closes a window.
+middle = "none"
+
+[[widget.setting]]
+key = "show_pins"
+type = "bool"
+label_key = "settings.show_pins.label"
+description_key = "settings.show_pins.description"
+default = true
+
+[[widget.setting]]
+key = "all_outputs"
+type = "bool"
+label_key = "settings.all_outputs.label"
+description_key = "settings.all_outputs.description"
+default = false
+
+[[widget.setting]]
+key = "active_workspace_only"
+type = "bool"
+label_key = "settings.active_workspace_only.label"
+description_key = "settings.active_workspace_only.description"
+default = false
+
+[[widget.setting]]
+key = "show_titles"
+type = "bool"
+label_key = "settings.show_titles.label"
+default = true
+
+[[widget.setting]]
+key = "title_max_width"
+type = "int"
+label_key = "settings.title_max_width.label"
+default = 80
+min = 20
+max = 400
+visible_when = { key = "show_titles", values = ["true"] }
+
+[[widget.setting]]
+key = "max_width"
+type = "int"
+label_key = "settings.max_width.label"
+description_key = "settings.max_width.description"
+default = 520
+min = 100
+max = 4000
+step = 10
+visible_when = { key = "show_titles", values = ["true"] }
+
+[[widget.setting]]
+key = "icon_size"
+type = "int"
+label_key = "settings.icon_size.label"
+default = 19
+min = 8
+max = 48
+
+[[widget.setting]]
+key = "spacing"
+type = "int"
+label_key = "settings.spacing.label"
+default = 5
+min = 0
+max = 48
+
+[[widget]]
+id = "workspaces"
+entry = "workspaces.luau"
+hover_highlight = false
+
+[[widget.setting]]
+key = "all_outputs"
+type = "bool"
+label_key = "settings.all_outputs.label"
+description_key = "settings.all_outputs.description"
+default = false
+
+[[panel]]
+id = "menu"
+entry = "menu.luau"
+width = 240
+height = "content"
+max_height = 260
+open_near_click = true

@@ -92,6 +92,7 @@ in
         reports lint Bash unquoted.sh <<<'#!/bin/bash
         rm $1'
         reports lint Lua undefined.lua <<<'print(undefined)'
+        reports lint Luau undefined.luau <<<'print(undefined)'
         touch "$out"
       '';
   # PSScriptAnalyzer can hang.

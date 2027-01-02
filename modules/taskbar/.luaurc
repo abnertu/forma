@@ -1,0 +1,11 @@
+{
+  "languageMode": "nonstrict",
+  // What Noctalia gives to a script.
+  "globals": ["barWidget", "noctalia", "panel", "ui"],
+  "lint": {
+    "*": true,
+    // Noctalia calls the global functions by their names, such as onScroll.
+    "FunctionUnused": false
+  },
+  "lintErrors": true
+}

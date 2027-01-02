@@ -1,0 +1,20 @@
+{
+  "settings.pinned.label": "Pinned applications",
+  "settings.pinned.description": "Desktop entry ids, such as `thunar`. A pin stays in the taskbar when no window of the application is open. Each taskbar uses this list.",
+  "settings.show_pins.label": "Show pinned applications",
+  "settings.show_pins.description": "Show the pins of the plugin settings in this taskbar.",
+  "settings.all_outputs.label": "Show all monitors",
+  "settings.all_outputs.description": "When off, show only what is on the monitor of this bar.",
+  "settings.active_workspace_only.label": "Only the active workspace",
+  "settings.active_workspace_only.description": "Show only the windows of the workspace that its monitor shows now.",
+  "settings.show_titles.label": "Show window titles",
+  "settings.title_max_width.label": "Maximum width of a title",
+  "settings.max_width.label": "Maximum width of the taskbar",
+  "settings.max_width.description": "Titles get shorter, and then go away, to stay within this width.",
+  "settings.icon_size.label": "Icon size",
+  "settings.spacing.label": "Space between entries",
+  "menu.float": "Float or tile",
+  "menu.fullscreen": "Fullscreen",
+  "menu.move": "Move to workspace",
+  "menu.close": "Close"
+}

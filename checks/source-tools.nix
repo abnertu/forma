@@ -22,6 +22,7 @@ rec {
     pkgs.cppcheck
     pkgs.deadnix
     pkgs.luajitPackages.luacheck
+    pkgs.luau
     pkgs.lychee
     pkgs.qt6.qtdeclarative
     pkgs.ruff
